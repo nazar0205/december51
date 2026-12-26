@@ -1,0 +1,19 @@
+config_version=5
+[application]
+config/name="December '51"
+config/icon="res://icon.svg"
+config/version="0.0.2"
+run/main_scene="res://main.tscn"
+run/max_fps=60
+config/quit_on_go_back=false
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+[rendering]
+occlusion_culling/use_occlusion_culling=true
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+rendering_device/fallback_to_opengl3=true
+textures/vram_compression/import_etc2_astc=true

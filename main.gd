@@ -1,0 +1,145 @@
+extends Node3D
+var player=preload("res://player.gd").new()
+var winter=preload("res://winter.gd").new()
+var pad=preload("res://touch.gd").new()
+var menu=VBoxContainer.new()
+var hud=Label.new()
+var overlay=ColorRect.new()
+var cfg=ConfigFile.new()
+var path="user://foundation.cfg"
+var elapsed=0.0
+var count=0
+var play:Button
+var sound=preload("res://ambience.gd").new()
+var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["60%","80%","100%"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"]}
+var grid=GridContainer.new()
+
+func button(parent,title,action):
+	var b=Button.new()
+	b.text=title
+	b.custom_minimum_size=Vector2(160,63)
+	b.add_theme_font_size_override("font_size",22)
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+func _ready():
+	process_mode=Node.PROCESS_MODE_ALWAYS
+	player.process_mode=Node.PROCESS_MODE_PAUSABLE
+	add_child(preload("res://street.gd").new())
+	add_child(winter)
+	player.position=Vector3(0,.02,8)
+	add_child(player)
+	add_child(sound)
+	player.footfall.connect(sound.step)
+	var ui=CanvasLayer.new()
+	add_child(ui)
+	ui.add_child(pad)
+	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pad.turn.connect(player.look)
+	var pause=button(pad,"Пауза",pause_game)
+	pause.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	pause.position+=Vector2(-45,30)
+	var run=button(pad,"Бег",func(): pad.running=not pad.running)
+	run.toggle_mode=true
+	run.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	run.position-=Vector2(64,78)
+	pad.add_child(hud)
+	hud.position=Vector2(50,28)
+	hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	hud.add_theme_font_size_override("font_size",19)
+	hud.add_theme_constant_override("outline_size",6)
+	ui.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.color=Color(.018,.04,.08,.56)
+	overlay.add_child(menu)
+	menu.position=Vector2(86,65)
+	menu.add_theme_constant_override("separation",10)
+	var title=Label.new()
+	title.text="DECEMBER ’51"
+	title.add_theme_font_size_override("font_size",54)
+	title.modulate=Color("ffdfaa")
+	menu.add_child(title)
+	var sub=Label.new()
+	sub.text="ASHFORD     /     WINTER ATMOSPHERE     •     002"
+	sub.add_theme_font_size_override("font_size",20)
+	menu.add_child(sub)
+	play=button(menu,"Начать прогулку",resume)
+	cfg.load(path)
+	grid.columns=2
+	menu.add_child(grid)
+	for key in options:
+		var b=button(grid,key,cycle.bind(key))
+		b.custom_minimum_size.x=293
+		b.name=key
+	apply()
+	pause_game()
+
+func cycle(key):
+	var n=options[key].size()
+	cfg.set_value("video",key,(setting(key)+1)%n)
+	if key=="Качество":
+		var q=setting(key)
+		cfg.set_value("video","Масштаб",[0,1,1,2][q])
+		cfg.set_value("video","Снег",[1,1,2,2][q])
+		cfg.set_value("video","Тени",int(q>=2))
+	apply()
+	if cfg.save(path)!=OK: push_error("Settings write failed")
+
+func setting(key):
+	return clampi(int(cfg.get_value("video",key,1)),0,options[key].size()-1)
+
+func apply():
+	get_viewport().scaling_3d_scale=[.6,.8,1.0][setting("Масштаб")]
+	winter.sun.shadow_enabled=setting("Тени")==1
+	winter.snow.amount=[300,620,930,1350][setting("Качество")] if setting("Снег")==2 else [180,330,510,640][setting("Качество")]
+	winter.snow.emitting=setting("Снег")>0
+	winter.sun.light_color=[Color("b1caff"),Color("e0e6ff"),Color("ffdaa6")][setting("Цвет")]
+	winter.get_child(0).environment.tonemap_exposure=[.82,1.,1.24][setting("Экспозиция")]
+	player.sensitivity=[.65,1.,1.5][setting("Камера")]
+	pad.factor=[.8,1.,1.18][setting("Кнопки")]
+	pad.clean=setting("Интерфейс")==0
+	pad.modulate.a=[.35,.7,1.][setting("Видимость")]
+	for i in 2:
+		var btn=pad.get_child(i)
+		btn.pivot_offset=btn.size*.5
+		btn.scale=Vector2.ONE*pad.factor
+		btn.modulate.a=0 if pad.clean else 1
+	pad.queue_redraw()
+	sound.radio.volume_db=-6 if setting("Музыка") else -80
+	hud.visible=setting("Метрики")==1 and not pad.clean
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),hud.visible)
+	for key in options:
+		grid.get_node(key).text=key+"   ·   "+options[key][setting(key)]
+
+func pause_game():
+	pad.reset()
+	pad.hide()
+	overlay.show()
+	get_tree().paused=true
+
+func resume():
+	play.text="Продолжить"
+	overlay.hide()
+	pad.show()
+	get_tree().paused=false
+
+func _notification(what):
+	if is_node_ready() and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_GO_BACK_REQUEST]:
+		pause_game()
+
+func _physics_process(_dt):
+	player.move=pad.axis
+	player.sprint=pad.running
+	winter.snow.position=player.position+Vector3(0,6,-1)
+
+func _process(dt):
+	if get_tree().paused or not hud.visible: return
+	elapsed+=dt
+	count+=1
+	if elapsed<.5: return
+	var gpu=RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	var gpu_label="—" if gpu<=0 else "%.1f ms"%gpu
+	hud.text="%d FPS   %.1f ms   CPU process %.2f ms   GPU %s\nStatic %.1f MiB   Objects %d   Draw %d"%[Engine.get_frames_per_second(),elapsed*1000/count,Performance.get_monitor(Performance.TIME_PROCESS)*1000,gpu_label,OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
+	elapsed=0
+	count=0

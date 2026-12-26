@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p out
+exec > >(tee out/build.log) 2>&1
+bt="${ANDROID_HOME:?}/build-tools/36.1.0"
+godot --headless --editor --quit
+for file in *.gd tests/*.gd; do godot --headless --check-only -s "$file"; done
+godot --headless --fixed-fps 60 -s tests/check.gd | tee out/tests.log
+grep -q '^FAILURES 0' out/tests.log
+godot --headless --export-release Android out/raw.apk
+apk=out/December51-002.apk
+if [[ -z "${KEYSTORE:-}" ]]; then
+  KEYSTORE=$(mktemp -d)/test.jks
+  keytool -genkeypair -keystore "$KEYSTORE" -alias test -storepass android -keypass android -dname CN=December51 -keyalg RSA -validity 10000
+fi
+"$bt/zipalign" -f -P 16 4 out/raw.apk out/aligned.apk
+"$bt/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --out "$apk" out/aligned.apk
+"$bt/apksigner" verify --verbose "$apk"
+"$bt/zipalign" -c -P 16 4 "$apk"
+"$bt/aapt2" dump badging "$apk" >out/badging.log
+grep -Fx "native-code: 'arm64-v8a'" out/badging.log
+if grep -q android.permission.INTERNET out/badging.log; then exit 1; fi
+sha256sum "$apk" > "$apk.sha256"

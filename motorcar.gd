@@ -14,6 +14,12 @@ var engine=AudioStreamPlayer3D.new()
 var skid=AudioStreamPlayer3D.new()
 var radio=AudioStreamPlayer.new()
 var effect=AudioStreamPlayer3D.new()
+var cockpit=preload("res://cockpit.gd").new()
+var winter_fx=preload("res://winter_drive.gd").new()
+var wheel_probe=PhysicsRayQueryParameters3D.new()
+var heights=[0.,0.,0.,0.]
+var broken=[false,false]
+var lens_nodes=[]
 var lights=true
 var radio_on=false
 var allowed=true
@@ -39,6 +45,18 @@ func setup(street):
 	rim=shell.get_node("Steering")
 	for n in ["FrontL","FrontR","RearL","RearR"]:
 		wheels.append(shell.get_node(n))
+	wheel_probe.collision_mask=33
+	add_child(winter_fx)
+	winter_fx.setup(street)
+	body.add_child(cockpit)
+	cockpit.setup(self)
+	for n in shell.get_children():n.cast_shadow=0
+	var proxy=MeshInstance3D.new()
+	proxy.mesh=BoxMesh.new()
+	proxy.mesh.size=Vector3(1.82,1.14,4.52)
+	proxy.position.y=.79
+	proxy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(proxy)
 	var shade=street.shade(Vector3.UP*.021,3.,6.3)
 	shade.reparent(self,false)
 	paint.shader=preload("res://bodywork.gdshader")
@@ -91,6 +109,7 @@ func setup(street):
 			lens.material_override=fronts if is_front else reverse
 			lens.cast_shadow=0
 			body.add_child(lens)
+			if is_front:lens_nodes.append(lens)
 		var beam=SpotLight3D.new()
 		beam.position=Vector3(sign_x*.674,.78,-2.49)
 		beam.rotation=Vector3(-.125,-sign_x*.079,0)
@@ -120,7 +139,9 @@ func setup(street):
 func update_lights():
 	var active=occupied and lights
 	fronts.emission_energy_multiplier=1.55 if active else 0.
-	for b in beams:b.visible=active
+	for i in 2:
+		beams[i].visible=active and not broken[i]
+		lens_nodes[i].visible=not broken[i]
 	tails.emission_energy_multiplier=2.44 if occupied and dynamics.brake_lit else (.57 if active else 0.)
 	reverse.emission_energy_multiplier=2. if occupied and dynamics.gear<0 else 0.
 
@@ -152,6 +173,7 @@ func park():
 	dynamics.dive_rate=0.
 	dynamics.lean_rate=0.
 	dynamics.changing=0.
+	winter_fx.update(self)
 	body.rotation=Vector3.ZERO
 	pose()
 	engine.stop()
@@ -159,17 +181,35 @@ func park():
 	tune()
 	update_lights()
 
+func suspension(dt):
+	var space=get_world_3d().direct_space_state
+	for i in 4:
+		var hub=to_global(Vector3(wheels[i].position.x,0.,wheels[i].position.z))
+		wheel_probe.from=hub+Vector3.UP*.31
+		wheel_probe.to=hub-Vector3.UP*.24
+		var hit=space.intersect_ray(wheel_probe)
+		var height=clampf(hit.position.y+.01,-.1,.126) if hit else -.1
+		var snow=smoothstep(.04,.37,.69-dynamics.grip(hub))
+		heights[i]=height+snow*.013*sin(hub.z*5.+hub.x*3.)*cos(hub.x*2.-hub.z*.53)
+	dynamics.suspend(dt,heights)
+
 func pose():
 	for i in 4:
-		wheels[i].rotation=Vector3(dynamics.spin,-dynamics.steer if i<2 else 0.,0.)
-	body.rotation=Vector3(dynamics.pitch,0,dynamics.roll)
+		var inner=1. if i==1 else -1.
+		var turn=atan2(3.04*tan(dynamics.steer),3.04-.86*inner*tan(dynamics.steer))
+		wheels[i].position.y=.37+heights[i]
+		wheels[i].rotation=Vector3(dynamics.spin,-turn if i<2 else 0.,0.)
+	body.rotation=Vector3(dynamics.pitch*.58+dynamics.road_pitch,0,dynamics.roll*.58+dynamics.road_roll)
+	body.position.y=dynamics.heave
 	rim.rotation.z=-dynamics.steer*4.6
 	for item in ["DoorL","DoorR"]:
 		var panel=shell.get_node(item)
-		panel.rotation.x=dynamics.pitch
-		panel.rotation.z=dynamics.roll
+		panel.rotation.x=body.rotation.x
+		panel.rotation.z=body.rotation.z
+		panel.position.y=body.position.y+.81*body.rotation.x+panel.position.x*body.rotation.z
 
 func drive(dt,turn,gas,brake,hand):
+	suspension(dt)
 	var old_gear=dynamics.gear
 	var old_yaw=rotation.y
 	velocity=dynamics.advance(dt,velocity,basis,position,turn,gas,brake,hand)
@@ -189,6 +229,10 @@ func drive(dt,turn,gas,brake,hand):
 			impacts+=1
 			crash_delay=.43
 			var key="front" if n.dot(basis.z)>0. else "rear"
+			if absf(n.dot(basis.x))>.71:key="flank_l" if n.dot(basis.x)>0. else "flank_r"
+			if key=="front" and severity>7.:
+				var point=to_local(hit.get_position())
+				broken[int(point.x>0.)]=true
 			var dent=clampf((severity-2.)*.069,0.,.67)
 			paint.set_shader_parameter(key,minf(1.,float(paint.get_shader_parameter(key) if paint.get_shader_parameter(key)!=null else 0.)+dent))
 			dynamics.damage=clampf(dynamics.damage+dent,0.,1.)
@@ -199,6 +243,8 @@ func drive(dt,turn,gas,brake,hand):
 		dynamics.yaw*=.53
 	pose()
 	update_lights()
+	winter_fx.update(self)
+	cockpit.follow(self,dt)
 	engine.pitch_scale=.73+dynamics.rpm/2110.
 	engine.volume_db=-17.+gas*4.+minf(4.,velocity.length()*.26)
 	skid.volume_db=lerpf(-33.,-10.,dynamics.slip)

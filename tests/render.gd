@@ -40,9 +40,10 @@ func capture():
 	capture_view(0)
 	if driving:
 		var car=driving.car
-		var shots=[-1,24,34,52,77,97,135,156]
+		var shots=[-1,24,30,36,77,99,150,156]
+		var upgrade=driving.has_method("cabin")
 		driving.use()
-		for i in (157 if stills else 240):
+		for i in ((157 if upgrade else 78) if stills else 240):
 			frame_index=i
 			if driving.mode==driving.WALK and i<30:driving.use()
 			if i==49:
@@ -51,21 +52,26 @@ func capture():
 					quit(1)
 					return
 				driving.held[1]="gas"
-			if i==97:driving.held[1]="brake"
-			if i==123:driving.held[1]="hand"
-			if i>=122 and i<156:driving.look(Vector2(-.084/.004,0))
-			if i==162:
-				# Second take on the clear eastern road. All driving uses simulated pedal and steering inputs.
+			if i==86 and upgrade:driving.action("view")
+			if i==94:driving.held[1]="brake"
+			if i==112 and upgrade:driving.action("view")
+			if i==121:driving.held[1]="hand"
+			if i==137:
+				# Second take. Park on the eastern street to frame the driver's door.
 				car.position=Vector3(53.3,0,85.)
 				car.velocity=Vector3.ZERO
 				car.rotation.y=0.
-				p.pivot.rotation.y=0.
-				driving.orbit=0.
-				driving.held[1]="gas"
-			if i==196:driving.held[2]="left"
-			if i==205:driving.held[2]="right"
-			if i==215:driving.held.erase(2)
-			if i==223:driving.held[1]="brake"
+				p.pivot.rotation.y=-1.05
+				driving.orbit=-1.05
+				driving.reset()
+			if i==142:driving.use()
+			if i==170 and driving.mode!=driving.WALK:
+				push_error("Exit failed")
+				quit(1)
+				return
+			if i>=171 and i<209:scene.pad.axis=Vector2.UP
+			if i==209:scene.pad.axis=Vector2.ZERO
+			if i>=191:p.look(Vector2(-.063/.004,0))
 			await RenderingServer.frame_post_draw
 			if i in shots:
 				print("DRIVE ",i," mode ",driving.mode," pos ",car.position," velocity ",car.velocity.length()," gear ",car.dynamics.gear," impacts ",car.impacts)

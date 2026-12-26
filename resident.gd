@@ -61,3 +61,18 @@ func animate(dt,speed,look,clock,distance):
 		pose("Arm"+side,.11+.35*wave*d,0,.082*d)
 		pose("Elbow"+side,-.23-.13*weight)
 		pose("Tail"+side,thigh*.56+knee*.21,0,.025*d)
+
+func fall_pose(amount,fall,direction):
+	# Lower the pelvis as the torso rolls; keep the contact shadow on the street.
+	var angle=direction*amount*(.34+1.14*fall)
+	sk.set_bone_pose_position(bones.Hips,Vector3(0,lerpf(.94,.15,amount*fall),0))
+	pose("Hips",0.,0.,angle)
+	pose("Chest",.34*amount,.24*direction*amount)
+	pose("Head",-.21*amount)
+	for suffix in ["L","R"]:
+		var d=1. if suffix=="L" else -1.
+		pose("Arm"+suffix,-.55*amount,0.,d*(.08+.73*amount))
+		pose("Elbow"+suffix,-.25-.82*amount)
+		pose("Thigh"+suffix,-amount*(.57+d*.25))
+		pose("Shin"+suffix,amount*(.88+.34*d))
+		pose("Tail"+suffix,-.38*amount)

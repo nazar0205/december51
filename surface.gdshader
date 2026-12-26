@@ -1,5 +1,6 @@
 shader_type spatial;
 uniform int kind;
+uniform vec4 sedan;
 uniform sampler2D spill : repeat_disable,filter_linear;
 
 uniform sampler2D relief : repeat_enable,filter_linear_mipmap_anisotropic;
@@ -76,6 +77,13 @@ void fragment(){
   EMISSION=vec3(.113,.148,.217)*grazing*melt*(.36+grain_line);
   float glint=max(0.,1.-abs(x-3.68+.72*(grit-.5)+.68*(detail.b-.5))*.86);
   EMISSION+=amber*lamp*(.054+glint*glint*(.29+ice+wet*.45)*grain_line*grain_line);
+  if(dot(sedan.zw,sedan.zw)>.5){
+   vec2 to=pos.xz-sedan.xy;
+   float reach=dot(to,sedan.zw)-2.4;
+   float gap=abs(abs(dot(to,vec2(-sedan.w,sedan.z)))-.69);
+   float trail=(1.-smoothstep(.06,.38+.065*max(0.,reach),gap))*smoothstep(0.,2.8,reach)*(1.-smoothstep(3.,13.,reach));
+   EMISSION+=vec3(1.,.74,.44)*trail*(.17+.62*wet+.51*ice)*(.54+grit*.6);
+  }
  }else if(kind==3){
   float x=min(axis(pos.x),axis(pos.z));
   float path=1.-smoothstep(.35,1.44,abs(x-6.49)+grit*.39);

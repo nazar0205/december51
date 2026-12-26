@@ -61,8 +61,9 @@ func surface(color):
 	materials[color]=mat
 	return mat
 
-func solid_box(p,s):
+func solid_box(p,s,layer=1):
 	var body=StaticBody3D.new()
+	body.collision_layer=layer
 	var col=CollisionShape3D.new()
 	col.shape=BoxShape3D.new()
 	col.shape.size=s
@@ -143,6 +144,7 @@ func fir(p,h,type=0):
 	var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*h)
 	batches[key][1].append([Transform3D(basis,p),Color.WHITE])
 	if h>2:
+		if absf(p.x)<48. and absf(p.z)<48.:solid_box(p+Vector3.UP*h*.58,Vector3(h*.36,h*.64,h*.36),16)
 		solid_box(p+Vector3.UP*h*.15,Vector3(.48,h*.3,.48))
 		contact_patch(p+Vector3.UP*.017,1.35,1.35)
 
@@ -221,6 +223,10 @@ func _ready():
 		for section in [-1,1]:
 			for along_x in [true,false]:
 				add_child(preload("res://banks.gd").make(side,section,along_x,surface(SNOW)))
+	for sign_x in [-1,1]:
+		for sign_z in [-1,1]:
+			solid_box(Vector3(4.58*sign_x,.038,24.*sign_z),Vector3(.21,.14,37.),32)
+			solid_box(Vector3(24.*sign_x,.041,4.62*sign_z),Vector3(37.,.16,.28),32)
 	for i in range(-14,15):
 		var z=i*3
 		if abs(z)<6:continue
@@ -361,6 +367,7 @@ func front(side,z,j):
 				var a=deck+out*.69+along*(i*.25-1.88)
 				rod(a,a+up,.037,IRON)
 				if y<h-3:block(deck+up*i*.1875+along*(i*.17-1.3),Vector3(.78,.059,.19),IRON)
+	solid_box(base+up*2.99+out*.59,Vector3(1.6,1.65,8.85),16)
 	var sign_depth=1.58 if cinema else .32
 	block(base+up*3.54+out*sign_depth*.5,Vector3(sign_depth,1,8.04),paint)
 	label(base+out*(sign_depth+.025)+up*3.55,side,SHOPS[index],.74 if cinema else .49)

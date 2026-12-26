@@ -94,7 +94,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     DRIVING     •     006"
+	sub.text="ASHFORD     /     WINTER DRIVE     •     006.1"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -156,6 +156,7 @@ func apply():
 		btn.scale=Vector2.ONE*pad.factor
 		btn.modulate.a=0 if pad.clean else 1
 	driving.configure(setting("Музыка")==1)
+	if driving.mode==driving.DRIVE:road_budget(true)
 	pad.queue_redraw()
 	fps.visible=not pad.clean
 	hud.visible=setting("Метрики")==1 and not pad.clean
@@ -230,11 +231,27 @@ func _physics_process(dt):
 	player.sprint=pad.running
 	winter.snow.position=player.position+Vector3(0,6,-1)
 
+func road_budget(active):
+	var quality=setting("Качество")
+	var level=maxi(0,quality-1) if active else quality
+	street.quality(level)
+	city.quality(level)
+	winter.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if level==3 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	winter.sun.directional_shadow_max_distance=[12,15,18,23][level]
+	get_viewport().mesh_lod_threshold=[3.,2.5,2.,1.4][level]+(.55 if active else 0.)
+	winter.get_child(0).environment.glow_enabled=not active and quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
+	winter.snow.amount=[300,510,720,980][level] if setting("Снег")==2 else [180,300,410,510][level]
+	if adaptive:
+		get_viewport().scaling_3d_scale=minf(.7,get_viewport().scaling_3d_scale) if active else .8
+		sample_time=0.
+		sample_frames=0
+		fast_windows=0
+
 func adapt_resolution(dt):
 	if dt>.2:return
 	sample_time+=dt
 	sample_frames+=1
-	if sample_time<2.:return
+	if sample_time<(.8 if driving.mode==driving.DRIVE else 2.):return
 	var rate=sample_frames/sample_time
 	var current=get_viewport().scaling_3d_scale
 	sample_time=0.

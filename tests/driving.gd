@@ -37,6 +37,9 @@ func run():
 	var ice=stop_distance(Vector3(7,0,2.9))
 	print("BRAKING at 10 m/s fixed surface road=",road," snow=",snow," ice=",ice)
 	check(road>6. and road<9. and snow>road and ice>snow,"grip and stopping distances")
+	var spring=Model.new()
+	for i in 45:spring.suspend(1./60.,[.08,0.,0.,0.])
+	check(spring.travel[0]>.074 and is_zero_approx(spring.travel[1]) and spring.road_roll<0.,"one-wheel spring deflection")
 	var chassis=Model.new()
 	var v=Vector3.ZERO
 	var facing=Basis.IDENTITY
@@ -61,10 +64,20 @@ func run():
 	touch("enter",1,true)
 	touch("enter",1,false)
 	var opened=0.
+	var bent=0.
 	for i in 165:
 		await physics_frame
 		opened=maxf(opened,absf(car.shell.get_node("DoorL").rotation.y))
+		bent=maxf(bent,p.skeleton.get_bone_pose_rotation(p.skeleton.find_bone("Chest")).get_angle())
 	check(opened>.9 and car.occupied and driver.mode==driver.DRIVE,"animated entry")
+	check(bent>.54,"driver bends under door frame")
+	check(p.arm.collision_mask==21 and car.winter_fx.exhaust.emitting,"camera volume and exhaust")
+	touch("view",5,true)
+	touch("view",5,false)
+	check(car.cockpit.enabled and car.cockpit.view.current and car.cockpit.needle.visible,"cockpit and instrument panel")
+	touch("view",5,true)
+	touch("view",5,false)
+	check(not car.cockpit.enabled and p.arm.get_child(0).current,"restore chase view")
 	check(not p.is_physics_processing() and not scene.run.visible and scene.pad.driving,"separate controls")
 	check(car.beams[0].visible and car.beams[1].visible,"headlights")
 	touch("lights",3,true)
@@ -94,6 +107,7 @@ func run():
 	touch("brake",2,false)
 	touch("hand",1,true)
 	for i in 65:await physics_frame
+	check(car.winter_fx.count>=2 and car.winter_fx.count<=128,"bounded tyre trail")
 	check(car.velocity.length()<.1 and car.tails.emission_energy_multiplier>2.,"stop and brake lamps")
 	touch("hand",1,false)
 	car.position=Vector3(52,0,70)
@@ -106,6 +120,7 @@ func run():
 	touch("exit",1,false)
 	for i in 90:await physics_frame
 	check(driver.mode==driver.WALK and p.is_physics_processing() and p.collision_mask==13 and not scene.pad.driving,"exit and restore player")
+	check(is_equal_approx(p.skeleton.get_node("Anatomy").lod_bias,1.) and not car.winter_fx.exhaust.emitting,"restore walking detail")
 	check(p.position.distance_to(car.position)>1.4 and p.is_on_floor(),"safe exit point")
 	var fixed=p.position
 	scene.pad.axis=Vector2.UP
@@ -138,8 +153,19 @@ func run():
 	car.position=w.visual.position+Vector3.BACK*2.96
 	car.velocity=Vector3.FORWARD*2.
 	driver.held[8]="gas"
-	driver._physics_process(1./60.)
-	check(driver.near_pedestrian and car.velocity.length()<.01,"brake for walker at bumper")
+	# 006.1 intentionally removes automatic braking. Allow time to reach the bumper.
+	for i in 13:driver._physics_process(1./60.)
+	check(w.hits==1 and w.recovery>0. and car.velocity.length()>2.,"contact under throttle without forced stop")
+	for i in 12:driver._physics_process(1./60.)
+	check(w.hits==1,"one reaction per contact")
+	var saved=w.visual.position
+	scene.city.walk(w,.05)
+	check(w.visual.position.distance_to(saved)>.02,"pedestrian displaced by impact")
+	car.position=Vector3(52,0,85)
+	for i in 240:scene.city.walk(w,1./60.)
+	check(w.recovery==0. and w.visual.position.is_finite(),"pedestrian gets up")
+	# Reset to standstill to test reversing independently of the forward contact.
+	car.velocity=Vector3.ZERO
 	driver.held[8]="brake"
 	for i in 42:driver._physics_process(1./60.)
 	check(car.dynamics.gear==-1 and car.velocity.z>0.,"can back away from a walker")

@@ -36,8 +36,8 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	var side=vel.dot(basis.x)
 	var abs_speed=absf(speed)
 	mu=grip(p)
-	var angle_limit=lerpf(.62,.24,smoothstep(4.,24.,abs_speed))
-	steer=move_toward(steer,turn*angle_limit,dt*(1.9 if absf(turn)<.1 else 1.28))
+	var angle_limit=lerpf(.66,.175,smoothstep(2.,21.,abs_speed))
+	steer=move_toward(steer,turn*angle_limit,dt*(2.08 if absf(turn)<.1 or turn*steer<0. else lerpf(1.34,.66,smoothstep(4.,20.,abs_speed))))
 	changing=maxf(0.,changing-dt)
 	brake_lit=hand or (brake>0. and gear>0) or (gas>0. and speed<-.22)
 	if abs_speed<.2 and brake>0. and gas==0. and not hand:
@@ -59,7 +59,8 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	var torque=224.-.000016*(rpm-2150.)*(rpm-2150.)
 	var drive=throttle*torque*ratio*.83/RADIUS*(1.-damage*.48)
 	if changing>0. or (gear<0 and speed< -6.) or abs_speed>27.:drive=0.
-	var friction=9.81*mu
+	var balance=clampf((load[0]+load[1]+load[2]+load[3])*.25,.78,1.06)
+	var friction=9.81*mu*balance
 	var resistance=(238.+.61*speed*speed)/MASS+(.33 if throttle<.01 else 0.)
 	var decel=resistance+stopping*8.6+(4.5 if hand else 0.)
 	var target=move_toward(speed,0.,dt*decel)
@@ -67,6 +68,7 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	acceleration=clampf((target-speed)/dt,-friction,friction)
 	var lateral=sqrt(maxf(.02,friction*friction-.83*acceleration*acceleration))
 	var requested=speed*tan(steer)/BASE
+	if not hand and speed>3.:requested+=clampf(side*.081,-.23,.23)
 	var yaw_cap=friction/maxf(1.,abs_speed)
 	var drift=hand and abs_speed>2.
 	var rotation=clampf(requested,-yaw_cap,yaw_cap)
@@ -74,6 +76,7 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	yaw=lerpf(yaw,rotation,1.-exp(-dt*(4.8+mu*5.)))
 	if abs_speed<.08:yaw=0.
 	var recovery=(.24 if drift else 1.)*lateral
+	if not drift and absf(steer)<.065:recovery*=1.09
 	side_force=clampf(-side*9.5,-recovery,recovery)
 	slip=clampf((absf(side)+maxf(0.,absf(requested*speed)-friction)*.12)/4.,0.,1.)
 	# Sprung body: damped pitch and roll around the axle plane.
@@ -83,3 +86,25 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	roll+=lean_rate*dt
 	spin=fposmod(spin-speed*dt/RADIUS,TAU)
 	return forward*(speed+acceleration*dt)+basis.x*move_toward(side,0.,recovery*dt)
+
+# Four independent spring/damper states, driven by measured hub contacts.
+var travel=[0.,0.,0.,0.]
+var rates=[0.,0.,0.,0.]
+var load=[1.,1.,1.,1.]
+var heave=0.
+var road_pitch=0.
+var road_roll=0.
+
+func suspend(dt,heights):
+	heave=0.
+	for i in 4:
+		var axle=-1. if i<2 else 1.
+		var side=1. if i%2==0 else -1.
+		var target=clampf(heights[i]+axle*acceleration*.0055+side*side_force*.006,-.104,.126)
+		var force=148.*(target-travel[i])-18.*rates[i]
+		rates[i]+=force*dt
+		travel[i]=clampf(travel[i]+rates[i]*dt,-.11,.13)
+		load[i]=clampf(1.+force/9.81,.12,1.9)
+		heave+=travel[i]*.25
+	road_pitch=(travel[0]+travel[1]-travel[2]-travel[3])/(2.*BASE)
+	road_roll=(travel[1]+travel[3]-travel[0]-travel[2])/3.44

@@ -25,7 +25,12 @@ var distance=0.
 var drive_time=0.
 const SEAT=Vector3(-.355,-.216,-.02)
 var status_time=0.
-var near_pedestrian=false
+var contacts=0
+var chair_time=1.41
+var chase_clear=0.
+var arm_target=0.
+var last_grip=INF
+var candidate_ray=PhysicsRayQueryParameters3D.new()
 
 func setup(owner_scene):
 	scene=owner_scene
@@ -39,6 +44,7 @@ func setup(owner_scene):
 	hud=scene.pad
 	add_button("enter","Сесть",Vector2(-150,-206))
 	add_button("exit","Выйти",Vector2(-148,-336))
+	add_button("view","Камера",Vector2(-302,-252))
 	add_button("lights","Фары",Vector2(-300,-336))
 	add_button("radio","Радио",Vector2(-452,-336))
 	add_button("gas","Газ",Vector2(-135,-124),Vector2(146,129))
@@ -78,6 +84,7 @@ func add_button(key,title,offset,dims=Vector2(137,63)):
 func configure(allow):
 	music_allowed=allow
 	car.allowed=allow
+	car.winter_fx.tier=scene.setting("Качество")
 	car.tune()
 	for b in widgets.values():b.scale=Vector2.ONE*minf(1.09,hud.factor)
 	refresh()
@@ -105,7 +112,6 @@ func refresh():
 	widgets.radio.text="Радио ✓" if car.radio_on and music_allowed else "Радио"
 	var message=""
 	if notice_time>0.:message=notice
-	elif riding and near_pedestrian:message="Пропустите пешехода"
 	elif riding:
 		var d=car.dynamics
 		var ground="Лёд" if d.mu<.27 else ("Снег" if d.mu<.52 else "Дорога")
@@ -120,6 +126,9 @@ func route(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode==KEY_E:
 			use()
+			return true
+		if mode==DRIVE and e.keycode==KEY_C:
+			action("view")
 			return true
 		if mode==DRIVE and e.keycode in [KEY_L,KEY_R]:
 			action("lights" if e.keycode==KEY_L else "radio")
@@ -147,9 +156,33 @@ func route(e):
 			return true
 	return false
 
+func cabin(on):
+	var cockpit=car.cockpit
+	cockpit.enabled=on
+	cockpit.instruments(on)
+	if on:
+		cockpit.view.make_current()
+		cockpit.swivel=0.
+		cockpit.pitch=-.207
+	else:p.arm.get_child(0).make_current()
+	widgets.view.text="Снаружи" if on else "Камера"
+	for slot in ["Hair","Fedora","Anatomy"]:
+		p.skeleton.get_node(slot).visible=not on
+
+func budget(active):
+	scene.road_budget(active)
+	for part in p.skeleton.get_children():
+		part.cast_shadow=0 if active else 1
+		part.lod_bias=.36 if active else 1.
+	if active:
+		p.arm.collision_mask=21
+		candidate_ray.collision_mask=21
+	else:p.arm.collision_mask=5
+
 func action(key):
 	match key:
 		"enter","exit":use()
+		"view":cabin(not car.cockpit.enabled)
 		"lights":
 			car.lights=not car.lights
 			car.update_lights()
@@ -163,6 +196,9 @@ func action(key):
 func look(delta):
 	if mode==WALK:p.look(delta)
 	elif mode==DRIVE:
+		if car.cockpit.enabled:
+			car.cockpit.aim(delta*p.sensitivity)
+			return
 		orbit=wrapf(orbit-delta.x*.004*p.sensitivity,-PI,PI)
 		view_pitch=clampf(view_pitch-delta.y*.003*p.sensitivity,-.69,.035)
 		orbit_delay=1.6
@@ -214,6 +250,8 @@ func use():
 			if not safe_exit(side):
 				notify("С обеих сторон нет места для выхода")
 				return
+		cabin(false)
+		budget(false)
 		mode=EXIT
 		car.park()
 	else:return
@@ -223,7 +261,43 @@ func use():
 	reset()
 	refresh()
 
-func seat(blend):
+# Two-link arm solve in skeleton space. The elbow pole points down and out.
+func reach(index,world,weight):
+	if weight<.002:return
+	var sk=p.skeleton
+	var bones=p.feet.legs[index]
+	var upper=bones[4]
+	var elbow=bones[5]
+	var wrist=bones[6]
+	var start=sk.get_bone_global_pose(upper).origin
+	var end=sk.to_local(world)
+	var delta=end-start
+	var a=sk.get_bone_rest(elbow).origin.length()
+	var b=sk.get_bone_rest(wrist).origin.length()
+	var axis=delta.normalized()
+	var length=clampf(delta.length(),.119,a+b-.0005)
+	var along=(a*a-b*b+length*length)/(2.*length)
+	var pole=Vector3(.38 if index==0 else -.38,-1.,-.35).slide(axis).normalized()
+	var bent=start+axis*along+pole*sqrt(maxf(0.,a*a-along*along))
+	var old_upper=sk.get_bone_pose_rotation(upper)
+	var old_elbow=sk.get_bone_pose_rotation(elbow)
+	# Reset forearm twist before each solve.
+	sk.set_bone_pose_rotation(upper,Quaternion.IDENTITY)
+	sk.set_bone_pose_rotation(elbow,Quaternion.IDENTITY)
+	p.feet.align_link(upper,elbow,bent)
+	p.feet.align_link(elbow,wrist,start+axis*length)
+	if weight<1.:
+		sk.set_bone_pose_rotation(upper,old_upper.slerp(sk.get_bone_pose_rotation(upper),weight))
+		sk.set_bone_pose_rotation(elbow,old_elbow.slerp(sk.get_bone_pose_rotation(elbow),weight))
+
+func grip_wheel():
+	if absf(car.dynamics.steer-last_grip)<.003:return
+	last_grip=car.dynamics.steer
+	for i in 2:
+		var hand=car.rim.to_global(Vector3(-.163 if i==0 else .163,.057,.044))
+		reach(i,hand,1.)
+
+func seat(blend,dip=0.):
 	var sk=p.skeleton
 	var seated={"Thigh":-1.42,"Shin":1.21,"Foot":.22,"Arm":-.94,"Elbow":-.54,"Tail":-1.22}
 	for suffix in ["L","R"]:
@@ -231,39 +305,57 @@ func seat(blend):
 		for joint in seated:
 			var pitch=seated[joint]
 			var id=sk.find_bone(joint+suffix)
-			var q=Quaternion.from_euler(Vector3(pitch,0.,-.24*d if joint=="Arm" else 0.))
+			var inside=signf(side)==d
+			if joint=="Thigh":pitch-=dip*(.55 if inside else -.23)
+			if joint=="Shin":pitch+=dip*(.42 if inside else -.17)
+			var spread=d*dip*.31 if joint=="Thigh" else (-.24*d if joint=="Arm" else 0.)
+			var q=Quaternion.from_euler(Vector3(pitch,0.,spread))
 			sk.set_bone_pose_rotation(id,sk.get_bone_pose_rotation(id).slerp(q,blend))
 	var chest=sk.find_bone("Chest")
-	sk.set_bone_pose_rotation(chest,Quaternion(Vector3.RIGHT,.16*blend))
+	sk.set_bone_pose_rotation(chest,Quaternion.from_euler(Vector3(.16*blend+.56*dip,-side*.36*dip,side*.28*dip)))
 	p.model.scale=Vector3.ONE*(1.-.084*blend)
-	p.model.position=car.basis*SEAT*blend
+	p.model.position=car.basis*(SEAT*blend+Vector3(0.,-.084*dip,.11*dip))
 
 func transition(dt):
 	var entering=mode==ENTER
-	var walk_duration=clampf(start_pos.distance_to(destination)/2.85,.25,1.65) if entering else 0.
+	var walk_duration=clampf(start_pos.distance_to(destination)/3.2,.25,1.23) if entering else 0.
 	var before=p.position
-	var t=clampf((clock-walk_duration)/1.28,0.,1.)
+	var t=clampf((clock-walk_duration)/chair_time,0.,1.)
 	var u=t if entering else 1.-t
-	var sit=smoothstep(.22,.79,u)
+	var sit=smoothstep(.255,.755,u)
+	var dip=sin(PI*sit)
 	var target=car.rotation.y
 	if clock<walk_duration:
 		p.position=start_pos.lerp(destination,smoothstep(0.,walk_duration,clock))
 		var dir=destination-start_pos
 		p.model.rotation.y=lerp_angle(start_heading,atan2(-dir.x,-dir.z),smoothstep(0.,.24,clock))
 	else:
-		p.position=destination.lerp(car.position,sit)
-		p.model.rotation.y=rotate_toward(p.model.rotation.y,target,dt*9.)
+		p.position=destination.lerp(car.position,sit)+car.basis.z*.185*dip
+		p.model.rotation.y=rotate_toward(p.model.rotation.y,target+side*.76*sin(PI*smoothstep(0.,.61,u)),dt*9.)
 	var travel=before.distance_to(p.position) if clock<walk_duration else 0.
 	var step=p.motion.tick(dt,Vector2(0,travel/dt),0.,travel)
 	if step:p.footfall.emit(p.position,p.model.rotation.y)
-	seat(sit)
-	var opening=smoothstep(0.,.27,u)*(1.-smoothstep(.72,1.,u))
-	car.shell.get_node("DoorL" if side<0 else "DoorR").rotation.y=side*opening*1.06
+	seat(sit,dip)
+	var opening=smoothstep(.083,.32,u)*(1.-smoothstep(.733,.963,u))
+	var door=car.shell.get_node("DoorL" if side<0 else "DoorR")
+	door.rotation.y=side*opening*1.13
+	var handle=door.to_global(Vector3(side*.06,.935,.91))
+	var weight=smoothstep(.0,.11,u)*(1.-smoothstep(.40,.63,u))
+	reach(1 if side<0 else 0,handle,weight)
+	if u>.57:
+		for i in 2:
+			var outer=(side<0)==(i==0)
+			var closing=outer and u<.94
+			var goal=door.to_global(Vector3(-side*.076,.968,.45)) if closing else car.rim.to_global(Vector3(-.163 if i==0 else .163,.057,.044))
+			reach(i,goal,smoothstep(.57,.84,u))
 	if clock>=walk_duration and clock-dt<walk_duration:car.sound(preload("res://audio/latch.wav"),-10)
-	p.pivot.rotation.y=lerp_angle(p.pivot.rotation.y,target+side*(1.-sit)*.82,1.-exp(-4.*dt))
-	p.pivot.rotation.x=lerpf(saved_pitch,-.215,sit)
-	p.arm.spring_length=lerpf(saved_length,6.65,sit)
-	p.pivot.position.y=lerpf(1.62,1.49,sit)
+	var track=target+side*(1.19-1.08*smoothstep(.76,1.,u))
+	if not entering and u<.35:
+		p.pivot.rotation.y=lerp_angle(target-side*.24,target+side*1.19,smoothstep(0.,.35,u))
+	else:p.pivot.rotation.y=lerp_angle(p.pivot.rotation.y,track,1.-exp(-7.*dt))
+	p.pivot.rotation.x=lerpf(-.115,-.215,sit)
+	p.arm.spring_length=lerpf(4.05,6.65,smoothstep(.7,1.,u))
+	p.pivot.position.y=lerpf(1.19,1.49,sit)
 	scene.foot_shadow.visible=sit<.5
 	p.steam.emitting=sit<.35
 	if t<1.:return
@@ -275,6 +367,8 @@ func transition(dt):
 		orbit_delay=0.
 		view_pitch=-.215
 		car.start()
+		budget(true)
+		last_grip=INF
 	else:
 		if not safe_exit(side):
 			# A moving obstacle can occupy the exit while the door is opening.
@@ -287,12 +381,17 @@ func transition(dt):
 			scene.foot_shadow.visible=false
 			p.steam.emitting=false
 			car.start()
+			budget(true)
 			notify("Проход занят")
 		else:
 			mode=WALK
 			p.position=destination
 			p.collision_layer=2
 			p.collision_mask=13
+			p.pivot.position.y=1.62
+			p.pivot.rotation.y=car.rotation.y-side*.24
+			p.pivot.rotation.x=saved_pitch
+			p.arm.spring_length=saved_length
 			p.arm.collision_mask=13
 			p.move=Vector2.ZERO
 			p.velocity=Vector3.ZERO
@@ -318,41 +417,37 @@ func _physics_process(dt):
 	var gas=float("gas" in buttons or Input.is_key_pressed(KEY_W))
 	var brake=float("brake" in buttons or Input.is_key_pressed(KEY_S))
 	var hand="hand" in buttons or Input.is_key_pressed(KEY_SPACE)
-	# Slow down for a person in the path. Separate the check from the NPC decision cadence.
-	near_pedestrian=false
-	var backing=car.dynamics.gear<0
-	if car.velocity.length()<.2:
-		if brake>0.:backing=true
-		elif gas>0.:backing=false
-	var direction=car.basis.z if backing else -car.basis.z
-	for w in scene.city.walkers:
-		var delta=w.visual.position-car.position
-		var forward=delta.dot(direction)
-		if forward<=0. or forward>minf(8.5,3.8+car.velocity.length()*.76):continue
-		if absf(delta.dot(car.basis.x))>1.31:continue
-		near_pedestrian=true
-		gas=0.
-		brake=0.
-		hand=true
-		if forward<3.12:car.velocity=Vector3.ZERO
-		break
 	var last=car.position
 	car.drive(dt,turn,gas,brake,hand)
+	contacts+=scene.city.car_contacts(last,car)
 	distance+=last.distance_to(car.position)
 	drive_time+=dt
 	p.position=car.position
 	p.velocity=car.velocity
 	p.model.rotation.y=car.rotation.y
 	p.model.position=car.basis*SEAT
+	grip_wheel()
 	p.skeleton.set_bone_pose_rotation(p.skeleton.find_bone("Head"),Quaternion(Vector3.UP,-car.dynamics.steer*.52))
 	orbit_delay-=dt
 	if orbit_delay<0. and car.velocity.length()>1.4:
 		orbit=lerp_angle(orbit,0.,1.-exp(-2.2*dt))
 		view_pitch=lerpf(view_pitch,-.215,1.-exp(-1.7*dt))
 	var speed=car.velocity.length()
-	var follow=1.-exp(-6.3*dt)
+	var follow=1.-exp(-7.3*dt)
+	# When the spring arm would move inside the roof, lift the viewpoint above the obstruction.
+	var dip=view_pitch
+	if not car.cockpit.enabled:
+		chase_clear-=dt
+		if chase_clear<=0.:
+			chase_clear=.06
+			var origin=p.pivot.global_position
+			candidate_ray.from=origin
+			candidate_ray.to=origin+Basis.from_euler(Vector3(view_pitch,p.pivot.rotation.y,0.)).z*5.45
+			var block=car.get_world_3d().direct_space_state.intersect_ray(candidate_ray)
+			arm_target=-.79 if block else view_pitch
+		dip=minf(view_pitch,arm_target)
 	p.pivot.rotation.y=lerp_angle(p.pivot.rotation.y,car.rotation.y+orbit,follow)
-	p.pivot.rotation.x=lerpf(p.pivot.rotation.x,view_pitch,follow)
+	p.pivot.rotation.x=lerpf(p.pivot.rotation.x,dip,follow)
 	p.arm.spring_length=lerpf(p.arm.spring_length,6.65+.058*speed,follow)
 	var camera=p.arm.get_child(0)
 	camera.h_offset=lerpf(camera.h_offset,0.,follow)

@@ -39,6 +39,11 @@ class Walker:
 	var next_step=.4
 	var clearance=100.
 	var blocked_corner=false
+	var recovery=0.
+	var impulse=Vector3.ZERO
+	var fall=0.
+	var push=0.
+	var hits=0
 
 func setup(street,p):
 	process_mode=Node.PROCESS_MODE_PAUSABLE
@@ -101,7 +106,7 @@ func think(w):
 	w.clearance=100.
 	w.blocked_corner=false
 	for other in walkers:
-		if other==w:continue
+		if other==w or other.recovery>0.:continue
 		if other.line==w.line:
 			var diff=(other.s-w.s)*w.sign_dir
 			if diff>0. and other.sign_dir==w.sign_dir:
@@ -117,7 +122,64 @@ func think(w):
 				if theirs<.42 or approach>theirs+.14 or (absf(approach-theirs)<=.14 and w.index>other.index):
 					w.blocked_corner=true
 
+func car_contacts(before,car):
+	# A swept bumper in car space. The same contact cannot fire again while the person is down.
+	var speed=car.velocity.length()
+	if speed<.4:return 0
+	var inverse=car.basis.transposed()
+	var motion=inverse*(car.position-before)
+	var count_hits=0
+	for w in walkers:
+		if w.recovery>0. or w.visual.position.distance_squared_to(car.position)>12.:continue
+		var point=inverse*(w.visual.position-before)
+		var t=clampf(point.dot(motion)/maxf(.000001,motion.length_squared()),0.,1.)
+		var local=point-motion*t
+		if absf(local.x)>1.24 or absf(local.z)>2.7:continue
+		if point.dot(motion)<0. and absf(point.z)>2.44:continue
+		w.hits+=1
+		count_hits+=1
+		w.push=1. if local.x>=0. else -1.
+		w.fall=smoothstep(1.3,4.4,speed)
+		w.recovery=.92+2.55*w.fall
+		w.impulse=car.velocity.normalized()*minf(4.5,speed*.73)+car.basis.x*w.push*(1.9+w.fall*2.)
+		w.speed=0.
+		w.wait=0.
+		w.visual.next_pose=0.
+		# Transfer a limited impulse. No brake or steering override.
+		car.velocity*=1.-.048*w.fall
+	if count_hits:car.sound(preload("res://audio/latch.wav"),-12.)
+	return count_hits
+
+func recover(w,dt):
+	var age=.92+2.55*w.fall-w.recovery
+	var root=w.visual
+	var amount=smoothstep(0.,.39,age)*smoothstep(0.,.86,w.recovery)
+	if age<.95:
+		var step=w.impulse*dt
+		var start=root.position+Vector3.UP*.56
+		var q=PhysicsRayQueryParameters3D.create(start,start+step.normalized()*(step.length()+.28),1)
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():w.impulse=Vector3.ZERO
+		else:root.position+=step
+		w.impulse*=exp(-2.95*dt)
+	root.visible=root.position.distance_squared_to(player.position)<radius*radius
+	root.fall_pose(amount,w.fall,w.push)
+	if w.recovery<.85 and private_car!=null:
+		var local=private_car.to_local(root.position)
+		if absf(local.x)<1.42 and absf(local.z)<2.9:return
+	w.recovery=maxf(0.,w.recovery-dt)
+	if w.recovery==0.:
+		root.fall_pose(0.,0.,w.push)
+		w.s=clampf(root.position.dot(w.axis),-END,END)
+		w.shift=root.position.dot(w.lateral)-w.lane-w.sign_dir*.29
+		w.in_road=absf(w.s)<CURB
+		w.visual.next_pose=0.
+		w.clearance=100.
+		w.blocked_corner=false
+
 func walk(w,dt):
+	if w.recovery>0.:
+		recover(w,dt)
+		return
 	var dist=w.visual.position.distance_to(player.position)
 	if frame%5==w.index%5 or frame==1:think(w)
 	var target=w.pace

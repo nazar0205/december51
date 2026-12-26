@@ -38,8 +38,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
           xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd 2>&1 | tee out/render.log
-          ! grep -E "SHADER ERROR|SCRIPT ERROR" out/render.log
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Orbit-003.1.mp4
+          if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/render.log; then exit 1; fi
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/World-004.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,10 +47,10 @@ jobs:
           path: |
             out/*.log
             out/street*.png
-            out/Orbit-003.1.mp4
-            out/December51-003.1.apk*
+            out/World-004.mp4
+            out/December51-004.apk*
   release:
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 003.1')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 004')
     needs: build
     permissions:
       contents: write
@@ -59,6 +59,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Foundation
-      - run: gh release create v0.0.3.1 December51-003.1.apk December51-003.1.apk.sha256 Orbit-003.1.mp4 --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "003.1 Movement and Camera"
+      - run: gh release create v0.0.4 December51-004.apk December51-004.apk.sha256 World-004.mp4 street*.png tests.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "004 World Realism"
         env:
           GH_TOKEN: ${{ github.token }}

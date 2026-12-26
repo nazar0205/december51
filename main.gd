@@ -61,7 +61,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     CHARACTER OVERHAUL     •     003.1"
+	sub.text="ASHFORD     /     WORLD REALISM     •     004"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)

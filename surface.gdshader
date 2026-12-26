@@ -1,38 +1,69 @@
 shader_type spatial;
 uniform int kind;
+uniform sampler2D relief : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform vec3 tint : source_color;
 varying vec3 pos;
 varying vec3 norm;
 void vertex(){
  pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
- norm=MODEL_NORMAL_MATRIX*NORMAL;
+ norm=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+}
+float axis(float a){
+ a=abs(a);
+ return min(a,min(abs(a-52.),abs(a-106.)));
 }
 void fragment(){
  vec2 uv=pos.xz;
- if(kind==1){uv=vec2(abs(norm.x)>.5?pos.z:pos.x,pos.y);}
- float n=texture(grain,uv*.18).r;
- float grit=texture(grain,uv*1.7).r;
- ALBEDO=tint*(.73+.33*n+.18*grit);
- ROUGHNESS=.89;
+ bool wall=abs(norm.y)<.5;
+ bool east=abs(norm.x)>.5;
+ if(wall)uv=vec2(east?pos.z:pos.x,pos.y);
+ float n=texture(grain,uv*.08).b;
+ float grit=texture(grain,uv*.54).b;
+ vec4 detail=texture(relief,uv*(kind==1?vec2(.445,.72):vec2(.65)));
+ vec3 bump=vec3(detail.rg-.5,0.);
+ if(wall)bump=east?bump.zyx:bump;
+ else bump=bump.xzy;
+ NORMAL=normalize(NORMAL+(mat3(VIEW_MATRIX)*bump)*(kind==1?.89:.36));
+ ALBEDO=tint*(.38+.75*detail.b+.32*n);
+ ROUGHNESS=detail.a;
+ AO=clamp(.24+detail.b,0.,1.);
  if(kind==1){
-  vec2 b=uv*vec2(3.35,8.5);
-  b.x+=mod(floor(b.y),2.)*.5;
-  vec2 edge=abs(fract(b)-.5);
-  float joint=smoothstep(.43,.5,max(edge.x,edge.y));
-  ALBEDO*=.75+.48*texture(grain,floor(b)/256.).r;
-  ALBEDO=mix(ALBEDO,vec3(.31,.27,.25),joint*.55);
+  float damp=1.-smoothstep(.0,1.4,pos.y+n*.46);
+  ALBEDO*=.63+.55*detail.b-.34*damp;
+  ALBEDO=mix(ALBEDO,vec3(.29,.25,.23),.34*(1.-smoothstep(.25,.51,detail.b)));
  }else if(kind==2){
-  float x=min(abs(pos.x),abs(pos.z));
-  float track=abs(abs(x-2.05)-.81);
-  float wet=1.-smoothstep(.15,.55,track+n*.2);
-  float frost=smoothstep(3.45,5.25,x+n*.85+grit*.45);
-  ALBEDO=mix(vec3(.085,.093,.11)*(.46+n+grit*.15-wet*.3),vec3(.64,.72,.81),frost);
-  ROUGHNESS=mix(.41-.26*wet,.9,frost);
-  float lamp=abs(mod(pos.z+7.,18.)-9.);
-  EMISSION=vec3(.61,.32,.115)*pow(max(0.,1.-abs(abs(pos.x)-3.65+grit*.4)*.68),4.)*(.25+.75*wet)*n*(1.-smoothstep(0.,8.,lamp));
- }else{
-  float path=abs(min(abs(pos.x),abs(pos.z))-6.45);
-  ALBEDO*=1.-.61*(1.-smoothstep(.3,1.3,path+grit*.5))*(.55+n);
+  float dx=axis(pos.x),dz=axis(pos.z);
+  float x=min(dx,dz);
+  float along=dx<dz?pos.z:pos.x;
+  float track=abs(abs(x-2.03+.13*sin(along*.23)+.14*(n-.5))-.78);
+  float wet=1.-smoothstep(.045,.31,track+.13*(grit-.5));
+  float frost=smoothstep(3.13,4.59,x+.91*(n-.5)+.57*(grit-.5));
+  float ice=smoothstep(.57,.72,n+.12*(detail.b-.5));
+  float slush=clamp(frost+.6*smoothstep(.43,.75,n+.26*(grit-.5))*(1.-wet),0.,1.);
+  ALBEDO=mix(vec3(.103,.116,.15)*(.29+detail.b-.23*wet),vec3(.39,.405,.414)*(.3+grit),slush);
+  ROUGHNESS=mix(max(.095,detail.a*.62-.22*wet-.21*ice),.86,slush);
+  float lamp=abs(mod(along-1.5,9.)-4.5);
+  float glint=max(0.,1.-abs(x-3.68+.72*(grit-.5)+.68*(detail.b-.5))*.86);
+  EMISSION=vec3(.53,.254,.075)*glint*glint*(.16+ice+wet*.45)*grit*(1.-smoothstep(0.,4.4,lamp));
+ }else if(kind==3){
+  float x=min(axis(pos.x),axis(pos.z));
+  float path=1.-smoothstep(.35,1.44,abs(x-6.49)+grit*.39);
+  float dirt=1.-smoothstep(.02,1.11,abs(x-4.56)+n*.45);
+  ALBEDO*=vec3(1.)-vec3(.49,.54,.61)*dirt-.29*path;
+  ROUGHNESS=.89-.24*path;
+ }else if(kind==4){
+  float blind=step(.85,fract(uv.y*13.));
+  float curtain=.81+.13*sin(uv.x*33.)+.06*sin(uv.x*12.);
+  ALBEDO=tint*.27;
+  EMISSION=tint*(.27+.54*fract(uv.y/3.))*curtain*(1.-.52*blind);
+  ROUGHNESS=.23;
+ }else if(kind==5){
+  ALBEDO*=.82+.17*sin(uv.x*46.+n*9.);
+  ROUGHNESS=.64;
+ }else if(kind==6){
+  METALLIC=.61;
+  ROUGHNESS=.32+.32*n;
+  ALBEDO=mix(ALBEDO,vec3(.19,.071,.036),smoothstep(.68,.81,n+.13*grit));
  }
 }

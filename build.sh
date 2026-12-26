@@ -8,7 +8,7 @@ for file in *.gd tests/*.gd; do godot --headless --check-only -s "$file"; done
 godot --headless --fixed-fps 60 -s tests/check.gd | tee out/tests.log
 grep -q '^FAILURES 0' out/tests.log
 godot --headless --export-release Android out/raw.apk
-apk=out/December51-003.1.apk
+apk=out/December51-004.apk
 if [[ -z "${KEYSTORE:-}" ]]; then
   KEYSTORE=$(mktemp -d)/test.jks
   keytool -genkeypair -keystore "$KEYSTORE" -alias test -storepass android -keypass android -dname CN=December51 -keyalg RSA -validity 10000
@@ -20,4 +20,4 @@ fi
 "$bt/aapt2" dump badging "$apk" >out/badging.log
 grep -Fx "native-code: 'arm64-v8a'" out/badging.log
 if grep -q android.permission.INTERNET out/badging.log; then exit 1; fi
-sha256sum "$apk" > "$apk.sha256"
+(cd out && sha256sum December51-004.apk > December51-004.apk.sha256)

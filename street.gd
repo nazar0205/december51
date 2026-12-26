@@ -14,6 +14,10 @@ var trees=[]
 var sedan
 var grain=preload("res://grit.png")
 var detail=false
+var detail_groups=[]
+var lights=[]
+var tree_groups=[]
+var beads=ShaderMaterial.new()
 var contact=ShaderMaterial.new()
 
 func surface(color):
@@ -31,6 +35,10 @@ func surface(color):
 		mat=ShaderMaterial.new()
 		mat.shader=preload("res://glazing.gdshader")
 		mat.set_shader_parameter("grain",grain)
+	elif kind==4:
+		mat=ShaderMaterial.new()
+		mat.shader=preload("res://apartment.gdshader")
+		mat.set_shader_parameter("rooms",preload("res://interiors.png"))
 	elif kind:
 		mat=ShaderMaterial.new()
 		mat.shader=preload("res://surface.gdshader")
@@ -71,6 +79,12 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 		elif not color in BULBS and color!="c0c7ca":family="paint"
 	elif color in BRICK:family="masonry"
 	elif color in GLASS:family="lit_glass"
+	var bead=shape=="oval" and color in BULBS and s.x<.19
+	if bead:
+		material=beads
+		family="beads"
+		shape="pane"
+	if shape=="round" and s.x<.095:shape="wire"
 	var large=s.length()>80
 	var key=family+shape+str(Vector2i(floor(p.x/44),floor(p.z/44)))+str(detail)+str(large)
 	if not batches.has(key):
@@ -87,9 +101,12 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 				mesh.rings=0
 				mesh.height=1
 				mesh.top_radius=.16 if shape=="cap" else .5
-				mesh.radial_segments=10
+				mesh.radial_segments=5 if shape=="wire" else 10
+				if shape=="wire":
+					mesh.cap_top=false
+					mesh.cap_bottom=false
 		mesh.material=material
-		batches[key]=[mesh,[],0 if large else (40 if detail else 112),family in ["masonry","paint",STONE,WOOD,"858896","6b5150"]]
+		batches[key]=[mesh,[],0 if large else (40 if detail else 112),family in ["masonry",STONE,WOOD,"6b5150"]]
 	batches[key][1].append([Transform3D(rot.scaled_local(s),p),Color(color) if plain or color in BRICK or color in GLASS else Color.WHITE])
 	if solid:solid_box(p,s)
 
@@ -113,6 +130,8 @@ func flush():
 		inst.visibility_range_end=group[2]
 		if group[2]:
 			inst.visibility_range_end_margin=4
+		if group[2]==40:detail_groups.append(inst)
+		if m.mesh is ArrayMesh:tree_groups.append(inst)
 		if group[2]==40 or (m.mesh is PrimitiveMesh and (not group[3] or not m.mesh is BoxMesh)):
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
@@ -148,6 +167,7 @@ func gift(p,w,i):
 
 func _ready():
 	rng.seed=1951
+	beads.shader=preload("res://bulb.gdshader")
 	contact.shader=preload("res://contact.gdshader")
 	for i in 3:trees.append(preload("res://grove.gd").new().build(i))
 	var asset=preload("res://sedan.glb").instantiate()
@@ -195,14 +215,15 @@ func _ready():
 				block(Vector3(x+k*16, .6,z),Vector3(.1,1.2,4),"604536",true)
 	civic_square()
 	row_houses()
+	for side in [-1,1]:
+		for section in [-1,1]:
+			for along_x in [true,false]:
+				add_child(preload("res://banks.gd").make(side,section,along_x,surface(SNOW)))
 	for i in range(-14,15):
 		var z=i*3
 		if abs(z)<6:continue
 		for side in [-1,1]:
 			block(Vector3(side*4.58,.038,z),Vector3(.21,.14,2.98),"858896")
-			for k in 4:
-				var p=Vector3(side*rng.randf_range(4.54,4.87),.017,z+k*.76-1.15)
-				block(p,Vector3(rng.randf_range(.41,1.07),rng.randf_range(.14,.53),1.52),SNOW,false,"oval")
 			if i%6==0:
 				var pos=Vector3(side*2.99,.013,z)
 				block(pos,Vector3(.78,.009,.78),IRON,false,"round")
@@ -225,9 +246,17 @@ func car(p,reverse):
 				var paint=m.duplicate()
 				paint.albedo_color=Color("193841")
 				instance.set_surface_override_material(i,paint)
-	instance.visibility_range_end=78
+	instance.visibility_range_end=69
+	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
 	solid_box(p+Vector3.UP*.61,Vector3(1.86,.94,4.72))
+	var caster=MeshInstance3D.new()
+	caster.mesh=BoxMesh.new()
+	caster.mesh.size=Vector3(1.77,1.02,4.43)
+	caster.position=p+Vector3.UP*.77
+	caster.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	caster.visibility_range_end=35
+	add_child(caster)
 
 func outer(x,z,w=11,d=8):
 	var h=rng.randi_range(2,4)*3
@@ -266,6 +295,7 @@ func label(p,side,title,size):
 	sign.outline_size=5
 	sign.visibility_range_end=48
 	add_child(sign)
+	return sign
 
 func front(side,z,j):
 	var index=(j+(3 if side<0 else 0))%10
@@ -277,6 +307,7 @@ func front(side,z,j):
 	var paint=["1e3c36","63272b","283748","77412b"][index%4]
 	var out=Vector3(-side,0,0)
 	var base=Vector3(side*8.5,0,z)
+	facade(base,side,h,index,trim,paint)
 	shade(base+Vector3.UP*.003,2.5,10)
 	var up=Vector3.UP
 	var along=Vector3.BACK
@@ -367,7 +398,15 @@ func front(side,z,j):
 				label(poster+out*.16-up*.6,side,"NOW SHOWING",.105)
 		for i in (0 if cinema else 6):
 			var display=shop-out*rng.randf_range(.27,.75)+up*.59+along*(i*.436-1.08)
-			if index in [8,2,9]:gift(display,rng.randf_range(.21,.41),i)
+			if index==8:
+				block(display+up*.18,Vector3(.39,.36,.41),WOOD)
+				for layer in [0,1]:
+					block(display+up*(.44+layer*.123),Vector3(.28,.158,.39),"ba783e" if layer else "94542d",false,"oval")
+			elif index in [2,9]:gift(display,rng.randf_range(.21,.41),i)
+			elif index==6:
+				block(display+up*.29,Vector3(.35,.58,.41),WOOD)
+				rod(display+up*.84,display+up*.84+out*.036,.397,"181c20")
+				rod(display+up*.84+out*.04,display+up*.84+out*.051,.148,"bd6944")
 			else:
 				block(display+up*.34,Vector3(.2,.68,.19),WOOD,false,"round")
 				block(display+up*.79,Vector3(.5,.31,.51),"ffc379",false,"cap")
@@ -389,8 +428,8 @@ func front(side,z,j):
 		var a=i*TAU/22
 		block(base-out*.197+up*(2.08+.36*cos(a))+along*.36*sin(a),Vector3.ONE*.155,"99252b" if i%5==0 else "214535",false,"oval")
 	detail=true
-	for i in 25:
-		block(base+up*(h-.211)+out*.148+along*(i*.36-4.32),Vector3(.31,.21,.18),trim)
+	for i in 13:
+		block(base+up*(h-.211)+out*.148+along*(i*.72-4.32),Vector3(.31,.21,.18),trim)
 	detail=false
 
 func lamp(p):
@@ -405,6 +444,7 @@ func lamp(p):
 		rod(a,a+Vector3.UP*.54,.032,IRON)
 	if abs(p.z)<26 and abs(p.x)<10:
 		var light=OmniLight3D.new()
+		lights.append(light)
 		add_child(light)
 		light.position=p+Vector3.UP*3.67
 		light.light_color=Color("ffb762")
@@ -421,6 +461,9 @@ func prop(p,i):
 		0:
 			block(p+up*.39,Vector3(.33,.78,.33),red,true,"round")
 			block(p+up*.8,Vector3(.44,.33,.44),red,false,"oval")
+			for h in [.12,.66,.94]:block(p+up*h,Vector3(.43 if h<.9 else .12,.075,.43 if h<.9 else .12),red,false,"round")
+			for k in [-1,1]:
+				rod(p+up*.55+Vector3.RIGHT*k*.29,p+up*.55+Vector3.RIGHT*k*.36,.235,IRON)
 			rod(p+up*.55-Vector3.RIGHT*.32,p+up*.55+Vector3.RIGHT*.32,.19,red)
 		1:
 			for k in [-1,1]:
@@ -435,6 +478,10 @@ func prop(p,i):
 					block(p+Vector3(0,.71+j*.37,k*.49),Vector3(.81,.324,.04),"ba8053")
 					block(p+Vector3(k*.475,.71+j*.37,0),Vector3(.04,.324,.82),"ba8053")
 			block(p+up*2.38,Vector3(1.06,.15,1.11),SNOW)
+			for k in [-1,1]:
+				for a in [-.32,0,.32]:
+					block(p+Vector3(a,1.26,k*.516),Vector3(.035,1.53,.036),WOOD)
+					block(p+Vector3(k*.506,1.26,a),Vector3(.032,1.53,.04),WOOD)
 			label(p+up*2.18-Vector3.RIGHT*sign(p.x)*.485,sign(p.x),"TELEPHONE",.118)
 		3:
 			block(p+up*.56,Vector3(.56,1.12,.62),"26384b",true)
@@ -500,7 +547,7 @@ func cross_street():
 			for j in 17:
 				var x=side*(8+j*2.35)
 				block(Vector3(x,.041,k*4.62),Vector3(2.33,.16,.28),"858896")
-				block(Vector3(x,.018,k*4.76),Vector3(2.72,rng.randf_range(.15,.55),.81),SNOW,false,"oval")
+
 
 func newsstand(p,side):
 	var out=Vector3(-side,0,0)
@@ -655,3 +702,69 @@ func rail(a,b):
 		var post=i%7==0 or i==count
 		rod(p,p+up*(1.14 if post else .98),.094 if post else .032,IRON)
 		if post:block(p+up*1.13,Vector3.ONE*.143,"ad8754",false,"oval")
+
+func quality(level):
+	for group in detail_groups:
+		group.visibility_range_end=[19,23,29,36][level]
+	for tree in tree_groups:
+		tree.visibility_range_end=[66,78,88,102][level]
+		tree.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level==3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for light in lights:
+		light.distance_fade_begin=[6,8,10,13][level]
+		light.distance_fade_length=5
+
+func facade(base,side,h,index,trim,paint):
+	var out=Vector3(-side,0,0)
+	var up=Vector3.UP
+	var along=Vector3.BACK
+	var brass="c19a60"
+	if index in [0,3,6,9]:
+		# Stepped Art Deco parapets.
+		for i in 3:
+			var p=base+up*(h+.16+i*.35)
+			block(p,Vector3(.53,.36,7.88-i*2.08),trim)
+			block(p+up*.22,Vector3(.62,.085,7.96-i*2.08),SNOW)
+		for k in [-1,1]:
+			for j in 3:
+				block(base+along*k*(3.74+j*.15)+up*(h*.5+2.35)+out*.18,Vector3(.27,h-3.23-j*.24,.12),trim)
+	elif index in [4,8,2]:
+		var rot=Basis(along,side*.73)
+		block(base-out*.62+up*(h+.69),Vector3(2.16,.19,8.94),"324b4a",false,"box",rot)
+		block(base-out*.62+up*(h+.83),Vector3(2.21,.13,8.98),SNOW,false,"box",rot)
+		block(base-out*1.41+up*(h+.74),Vector3(.28,1.51,8.93),WOOD)
+		for k in [-1,0,1]:
+			var p=base+along*k*2.64+up*(h+.74)
+			block(p,Vector3(1.,1.24,1.29),trim)
+			block(p+out*.52,Vector3(.1,.95,1.02),GLASS[(k+index)%5])
+			block(p+out*.59,Vector3(.07,.96,.06),paint)
+			block(p+up*.68,Vector3(1.37,.14,1.62),SNOW)
+	if index in [4,6,8]:
+		var deck=base+out*.61+up*4.52
+		block(deck,Vector3(1.24,.17,6.99),trim)
+		block(deck+up*.115,Vector3(1.26,.069,7.),SNOW)
+		detail=true
+		for k in [-1,1]:
+			rod(deck+along*k*3.46-out*.57+up,deck+along*k*3.46+out*.57+up,.056,IRON)
+		for offset in [.31,.96]:
+			rod(deck+out*.57-along*3.46+up*offset,deck+out*.57+along*3.46+up*offset,.057,IRON)
+		for i in 29:
+			var p=deck+along*(i-14)*.247+out*.57
+			rod(p,p+up,.041,IRON)
+		detail=false
+	if index in [1,3,5,6]:
+		var word={1:"HOTEL",3:"RIALTO",5:"DRUGS",6:"JAZZ"}[index]
+		var mount=base+out*1.24+along*(-3.27*side)+up*6.66
+		var length=word.length()*.68+.51
+		for k in [-1,1]:
+			rod(mount-out*1.31+up*k*1.47,mount+up*k*1.47,.098,IRON)
+		block(mount,Vector3(1.19,length,.26),paint)
+		for k in [-1,1]:
+			var face=mount+along*k*.144
+			var rows=PackedStringArray()
+			for i in word.length():rows.append(word[i])
+			var sign_node=label(face,0,"\n".join(rows),.52)
+			sign_node.rotation.y=PI if k<0 else 0
+			for edge in [-1,1]:
+				block(face+out*edge*.56,Vector3(.042,length,.04),"ffc379")
+			block(face-up*(length*.5),Vector3(1.26,.12,.08),brass)
+		block(mount+up*(length*.5+.09),Vector3(1.33,.16,.41),SNOW)

@@ -1,4 +1,5 @@
 extends Node3D
+var street=preload("res://street.gd").new()
 var player=preload("res://player.gd").new()
 var foot_shadow:MeshInstance3D
 var winter=preload("res://winter.gd").new()
@@ -32,7 +33,6 @@ func button(parent,title,action):
 func _ready():
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	player.process_mode=Node.PROCESS_MODE_PAUSABLE
-	var street=preload("res://street.gd").new()
 	add_child(street)
 	foot_shadow=street.shade(Vector3.ZERO,.98,.79)
 	add_child(winter)
@@ -80,7 +80,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     ASHFORD SQUARE     •     004.1"
+	sub.text="ASHFORD     /     WINTER NIGHTS     •     004.2"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -99,7 +99,7 @@ func cycle(key):
 	cfg.set_value("video",key,(setting(key)+1)%n)
 	if key=="Качество":
 		var q=setting(key)
-		cfg.set_value("video","Масштаб",[0,1,1,2][q])
+		cfg.set_value("video","Масштаб",[0,1,3,3][q])
 		cfg.set_value("video","Снег",[1,1,2,2][q])
 		cfg.set_value("video","Тени",int(q>=2))
 	apply()
@@ -116,13 +116,17 @@ func apply():
 	sample_frames=0
 	fast_windows=0
 	var quality=setting("Качество")
+	street.quality(quality)
+	winter.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality==3 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	winter.sun.directional_shadow_max_distance=[12,15,18,23][quality]
+	get_viewport().mesh_lod_threshold=[3.,2.5,2.,1.4][quality]
 	get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if quality>=2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	var env=winter.get_child(0).environment
 	env.glow_enabled=quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
 	env.glow_intensity=.32
 	env.glow_bloom=.035
 	winter.sun.shadow_enabled=setting("Тени")==1
-	winter.snow.amount=[300,620,930,1350][setting("Качество")] if setting("Снег")==2 else [180,330,510,640][setting("Качество")]
+	winter.snow.amount=[300,510,720,980][setting("Качество")] if setting("Снег")==2 else [180,300,410,510][setting("Качество")]
 	winter.snow.emitting=setting("Снег")>0
 	winter.sun.light_color=[Color("b1caff"),Color("e0e6ff"),Color("ffdaa6")][setting("Цвет")]
 	winter.get_child(0).environment.tonemap_exposure=[.82,1.,1.24][setting("Экспозиция")]
@@ -175,8 +179,8 @@ func adapt_resolution(dt):
 	sample_time=0.
 	sample_frames=0
 	fast_windows=fast_windows+1 if rate>=58.5 else 0
-	if rate<51.:
-		get_viewport().scaling_3d_scale=maxf(.6,current-.05)
+	if rate<55.:
+		get_viewport().scaling_3d_scale=maxf(.6,current-(.1 if rate<45. else .05))
 	elif fast_windows>=3:
 		get_viewport().scaling_3d_scale=minf(1.,current+.05)
 		fast_windows=0
@@ -196,4 +200,4 @@ func _process(dt):
 	if not hud.visible:return
 	var gpu=RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	var gpu_label="—" if gpu<=0 else "%.1f ms"%gpu
-	hud.text="%.1f ms   CPU process %.2f ms   GPU %s\nStatic %.1f MiB   Objects %d   Draw %d"%[frame_ms,Performance.get_monitor(Performance.TIME_PROCESS)*1000,gpu_label,OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
+	hud.text="%d%%   %.1f ms   CPU process %.2f ms   GPU %s\nStatic %.1f MiB   Objects %d   Draw %d"%[roundi(get_viewport().scaling_3d_scale*100),frame_ms,Performance.get_monitor(Performance.TIME_PROCESS)*1000,gpu_label,OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]

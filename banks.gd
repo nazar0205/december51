@@ -1,0 +1,36 @@
+extends RefCounted
+
+# A continuous section of ploughed snow with a steep dirty lip and soft rear slope.
+static func make(side:int,section:int,along_x:bool,material:Material):
+	var surface=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(material)
+	var lanes=[-.64,-.39,-.24,-.11,.05,.22,.46,.74]
+	var profile=[-.09,.21,.78,.96,1.,.84,.39,-.11]
+	var steps=144
+	var rng=RandomNumberGenerator.new()
+	rng.seed=121+side*7+section*19+int(along_x)*51
+	for j in steps+1:
+		var t=float(j)/steps
+		var distance=6.9+t*36.46
+		var fade=smoothstep(0.,.042,t)*smoothstep(0.,.042,1.-t)
+		var drift=.25+.099*sin(distance*1.51+side)+.051*sin(distance*3.1)
+		var offset=.089*sin(distance*.96)+rng.randf_range(-.034,.034)
+		for k in lanes.size():
+			var x=side*(4.67+lanes[k]*(.94+.23*sin(distance*.66))+offset)
+			var y=fade*(drift*profile[k]+rng.randf_range(-.028,.028))-.014
+			if k==0 or k==7:y=-.04
+			var z=distance*section
+			var pos=Vector3(z,y,x) if along_x else Vector3(x,y,z)
+			surface.add_vertex(pos)
+			if j==0 or k==0:continue
+			var b=j*8+k
+			var flip=(side*section<0)!=along_x
+			for i in ([b-9,b-1,b,b-9,b,b-8] if flip else [b-9,b,b-1,b-9,b-8,b]):
+				surface.add_index(i)
+	surface.generate_normals()
+	var node=MeshInstance3D.new()
+	node.mesh=surface.commit()
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end=73
+	return node

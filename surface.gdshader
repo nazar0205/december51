@@ -22,6 +22,7 @@ void fragment(){
  if(wall)uv=vec2(east?pos.z:pos.x,pos.y);
  vec3 light_field=texture(spill,pos.xz/128.+.5).rgb;
  float n=texture(grain,uv*.08).b;
+ float weather=texture(grain,uv*.029).b;
  float sky_angle=clamp(1.-dot(NORMAL,VIEW),0.,1.);
  float grazing=sky_angle*sky_angle*sky_angle;
  vec3 amber=vec3(1.,.51,.19);
@@ -33,7 +34,7 @@ void fragment(){
  else bump=bump.xzy;
  NORMAL=normalize(NORMAL+(mat3(VIEW_MATRIX)*bump)*(kind==1?.89:.36));
  vec3 base_color=tint;
- if(kind==1 || kind==4){
+ if(kind==1){
   base_color=COLOR.rgb;
   if(!OUTPUT_IS_SRGB)base_color=pow(base_color,vec3(2.2));
  }
@@ -43,7 +44,12 @@ void fragment(){
  if(kind==1){
   float damp=1.-smoothstep(.0,1.4,pos.y+n*.46);
   ALBEDO*=.63+.55*detail.b-.34*damp;
-  ALBEDO*=.88+.20*texture(grain,uv*vec2(.32,.048)).b;
+  float streak=texture(grain,uv*vec2(.32,.048)).b;
+  float soot=smoothstep(.43,.75,streak*.67+weather*.33);
+  float spall=smoothstep(.57,.74,weather*.51+grit*.38+detail.b*.11);
+  ALBEDO=mix(ALBEDO,vec3(.39,.33,.28),spall*.42);
+  ALBEDO*=1.-.26*soot;
+  ROUGHNESS=clamp(ROUGHNESS+.073*spall-.17*damp,.33,1.);
   EMISSION=amber*(.04*light_field.r+.08*light_field.g)*(1.-smoothstep(2.,6.,pos.y));
   ALBEDO=mix(ALBEDO,vec3(.29,.25,.23),.34*(1.-smoothstep(.25,.51,detail.b)));
  }else if(kind==2){
@@ -51,7 +57,9 @@ void fragment(){
   float x=min(dx,dz);
   float along=dx<dz?pos.z:pos.x;
   float track=abs(abs(x-2.03+.13*sin(along*.23)+.14*(n-.5))-.78);
-  float wet=1.-smoothstep(.045,.31,track+.13*(grit-.5));
+  float wet=1.-smoothstep(.04,.32,track+.15*(grit-.5));
+  float tread=abs(fract(along*4.6+track*2.35)-.5);
+  float groove=(1.-smoothstep(.045,.13,tread))*wet*(1.-smoothstep(8.,22.,length(VERTEX)));
   float frost=smoothstep(3.13,4.59,x+.91*(n-.5)+.57*(grit-.5));
   float ice=smoothstep(.57,.72,n+.12*(detail.b-.5));
   float slush=clamp(frost+.6*smoothstep(.43,.75,n+.26*(grit-.5))*(1.-wet),0.,1.);
@@ -60,7 +68,8 @@ void fragment(){
   float lamp=light_field.r;
   float grain_line=texture(grain,uv*vec2(.65,3.)).b;
   float melt=(1.-slush)*clamp(.24+wet*.45+ice*.65,0.,1.);
-  ALBEDO*=1.-.24*melt;
+  ALBEDO*=1.-.24*melt-.17*groove;
+  ROUGHNESS=max(.09,ROUGHNESS-.075*groove);
   EMISSION=vec3(.113,.148,.217)*grazing*melt*(.36+grain_line);
   float glint=max(0.,1.-abs(x-3.68+.72*(grit-.5)+.68*(detail.b-.5))*.86);
   EMISSION+=amber*lamp*(.054+glint*glint*(.29+ice+wet*.45)*grain_line*grain_line);
@@ -68,7 +77,11 @@ void fragment(){
   float x=min(axis(pos.x),axis(pos.z));
   float path=1.-smoothstep(.35,1.44,abs(x-6.49)+grit*.39);
   float dirt=1.-smoothstep(.02,1.11,abs(x-4.56)+n*.45);
-  ALBEDO*=vec3(1.)-vec3(.49,.54,.61)*dirt-.29*path;
+  float crust=smoothstep(.34,.72,.44*grit+.56*weather);
+  float bank=1.-smoothstep(.42,.91,abs(x-4.64));
+  ALBEDO*=vec3(1.)-vec3(.45,.50,.58)*dirt-.29*path;
+  ALBEDO*=1.-.31*crust*bank+.095*(detail.b-.5);
+  ALBEDO=mix(ALBEDO,vec3(.22,.184,.146),bank*crust*.33);
   if(norm.y>.8 && abs(pos.y)<.02 && x>4.65 && x<8.55){
    vec2 slabs=fract(uv/1.53);
    vec2 seams=min(slabs,1.-slabs);
@@ -88,21 +101,19 @@ void fragment(){
    EMISSION=amber*(light_field.r*.19+light_field.g*.235)*(.48+detail.b*.7);
   }
   ROUGHNESS=.89-.24*path;
- }else if(kind==4){
-  float blind=step(.85,fract(uv.y*13.));
-  float curtain=.81+.13*sin(uv.x*33.)+.06*sin(uv.x*12.);
- ALBEDO=base_color*.27;
-  EMISSION=base_color*(.27+.54*fract(uv.y/3.))*curtain*(1.-.52*blind);
-  float frost=smoothstep(.61,.86,n*.59+grit*.41);
-  EMISSION*=1.-.32*grazing;
-  EMISSION+=vec3(.11,.17,.27)*(grazing+frost*.36);
-  ROUGHNESS=.16+.35*frost;
  }else if(kind==5){
-  ALBEDO*=.82+.17*sin(uv.x*46.+n*9.);
+  float board=fract(uv.x*5.);
+  float joint=smoothstep(.44,.5,abs(board-.5));
+  ALBEDO*=.88+.15*sin(uv.x*86.+n*6.+weather*3.)-.38*joint;
+  ALBEDO=mix(ALBEDO,vec3(.29,.215,.158),smoothstep(.61,.76,grit+.18*(weather-.5))*.35);
   ROUGHNESS=.64;
  }else if(kind==6){
   METALLIC=.61;
-  ROUGHNESS=.32+.32*n;
+  ROUGHNESS=.29+.35*n;
   ALBEDO=mix(ALBEDO,vec3(.19,.071,.036),smoothstep(.68,.81,n+.13*grit));
+ }else if(kind==7){
+  float joint=abs(fract(uv.y*1.72)-.5);
+  ALBEDO*=.88+.23*weather-.17*smoothstep(.456,.5,joint);
+  ROUGHNESS=.78+.12*n;
  }
 }

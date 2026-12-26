@@ -17,6 +17,12 @@ func save_frame(path):
 func capture():
 	var scene=preload("res://main.tscn").instantiate()
 	root.add_child(scene)
+	# Compare the same High settings at a fixed 80% in both revisions.
+	scene.cfg.set_value("video","Качество",2)
+	scene.cfg.set_value("video","Масштаб",1)
+	scene.cfg.set_value("video","Тени",1)
+	scene.cfg.set_value("video","Снег",2)
+	scene.apply()
 	scene.resume()
 	scene.pad.hide()
 	var p=scene.player

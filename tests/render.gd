@@ -17,12 +17,14 @@ func save_frame(path):
 func capture():
 	var scene=preload("res://main.tscn").instantiate()
 	root.add_child(scene)
-	# Compare the same High settings at a fixed 80% in both revisions.
-	scene.cfg.set_value("video","Качество",2)
-	scene.cfg.set_value("video","Масштаб",1)
+	# Fixed scales isolate scene cost from the automatic controller.
+	var ultra="--ultra" in OS.get_cmdline_user_args()
+	scene.cfg.set_value("video","Качество",3 if ultra else 2)
+	scene.cfg.set_value("video","Масштаб",2 if ultra else 1)
 	scene.cfg.set_value("video","Тени",1)
 	scene.cfg.set_value("video","Снег",2)
 	scene.apply()
+	print("PROFILE ",scene.setting("Качество")," fixed scale ",root.scaling_3d_scale)
 	scene.resume()
 	scene.pad.hide()
 	var p=scene.player

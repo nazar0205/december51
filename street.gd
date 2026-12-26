@@ -142,7 +142,9 @@ func fir(p,h,type=0):
 	if not batches.has(key):batches[key]=[trees[type],[],105]
 	var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*h)
 	batches[key][1].append([Transform3D(basis,p),Color.WHITE])
-	if h>2:solid_box(p+Vector3.UP*h*.15,Vector3(.48,h*.3,.48))
+	if h>2:
+		solid_box(p+Vector3.UP*h*.15,Vector3(.48,h*.3,.48))
+		contact_patch(p+Vector3.UP*.017,1.35,1.35)
 
 func christmas():
 	var p=Vector3(0,0,-13)
@@ -234,7 +236,7 @@ func _ready():
 	flush()
 
 func car(p,reverse):
-	shade(p+Vector3.UP*.021,2.94,6.18)
+	contact_patch(p+Vector3.UP*.021,2.94,6.18)
 	var instance=MeshInstance3D.new()
 	instance.mesh=sedan
 	instance.position=p
@@ -308,7 +310,7 @@ func front(side,z,j):
 	var out=Vector3(-side,0,0)
 	var base=Vector3(side*8.5,0,z)
 	facade(base,side,h,index,trim,paint)
-	shade(base+Vector3.UP*.003,2.5,10)
+	contact_patch(base+Vector3.UP*.003,2.5,10)
 	var up=Vector3.UP
 	var along=Vector3.BACK
 	occlude(base-out*5.15+up*h*.5,Vector3(7.7,h,8.96))
@@ -433,11 +435,13 @@ func front(side,z,j):
 	detail=false
 
 func lamp(p):
-	shade(p+Vector3.UP*.004,1.08,1.08)
+	contact_patch(p+Vector3.UP*.004,1.08,1.08)
 	block(p+Vector3.UP*1.81,Vector3(.113,3.62,.113),IRON,true,"round")
+	block(p+Vector3.UP*.19,Vector3(.32,.38,.32),IRON,false,"round")
 	for y in [.16,.42,3.51,4.19]:
 		block(p+Vector3.UP*y,Vector3(.38,.28,.38),IRON,false,"cap")
 	block(p+Vector3.UP*3.85,Vector3(.41,.54,.41),"fff0ac",false,"oval")
+	block(p+Vector3.UP*4.29,Vector3(.36,.086,.36),SNOW,false,"oval")
 	block(p+Vector3.UP*4.16,Vector3(.63,.29,.63),IRON,false,"cap")
 	for i in 4:
 		var a=p+Vector3(.207,3.58,0).rotated(Vector3.UP,i*PI/2)
@@ -506,6 +510,15 @@ func prop(p,i):
 			rod(p,p+up*2.78,.084,IRON)
 			block(p+up*2.46,Vector3(.95,.83,.079),red)
 			label(p+up*2.46+Vector3.BACK*.056,0,"STOP",.306)
+
+func contact_patch(p,w,d):
+	var key="contact"+str(Vector2i(floor(p.x/44),floor(p.z/44)))
+	if not batches.has(key):
+		var plane=PlaneMesh.new()
+		plane.size=Vector2.ONE
+		plane.material=contact
+		batches[key]=[plane,[],38,false]
+	batches[key][1].append([Transform3D(Basis.from_scale(Vector3(w,1,d)),p),Color.WHITE])
 
 func shade(p,w,d):
 	var node=MeshInstance3D.new()
@@ -753,10 +766,10 @@ func facade(base,side,h,index,trim,paint):
 		detail=false
 	if index in [1,3,5,6]:
 		var word={1:"HOTEL",3:"RIALTO",5:"DRUGS",6:"JAZZ"}[index]
-		var mount=base+out*1.24+along*(-3.27*side)+up*6.66
+		var mount=base+out*1.24+along*(-3.27 if index in [1,5] else -3.27*side)+up*6.66
 		var length=word.length()*.68+.51
 		for k in [-1,1]:
-			rod(mount-out*1.31+up*k*1.47,mount+up*k*1.47,.098,IRON)
+			rod(mount-out*1.31+up*k*1.35,mount+up*k*1.35,.098,IRON)
 		block(mount,Vector3(1.19,length,.26),paint)
 		for k in [-1,1]:
 			var face=mount+along*k*.144

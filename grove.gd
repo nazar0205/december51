@@ -33,9 +33,21 @@ func twig(a,b,r,s,col,coarse=true):
 		u=v
 
 func bare(a,b,r,depth):
-	twig(a,b,r,r*.62,BARK,depth>0)
-	if depth==0:return
 	var d=b-a
+	if depth==0:
+		# Tapered forks for the thin ends of deciduous branches.
+		var axis=d.normalized()
+		var lateral=axis.cross(Vector3.UP).normalized()
+		var normal=axis.cross(lateral)
+		face(a+lateral*r,a-lateral*r,b,BARK)
+		face(a+normal*r,a-normal*r,b,BARK)
+		for k in [-1,1]:
+			var stem=a+d*(.56+.12*k)
+			var tip=b+lateral*d.length()*.38*k+Vector3.UP*d.length()*.31
+			face(stem+normal*r*.68,stem-normal*r*.68,tip,BARK,false)
+			face(stem+lateral*r*.68,stem-lateral*r*.68,tip,BARK,false)
+		return
+	twig(a,b,r,r*.62,BARK)
 	if abs(d.normalized().y)<.9:
 		twig(a+Vector3.UP*r,b+Vector3.UP*r*.65,r*.47,r*.29,ICE,depth>1)
 	for i in 3:

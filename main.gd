@@ -10,6 +10,7 @@ var fps=Label.new()
 var overlay=ColorRect.new()
 var cfg=ConfigFile.new()
 var path="user://foundation.cfg"
+var timing=preload("res://frame_stats.gd").new()
 var elapsed=0.0
 var count=0
 var play:Button
@@ -120,7 +121,7 @@ func apply():
 	winter.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality==3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	winter.sun.directional_shadow_max_distance=[12,15,18,23][quality]
 	get_viewport().mesh_lod_threshold=[3.,2.5,2.,1.4][quality]
-	get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if quality>=2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if quality>=2 and RenderingServer.get_current_rendering_method()!="gl_compatibility" else Viewport.SCREEN_SPACE_AA_DISABLED
 	var env=winter.get_child(0).environment
 	env.glow_enabled=quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
 	env.glow_intensity=.32
@@ -155,6 +156,9 @@ func pause_game():
 	get_tree().paused=true
 
 func resume():
+	timing.reset()
+	elapsed=0.
+	count=0
 	play.text="Продолжить"
 	overlay.hide()
 	pad.show()
@@ -190,6 +194,7 @@ func _process(dt):
 	if get_tree().paused:return
 	if adaptive:adapt_resolution(dt)
 	if not fps.is_visible_in_tree():return
+	if hud.visible:timing.sample(Time.get_ticks_usec())
 	elapsed+=dt
 	count+=1
 	if elapsed<.5: return
@@ -200,4 +205,5 @@ func _process(dt):
 	if not hud.visible:return
 	var gpu=RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	var gpu_label="—" if gpu<=0 else "%.1f ms"%gpu
-	hud.text="%d%%   %.1f ms   CPU process %.2f ms   GPU %s\nStatic %.1f MiB   Objects %d   Draw %d"%[roundi(get_viewport().scaling_3d_scale*100),frame_ms,Performance.get_monitor(Performance.TIME_PROCESS)*1000,gpu_label,OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
+	var percentile="—" if timing.p95==0 else ("%d ms"%timing.p95 if timing.p95<250 else "250+ ms")
+	hud.text="%d%%   %.1f ms   P95 %s   CPU process %.2f ms   GPU %s\nStatic %.1f MiB   Objects %d   Draw %d"%[roundi(get_viewport().scaling_3d_scale*100),frame_ms,percentile,Performance.get_monitor(Performance.TIME_PROCESS)*1000,gpu_label,OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]

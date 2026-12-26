@@ -1,0 +1,58 @@
+extends SceneTree
+var failures=0
+
+func _initialize():
+	call_deferred("run")
+
+func verify(ok,label):
+	if not ok:failures+=1
+	print("PASS " if ok else "FAIL ",label)
+
+func run():
+	var scene=preload("res://main.tscn").instantiate()
+	root.add_child(scene)
+	scene.path="user://budget-test.cfg"
+	scene.cfg.set_value("video","Качество",1)
+	scene.cycle("Качество")
+	verify(scene.adaptive and scene.setting("Качество")==2,"High uses automatic scale")
+	verify(scene.winter.sun.directional_shadow_mode==DirectionalLight3D.SHADOW_ORTHOGONAL and scene.winter.sun.shadow_enabled,"High single shadow map")
+	verify(scene.street.tree_groups.all(func(g):return g.cast_shadow==0),"High tree shadow budget")
+	scene.cycle("Качество")
+	verify(scene.adaptive and scene.setting("Качество")==3,"Ultra uses automatic scale")
+	verify(scene.winter.sun.directional_shadow_mode==DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,"Ultra two cascades")
+	verify(scene.street.tree_groups.all(func(g):return g.cast_shadow==1),"Ultra tree shadows")
+	for i in 81:scene.adapt_resolution(.025)
+	verify(is_equal_approx(root.scaling_3d_scale,.7),"40 FPS correction")
+	for i in 115:scene.adapt_resolution(1./57)
+	verify(is_equal_approx(root.scaling_3d_scale,.7),"57 FPS hysteresis")
+	for i in 3:
+		scene.cfg.set_value("video","Масштаб",i)
+		scene.apply()
+		verify(not scene.adaptive and is_equal_approx(root.scaling_3d_scale,[.6,.8,1.][i]),"manual scale "+str(i))
+	var banks=0
+	var upright=true
+	for n in scene.street.find_children("*","MeshInstance3D",true,false):
+		if not n.mesh is ArrayMesh or n.mesh==scene.street.sedan:continue
+		banks+=1
+		var normals=n.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+		var y_sum=0.
+		for normal in normals:y_sum+=normal.y
+		upright=upright and y_sum>normals.size()*.5
+	verify(banks==8 and upright,"eight plough banks face upwards")
+	var stats=preload("res://frame_stats.gd").new()
+	var stamp=1000000
+	stats.sample(stamp)
+	for i in 115:
+		stamp+=34000 if i<9 else 16000
+		stats.sample(stamp)
+	verify(stats.p95==34,"P95 detects slow frames")
+	stats.reset()
+	verify(stats.p95==0 and stats.previous==0,"pause clears timing")
+	for child in scene.sound.get_children():
+		if child is AudioStreamPlayer3D: child.stop()
+	OS.delay_msec(350)
+	for i in 30:await process_frame
+	scene.free()
+	for i in 12:await process_frame
+	print("BUDGET FAILURES ",failures)
+	quit(failures)

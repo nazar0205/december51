@@ -11,6 +11,8 @@ godot --headless -s tests/world.gd | tee out/world.log
 grep -q "^WORLD FAILURES 0" out/world.log
 godot --headless --fixed-fps 60 -s tests/square.gd | tee out/square.log
 grep -q "^SQUARE FAILURES 0" out/square.log
+godot --headless --fixed-fps 60 -s tests/budget.gd | tee out/budget.log
+grep -q "^BUDGET FAILURES 0" out/budget.log
 godot --headless -s tests/profile_world.gd | tee out/profile.log
 godot --headless --export-release Android out/raw.apk
 apk=out/December51-004.2.apk

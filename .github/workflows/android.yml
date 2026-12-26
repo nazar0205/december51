@@ -32,17 +32,14 @@ jobs:
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.8.tres
       - run: bash build.sh
       - name: Capture actual game frames
-        if: "!startsWith(github.event.head_commit.message, 'Reframe 003')"
+
         run: |
           set -o pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
           xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd 2>&1 | tee out/render.log
           ! grep -E "SHADER ERROR|SCRIPT ERROR" out/render.log
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Arthur-003.mp4
-      - name: Check corrected framing
-        if: startsWith(github.event.head_commit.message, 'Reframe 003')
-        run: xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd -- --stills
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Orbit-003.1.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -50,10 +47,10 @@ jobs:
           path: |
             out/*.log
             out/street*.png
-            out/Arthur-003.mp4
-            out/December51-003.apk*
+            out/Orbit-003.1.mp4
+            out/December51-003.1.apk*
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Reframe 003'))
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 003.1')
     needs: build
     permissions:
       contents: write
@@ -62,11 +59,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Foundation
-      - if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release create "$GITHUB_REF_NAME" December51-*.apk December51-*.apk.sha256 street*.png Arthur-*.mp4 --repo "$GITHUB_REPOSITORY" --prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - if: github.ref == 'refs/heads/main'
-        run: gh release upload v0.0.3 street1.png street2.png --repo "$GITHUB_REPOSITORY" --clobber
+      - run: gh release create v0.0.3.1 December51-003.1.apk December51-003.1.apk.sha256 Orbit-003.1.mp4 --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "003.1 Movement and Camera"
         env:
           GH_TOKEN: ${{ github.token }}

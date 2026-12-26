@@ -74,22 +74,24 @@ func _physics_process(dt):
 	var axis=move+Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 	axis=axis.limit_length()
 	var dir=Vector3(axis.x,0,axis.y).rotated(Vector3.UP,pivot.rotation.y)
-	var speed=6.0 if (sprint or Input.is_key_pressed(KEY_SHIFT)) and axis.y<-.4 else 3.0
-	var ground=Vector3(velocity.x,0,velocity.z)
-	var smoothing=32.0 if axis.is_zero_approx() else 31.0
-	ground=ground.move_toward(dir*speed,dt*smoothing)
-	velocity=Vector3(ground.x,velocity.y-20*dt,ground.z)
+	# The camera only defines the input frame. Releasing the stick locks heading.
+	var heading=model.rotation.y
+	var wanted_speed=0.0
+	if axis.length()>.065:
+		var target=atan2(-dir.x,-dir.z)
+		var gap=angle_difference(heading,target)
+		var limit=minf(11.0,absf(gap)*18.0)*dt
+		model.rotation.y=rotate_toward(heading,target,limit)
+		var remaining=absf(angle_difference(model.rotation.y,target))
+		var pace=6.0 if sprint or Input.is_key_pressed(KEY_SHIFT) else 3.0
+		wanted_speed=pace*axis.length()*(1.-smoothstep(.10,.99,remaining))
+	var forward=-model.basis.z
+	var speed=maxf(velocity.dot(forward),0.)
+	speed=move_toward(speed,wanted_speed,dt*(38. if speed>wanted_speed else 31.))
+	velocity=forward*speed+Vector3.UP*(velocity.y-20*dt)
 	var before=position
 	move_and_slide()
-	var delta_pos=position-before
-	delta_pos.y=0
-	var old=model.rotation.y
-	var target=pivot.rotation.y
-	if axis.y<-.25:
-		target+=clampf(atan2(-axis.x,-axis.y),-.81,.81)
-	var error=angle_difference(old,target)
-	if axis.length()>.05 or absf(error)>.48:
-		model.rotation.y=rotate_toward(old,target,dt*minf(6.7,absf(error)*12.))
-	var local=delta_pos.rotated(Vector3.UP,-model.rotation.y)/dt
-	if motion.tick(dt,Vector2(local.x,-local.z),angle_difference(old,model.rotation.y)/dt,delta_pos.length()):
+	var travel=(position-before).slide(Vector3.UP).length()
+	var yaw_rate=angle_difference(heading,model.rotation.y)/dt
+	if motion.tick(dt,Vector2(0,travel/dt),yaw_rate,travel):
 		footfall.emit(position,model.rotation.y)

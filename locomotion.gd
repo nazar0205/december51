@@ -21,6 +21,7 @@ func build(actor):
 	for tag in CLIPS:
 		var clip=make_clip(tag,CLIPS[tag])
 		library.add_animation(tag,clip)
+		if tag in ["Back","Left","Right"]: continue
 		var sample=AnimationNodeAnimation.new()
 		sample.animation=tag
 		space.add_blend_point(sample,CLIPS[tag],-1,tag)
@@ -98,11 +99,11 @@ func tick(dt,local_speed,turn_rate,travel):
 	var target=local_speed
 	var pivoting=speed<.12 and absf(turn_rate)>.53
 	if pivoting: target=Vector2(clampf(turn_rate*.34,-.65,.65),0)
-	blend=blend.lerp(target,1-exp(-20*dt))
+	blend=blend.lerp(target,1-exp(-32*dt))
 	tree.set("parameters/blend_position",blend)
 	var stride=lerpf(.52,.82,clampf((speed-1.35)/1.65,0,1))
 	stride=lerpf(stride,1.17,clampf((speed-3)/3,0,1))
-	if absf(local_speed.x)>absf(local_speed.y) or local_speed.y<0: stride=.52
+	if speed<1.35: stride=.52*maxf(speed/1.35,.2)
 	var step=travel/stride
 	tree.advance((dt*.89 if pivoting else dt*.235) if speed<.12 else step*.5)
 	step_phase+=step

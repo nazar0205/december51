@@ -86,18 +86,43 @@ func run():
 	scene.pad.running=false
 	scene.pad.axis=Vector2(.42,0)
 	for i in 35: await physics_frame
-	check(abs(p.velocity.x-1.26)<.04 and p.motion.blend.x>1.0,"analog strafe")
+	check(abs(p.velocity.x-1.26)<.04 and p.motion.blend.y>1.2 and -p.model.basis.z.x>.995,"90 degrees analog")
 	scene.pad.axis=Vector2(0,1)
 	for i in 50: await physics_frame
-	check(p.velocity.z>2.9 and p.motion.blend.y< -2.8,"backpedal")
+	check(p.velocity.z>2.9 and p.motion.blend.y>2.8 and -p.model.basis.z.z>.995,"down faces travel")
 	scene.pad.axis=Vector2.ZERO
 	await physics_frame
 	check(p.velocity.z>0 and p.velocity.z<3,"deceleration")
 	for i in 12: await physics_frame
 	check(abs(p.velocity.z)<.01,"stop")
-	p.look(Vector2(-380,0))
-	for i in 30: await physics_frame
-	check(p.model.rotation.y>.8,"pivot turn")
+	var fixed=p.model.rotation.y
+	p.look(Vector2(-PI/.004,0))
+	for i in 60: await physics_frame
+	check(absf(angle_difference(p.pivot.rotation.y,PI))<.001 and p.model.rotation.y==fixed,"independent half orbit")
+	p.look(Vector2(-PI/.004,0))
+	for i in 90: await physics_frame
+	check(p.model.rotation.y==fixed and absf(angle_difference(p.pivot.rotation.y,0))<.001,"360 orbit")
+	var camera=p.arm.get_child(0)
+	var toward_camera=(camera.global_position-p.global_position).slide(Vector3.UP).normalized()
+	check(toward_camera.dot(-p.model.basis.z)>.98,"face visible")
+	for i in 120: await physics_frame
+	check(p.model.rotation.y==fixed and absf(angle_difference(p.pivot.rotation.y,0))<.001,"no recenter")
+	scene.pad.axis=Vector2.UP
+	var aligned=true
+	for i in 48:
+		var prev=p.model.rotation.y
+		await physics_frame
+		aligned=aligned and p.velocity.dot(-p.model.basis.z)>=-.001 and absf(angle_difference(prev,p.model.rotation.y))<.19
+	check(aligned and -p.model.basis.z.z<-.999,"180 turn forward only")
+	p.look(Vector2(-.87/.004,0))
+	for i in 8:
+		p.position=Vector3(0,.01,0)
+		scene.pad.axis=Vector2.UP.rotated(i*PI/4)
+		for j in 52: await physics_frame
+		var goal=Vector3(scene.pad.axis.x,0,scene.pad.axis.y).rotated(Vector3.UP,.87)
+		check(goal.dot(-p.model.basis.z)>.999 and p.velocity.dot(goal)>2.98 and p.motion.blend.y>2.95,"camera direction "+str(i))
+	scene.pad.axis=Vector2.ZERO
+	check(p.motion.library.has_animation("Back") and p.motion.library.has_animation("Left") and p.motion.library.has_animation("Right"),"reserved clips")
 	var start=Time.get_ticks_usec()
 	for i in 1200: p.motion.tick(1.0/60,Vector2(0,3),0,.05)
 	print("1200 animation ticks CPU us ",Time.get_ticks_usec()-start)
@@ -108,6 +133,7 @@ func run():
 	paused=false
 	for child in scene.sound.get_children():
 		if child is AudioStreamPlayer3D: child.stop()
+	OS.delay_msec(350)
 	for i in 30: await process_frame
 	scene.free()
 	for i in 12: await process_frame

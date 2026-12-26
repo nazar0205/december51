@@ -31,15 +31,16 @@ func capture():
 	p.pivot.position.y=1.62
 	p.arm.spring_length=4.2
 	cam.h_offset=.32
-	p.position=Vector3(-1,.03,10)
+	p.position=Vector3(0,.03,2)
 	p.set_physics_process(true)
 	for i in 5: await process_frame
-	for i in (0 if "--stills" in OS.get_cmdline_user_args() else 96):
+	for i in (0 if "--stills" in OS.get_cmdline_user_args() else 122):
 		scene.pad.axis=Vector2.ZERO
-		if i>=10 and i<48: scene.pad.axis=Vector2(0,-1)
-		if i>=48 and i<66: scene.pad.axis=Vector2(1,0)
-		if i>=66 and i<86: scene.pad.axis=Vector2(0,1)
-		scene.pad.running=i>=31 and i<48
+		if i<18: scene.pad.axis=Vector2.UP
+		elif i<38: scene.pad.axis=Vector2.DOWN
+		elif i<50: scene.pad.axis=Vector2.RIGHT
+		if i>=61 and i<80: p.look(Vector2(-PI/19/.004,0))
+		if i>=98 and i<117: p.look(Vector2(-PI/19/.004,0))
 		await RenderingServer.frame_post_draw
 		save_frame("res://out/frame%03d.png"%i)
 	for child in scene.sound.get_children():

@@ -16,10 +16,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: Toolchain
         run: |
-          sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.1.0' 'cmdline-tools;latest'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.1.0' 
           base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable
           curl --retry 3 -fLsS "${base}_linux.x86_64.zip" -o /tmp/editor.zip
           curl --retry 3 -fLsS "${base}_export_templates.tpz" -o /tmp/templates.tpz

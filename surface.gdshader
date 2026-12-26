@@ -25,7 +25,12 @@ void fragment(){
  if(wall)bump=east?bump.zyx:bump;
  else bump=bump.xzy;
  NORMAL=normalize(NORMAL+(mat3(VIEW_MATRIX)*bump)*(kind==1?.89:.36));
- ALBEDO=tint*(.38+.75*detail.b+.32*n);
+ vec3 base_color=tint;
+ if(kind==1 || kind==4){
+  base_color=COLOR.rgb;
+  if(!OUTPUT_IS_SRGB)base_color=pow(base_color,vec3(2.2));
+ }
+ ALBEDO=base_color*(.38+.75*detail.b+.32*n);
  ROUGHNESS=detail.a;
  AO=clamp(.24+detail.b,0.,1.);
  if(kind==1){
@@ -55,8 +60,8 @@ void fragment(){
  }else if(kind==4){
   float blind=step(.85,fract(uv.y*13.));
   float curtain=.81+.13*sin(uv.x*33.)+.06*sin(uv.x*12.);
-  ALBEDO=tint*.27;
-  EMISSION=tint*(.27+.54*fract(uv.y/3.))*curtain*(1.-.52*blind);
+ ALBEDO=base_color*.27;
+  EMISSION=base_color*(.27+.54*fract(uv.y/3.))*curtain*(1.-.52*blind);
   ROUGHNESS=.23;
  }else if(kind==5){
   ALBEDO*=.82+.17*sin(uv.x*46.+n*9.);

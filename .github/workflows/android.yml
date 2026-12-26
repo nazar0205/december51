@@ -12,6 +12,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 77fb865a2ee6a6a51177fb5bf9df4d5f780ea26e
+          path: .control
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,14 +37,37 @@ jobs:
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.8.tres
       - run: bash build.sh
       - name: Capture actual game frames
-
         run: |
           set -o pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-          xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd 2>&1 | tee out/render.log
+          sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers
+          capture() {
+            xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd -- "$@"
+          }
+          cp tests/{profile_world,render}.gd .control/tests/
+          (
+            cd .control
+            mkdir -p out
+            godot --headless --editor --import
+            godot --headless -s tests/profile_world.gd
+            capture --stills
+          ) 2>&1 | tee out/control.log
+          grep -q '^VIEW 5 ' out/control.log
+          mkdir -p out/control
+          mv .control/out/street*.png out/control/
+          capture --stills 2>&1 | tee out/render.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/render.log; then exit 1; fi
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/World-004.mp4
+          grep -q "^VIEW 5 " out/render.log
+      - name: Vulkan Mobile stills
+        run: |
+          set -o pipefail
+          mkdir -p out/mobile
+          cp out/street*.png /tmp/
+          xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy -s tests/render.gd -- --stills 2>&1 | tee out/mobile.log
+          grep -q Vulkan out/mobile.log
+          if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/mobile.log; then exit 1; fi
+          for i in {0..5}; do mv out/street$i.png out/mobile/mobile$i.png; done
+          cp /tmp/street*.png out/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,6 +75,8 @@ jobs:
           path: |
             out/*.log
             out/street*.png
+            out/mobile/*.png
+            out/control/*.png
             out/World-004.mp4
             out/December51-004.apk*
   release:
@@ -59,6 +89,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Foundation
-      - run: gh release create v0.0.4 December51-004.apk December51-004.apk.sha256 World-004.mp4 street*.png tests.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "004 World Realism"
+      - run: gh release create v0.0.4 December51-004.apk December51-004.apk.sha256 World-004.mp4 street*.png mobile/mobile*.png tests.log world.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "004 World Realism"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -14,6 +14,7 @@ var trees=[]
 var sedan
 var grain=preload("res://grit.png")
 var detail=false
+var contact=ShaderMaterial.new()
 
 func surface(color):
 	if materials.has(color):return materials[color]
@@ -59,9 +60,14 @@ func solid_box(p,s):
 func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 	var material=surface(color)
 	var plain=material is StandardMaterial3D
-	var shared=plain and not color in BULBS and not color in GLASS and color!="c0c7ca"
+	var family=color
+	if plain:
+		if color in GLASS:family="unlit_glass"
+		elif not color in BULBS and color!="c0c7ca":family="paint"
+	elif color in BRICK:family="masonry"
+	elif color in GLASS:family="lit_glass"
 	var large=s.length()>80
-	var key=("paint" if shared else color)+shape+str(Vector2i(floor(p.x/36),floor(p.z/36)))+str(detail)+str(large)
+	var key=family+shape+str(Vector2i(floor(p.x/44),floor(p.z/44)))+str(detail)+str(large)
 	if not batches.has(key):
 		var mesh
 		match shape:
@@ -77,7 +83,7 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 				mesh.radial_segments=10
 		mesh.material=material
 		batches[key]=[mesh,[],0 if large else (40 if detail else 112)]
-	batches[key][1].append([Transform3D(rot.scaled_local(s),p),Color(color) if plain else Color.WHITE])
+	batches[key][1].append([Transform3D(rot.scaled_local(s),p),Color(color) if plain or color in BRICK or color in GLASS else Color.WHITE])
 	if solid:solid_box(p,s)
 
 func rod(a,b,r,c):
@@ -105,7 +111,7 @@ func flush():
 	batches.clear()
 
 func fir(p,h,type=0):
-	var key="tree%d"%type+str(Vector2i(floor(p.x/36),floor(p.z/36)))
+	var key="tree%d"%type+str(Vector2i(floor(p.x/44),floor(p.z/44)))
 	if not batches.has(key):batches[key]=[trees[type],[],105]
 	var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*h)
 	batches[key][1].append([Transform3D(basis,p),Color.WHITE])
@@ -134,6 +140,7 @@ func gift(p,w,i):
 
 func _ready():
 	rng.seed=1951
+	contact.shader=preload("res://contact.gdshader")
 	for i in 3:trees.append(preload("res://grove.gd").new().build(i))
 	var asset=preload("res://sedan.glb").instantiate()
 	sedan=asset.find_children("*","MeshInstance3D",true,false)[0].mesh
@@ -163,10 +170,13 @@ func _ready():
 			block(pos,Vector3.ONE*.083,BULBS[i%3],false,"oval")
 			if i:rod(pos,Vector3(x-.28,5+(x-.28)*(x-.28)*.025,z),.017,IRON)
 	christmas()
+	cross_street()
 	for x in [-130,-79,-27,27,79,130]:
 		for z in [-130,-79,-27,27,79,130]:
 			for offset in [-10,10]:
-				outer(x,z+offset,31,16)
+				if abs(x)==27:
+					outer(sign(x)*30,z+offset,24,16)
+				else:outer(x,z+offset,31,16)
 			for k in [-1,1]:
 				fir(Vector3(x+k*18,0,z+7),rng.randf_range(5,9),rng.randi_range(0,2))
 				block(Vector3(x+k*16, .6,z),Vector3(.1,1.2,4),"604536",true)
@@ -188,6 +198,7 @@ func _ready():
 	flush()
 
 func car(p,reverse):
+	shade(p+Vector3.UP*.021,2.94,6.18)
 	var instance=MeshInstance3D.new()
 	instance.mesh=sedan
 	instance.position=p
@@ -208,15 +219,25 @@ func outer(x,z,w=11,d=8):
 	block(Vector3(x,h*.5,z),Vector3(w,h,d),BRICK[rng.randi()%5],true)
 	block(Vector3(x,h+.1,z),Vector3(w+.6,.3,d+.6),SNOW)
 	for side in [-1,1]:
+		var edge=Vector3(x,0,z+side*d*.5)
+		block(edge+Vector3.UP*3.12,Vector3(w,.23,.41),STONE)
+		block(edge+Vector3.UP*(h-.15),Vector3(w,.32,.49),IRON)
+		block(edge+Vector3.UP*1.23,Vector3(1.52,2.46,.31),WOOD)
 		for y in range(2,h,3):
 			for i in range(-int(w/2)+1,int(w/2),3):
-				block(Vector3(x+i,y,z+side*d*.5),Vector3(1.3,1.5,.12),GLASS[rng.randi()%5])
+				if y==2 and abs(i)<1.5:continue
+				var p=Vector3(x+i,y,z+side*d*.5)
+				if abs(z+side*d*.5)<10:side_window(p,side)
+				else:block(p,Vector3(1.3,1.5,.12),GLASS[rng.randi()%5])
 			for i in range(-int(d/2)+1,int(d/2),3):
 				block(Vector3(x+side*w*.5,y,z+i),Vector3(.12,1.5,1.3),IRON)
+	occlude(Vector3(x,h*.5,z),Vector3(w,h,d))
+
+func occlude(center,size):
 	var occ=OccluderInstance3D.new()
 	occ.occluder=BoxOccluder3D.new()
-	occ.occluder.size=Vector3(w-.2,h-.2,d-.2)
-	occ.position=Vector3(x,h*.5,z)
+	occ.occluder.size=size-Vector3.ONE*.2
+	occ.position=center
 	add_child(occ)
 
 func label(p,side,title,size):
@@ -241,8 +262,10 @@ func front(side,z,j):
 	var paint=["1e3c36","63272b","283748","77412b"][index%4]
 	var out=Vector3(-side,0,0)
 	var base=Vector3(side*8.5,0,z)
+	shade(base+Vector3.UP*.003,2.5,10)
 	var up=Vector3.UP
 	var along=Vector3.BACK
+	occlude(base-out*5.15+up*h*.5,Vector3(7.7,h,8.96))
 	# A recessed shop behind a freestanding row of piers.
 	block(base-out*5.15+up*2,Vector3(7.7,4,8.96),WOOD,true)
 	block(base-out*4.5+up*(h+4)*.5,Vector3(9,h-4,8.96),wall,true)
@@ -253,8 +276,15 @@ func front(side,z,j):
 		block(edge+up*(h+4)*.5,Vector3(.18,h-4,.39),trim)
 		block(base-out*5+up*(h+.57)+along*k*3,Vector3(.91,1.31,.78),wall)
 		block(base-out*5+up*(h+1.27)+along*k*3,Vector3(1.04,.16,.94),IRON)
-		for y in range(5,h,3):
-			block(base-out*1.65+up*(y+.36)+along*k*4.5,Vector3(1.2,1.73,.1),GLASS[rng.randi()%5])
+		if (z==-13 and k==1) or (z==14 and k==-1) or (z==-40 and k==-1) or (z==41 and k==1):
+			var flank=base-out*4.5+along*k*4.5
+			for floor_y in [0.26,4,h]:
+				block(flank+up*floor_y,Vector3(9,.24,.46),trim)
+			for level in range(0,h-1,3):
+				for bay in [-3,0,3]:
+					side_window(flank+out*bay+up*(level+2.01),k)
+			for bay in [-4.18,-1.53,1.53,4.18]:
+				block(flank+out*bay+up*h*.5,Vector3(.32,h,.31),trim)
 	rod(base+out*.27+along*4.07,base+out*.27+along*4.07+up*h,.118,IRON)
 	for y in [4.1,h-.45,h]:
 		block(base+up*y,Vector3(.65,.24,9),trim)
@@ -327,6 +357,7 @@ func front(side,z,j):
 	detail=false
 
 func lamp(p):
+	shade(p+Vector3.UP*.004,1.08,1.08)
 	block(p+Vector3.UP*1.81,Vector3(.113,3.62,.113),IRON,true,"round")
 	for y in [.16,.42,3.51,4.19]:
 		block(p+Vector3.UP*y,Vector3(.38,.28,.38),IRON,false,"cap")
@@ -335,7 +366,7 @@ func lamp(p):
 	for i in 4:
 		var a=p+Vector3(.207,3.58,0).rotated(Vector3.UP,i*PI/2)
 		rod(a,a+Vector3.UP*.54,.032,IRON)
-	if abs(p.z)<26:
+	if abs(p.z)<26 and abs(p.x)<10:
 		var light=OmniLight3D.new()
 		add_child(light)
 		light.position=p+Vector3.UP*3.67
@@ -390,3 +421,44 @@ func prop(p,i):
 			rod(p,p+up*2.78,.084,IRON)
 			block(p+up*2.46,Vector3(.95,.83,.079),red)
 			label(p+up*2.46+Vector3.BACK*.056,0,"STOP",.306)
+
+func shade(p,w,d):
+	var node=MeshInstance3D.new()
+	var plane=PlaneMesh.new()
+	plane.size=Vector2(w,d)
+	plane.material=contact
+	node.mesh=plane
+	node.position=p
+	node.cast_shadow=0
+	node.visibility_range_end=38
+	add_child(node)
+	return node
+
+func side_window(p,side):
+	var n=Vector3.BACK*side
+	block(p,Vector3(1.43,1.87,.17),STONE)
+	block(p+n*.1,Vector3(1.22,1.64,.09),GLASS[rng.randi()%5])
+	detail=true
+	block(p+n*.17,Vector3(.06,1.65,.06),IRON)
+	block(p+n*.17+Vector3.UP*.16,Vector3(1.22,.07,.07),IRON)
+	block(p+n*.13-Vector3.UP*.91,Vector3(1.58,.15,.39),SNOW)
+	detail=false
+
+func cross_street():
+	for side in [-1,1]:
+		for k in [-1,1]:
+			for i in 3:
+				var p=Vector3(side*(12+i*13),0,k*5.42)
+				lamp(p)
+				fir(p+Vector3.RIGHT*side*4,5.4+i,2 if i%2 else 1)
+			var corner=Vector3(side*5.21,0,k*5.28)
+			rod(corner,corner+Vector3.UP*3.39,.097,IRON)
+			block(corner+Vector3.UP*3,Vector3(.39,.99,.31),IRON)
+			for i in 3:
+				var bulb=corner+Vector3(0,2.7+.3*i,-k*.168)
+				block(bulb,Vector3(.218,.218,.088),"ff654c" if i==2 else "344444",false,"oval")
+				block(bulb+Vector3(0,.122,-k*.076),Vector3(.29,.036,.242),IRON)
+			for j in 17:
+				var x=side*(8+j*2.35)
+				block(Vector3(x,.041,k*4.62),Vector3(2.33,.16,.28),"858896")
+				block(Vector3(x,.018,k*4.76),Vector3(2.72,rng.randf_range(.15,.55),.81),SNOW,false,"oval")

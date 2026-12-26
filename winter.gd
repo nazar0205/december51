@@ -8,7 +8,7 @@ func _ready():
 	env.background_mode=Environment.BG_SKY
 	var dusk=ProceduralSkyMaterial.new()
 	dusk.sky_top_color=Color("172944")
-	dusk.sky_horizon_color=Color("987d80")
+	dusk.sky_horizon_color=Color("916e6a")
 	dusk.ground_horizon_color=dusk.sky_horizon_color
 	dusk.sky_curve=.28
 	env.sky=Sky.new()
@@ -16,15 +16,16 @@ func _ready():
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("8aa2c8")
-	env.ambient_light_energy=.56
+	env.ambient_light_energy=.49
 	env.fog_enabled=true
-	env.fog_density=.014
-	env.fog_light_color=Color("677895")
+	env.fog_sky_affect=.38
+	env.fog_density=.012
+	env.fog_light_color=Color("465574")
 	sky.environment=env
 	add_child(sky)
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-23,38,0)
-	sun.light_energy=.49
+	sun.light_energy=.42
 	sun.directional_shadow_max_distance=25
 	snow.mesh=QuadMesh.new()
 	snow.mesh.size=Vector2(.025,.034)

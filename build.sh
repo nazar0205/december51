@@ -7,6 +7,9 @@ godot --headless --editor --quit
 for file in *.gd tests/*.gd; do godot --headless --check-only -s "$file"; done
 godot --headless --fixed-fps 60 -s tests/check.gd | tee out/tests.log
 grep -q '^FAILURES 0' out/tests.log
+godot --headless -s tests/world.gd | tee out/world.log
+grep -q "^WORLD FAILURES 0" out/world.log
+godot --headless -s tests/profile_world.gd | tee out/profile.log
 godot --headless --export-release Android out/raw.apk
 apk=out/December51-004.apk
 if [[ -z "${KEYSTORE:-}" ]]; then

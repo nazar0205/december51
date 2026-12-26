@@ -1,5 +1,6 @@
 extends RefCounted
 # Build one shared mesh per species. Fine and coarse indices share vertices.
+var uv=PackedVector2Array()
 var vertices=PackedVector3Array()
 var colors=PackedColorArray()
 var normals=PackedVector3Array()
@@ -15,6 +16,7 @@ func face(a,b,c,color,coarse=true):
 	if n.y<0:n=-n
 	for v in [a,b,c]:
 		vertices.append(v)
+		uv.append(Vector2(.5,.32))
 		colors.append(color)
 		normals.append(n)
 		full.append(i)
@@ -59,20 +61,24 @@ func build(species):
 				var length=(1.03-y)*rng.randf_range(.24,.34)
 				var a=Vector3.UP*y
 				var b=a+dir*length+Vector3.UP*(.04-length*.29)
-				var w=side*length*.31
-				var mid=a.lerp(b,.55)
-				var green=Color("24473f").lightened(rng.randf()*.062)
-				face(a-w*.45,b,a+w*.45,green)
-				face(mid-w,b,mid+w,green)
-				var up=Vector3.UP*.009
-				if rng.randf()<.82:face(mid-w*.88+up,b+up,mid+w*.81+up,ICE)
-				for k in 6:
-					var root=a.lerp(b,.17+.11*k)
-					var tip=root+dir*length*.32+w*(1 if k%2 else -1)+up*rng.randf_range(-2.,1.7)
-					face(root,tip,root+dir*length*.33,green,false)
-					if k%3:face(root+up,tip+up,root+dir*length*.22+up,ICE,false)
+				var w=side*length*.46
+				var ridge=Vector3.UP*(.023+length*.16)
+				var tint=Color.WHITE.darkened(rng.randf_range(.04,.31))
+				for k in [-1,1]:
+					var offset=w*k-ridge
+					var far_branch=i%2==0
+					face(a,b,b+offset,tint,far_branch)
+					face(a,b+offset,a+offset,tint,far_branch)
+					var u=.5+k*.5
+					uv[-6]=Vector2(.5,0)
+					uv[-5]=Vector2(.5,1)
+					uv[-4]=Vector2(u,1)
+					uv[-3]=Vector2(.5,0)
+					uv[-2]=Vector2(u,1)
+					uv[-1]=Vector2(u,0)
 	var arrays=[]
 	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_TEX_UV]=uv
 	arrays[Mesh.ARRAY_VERTEX]=vertices
 	arrays[Mesh.ARRAY_COLOR]=colors
 	arrays[Mesh.ARRAY_NORMAL]=normals
@@ -80,6 +86,10 @@ func build(species):
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{.006:far_indices})
 	var m=StandardMaterial3D.new()
+	if species!=2:
+		m.albedo_texture=preload("res://spruce.png")
+		m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold=.43
 	m.vertex_color_use_as_albedo=true
 	m.vertex_color_is_srgb=true
 	m.cull_mode=BaseMaterial3D.CULL_DISABLED

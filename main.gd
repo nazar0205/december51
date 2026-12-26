@@ -1,5 +1,6 @@
 extends Node3D
 var player=preload("res://player.gd").new()
+var foot_shadow:MeshInstance3D
 var winter=preload("res://winter.gd").new()
 var pad=preload("res://touch.gd").new()
 var menu=VBoxContainer.new()
@@ -26,7 +27,9 @@ func button(parent,title,action):
 func _ready():
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	player.process_mode=Node.PROCESS_MODE_PAUSABLE
-	add_child(preload("res://street.gd").new())
+	var street=preload("res://street.gd").new()
+	add_child(street)
+	foot_shadow=street.shade(Vector3.ZERO,.98,.79)
 	add_child(winter)
 	player.position=Vector3(0,.02,8)
 	add_child(player)
@@ -134,6 +137,7 @@ func _physics_process(_dt):
 	winter.snow.position=player.position+Vector3(0,6,-1)
 
 func _process(dt):
+	foot_shadow.position=Vector3(player.position.x,.019,player.position.z)
 	if get_tree().paused or not hud.visible: return
 	elapsed+=dt
 	count+=1

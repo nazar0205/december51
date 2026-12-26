@@ -44,9 +44,27 @@ jobs:
           capture() {
             xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd -- "$@"
           }
-          capture --hud --stills 2>&1 | tee out/render.log
+          cp tests/{profile_world,render,gait,controller_cost}.gd .control/tests/
+          (
+            cd .control
+            mkdir -p out
+            godot --headless --editor --import
+            godot --headless -s tests/profile_world.gd
+            godot --headless --fixed-fps 60 -s tests/gait.gd
+            godot --headless --fixed-fps 60 -s tests/controller_cost.gd
+            capture --stills
+          ) 2>&1 | tee out/control.log
+          grep -q '^VIEW 4 ' out/control.log
+          mkdir -p out/control
+          mv .control/out/street*.png out/control/
+          capture --hud 2>&1 | tee out/render.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/render.log; then exit 1; fi
           grep -q "^VIEW 7 " out/render.log
+          test "$(find out -name 'frame*.png' | wc -l)" -eq 240
+          python3 tools/step_track.py
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/steps.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/World-006.1.mp4
+          ffmpeg -xerror -v error -i out/World-006.1.mp4 -f null -
+          cp out/control/street4.png out/Before-006.png
       - name: Vulkan Mobile stills
         run: |
           set -o pipefail
@@ -55,6 +73,9 @@ jobs:
           ultra() {
             xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy -s tests/render.gd -- --stills --ultra
           }
+          (cd .control && ultra) 2>&1 | tee out/previous-ultra.log
+          grep -q '^VIEW 4 ' out/previous-ultra.log
+          cp .control/out/street4.png out/Ultra-006.png
           ultra 2>&1 | tee out/mobile.log
           grep -q Vulkan out/mobile.log
           grep -q '^VIEW 7 ' out/mobile.log

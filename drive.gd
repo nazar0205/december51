@@ -163,10 +163,12 @@ func cabin(on):
 	if on:
 		cockpit.view.make_current()
 		cockpit.swivel=0.
-		cockpit.pitch=-.207
+		cockpit.pitch=-.126
 	else:p.arm.get_child(0).make_current()
 	widgets.view.text="Снаружи" if on else "Камера"
-	for slot in ["Hair","Fedora","Anatomy"]:
+	# Hands share the skin mesh with the head. Only shrink the head inside the near plane.
+	p.skeleton.set_bone_pose_scale(p.skeleton.find_bone("Head"),Vector3.ONE*(.001 if on else 1.))
+	for slot in ["Hair","Fedora"]:
 		p.skeleton.get_node(slot).visible=not on
 
 func budget(active):
@@ -175,9 +177,12 @@ func budget(active):
 		part.cast_shadow=0 if active else 1
 		part.lod_bias=.36 if active else 1.
 	if active:
+		p.arm.get_child(0).near=.62
 		p.arm.collision_mask=21
 		candidate_ray.collision_mask=21
-	else:p.arm.collision_mask=5
+	else:
+		p.arm.get_child(0).near=.08
+		p.arm.collision_mask=5
 
 func action(key):
 	match key:

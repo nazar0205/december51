@@ -75,9 +75,12 @@ func run():
 	touch("view",5,true)
 	touch("view",5,false)
 	check(car.cockpit.enabled and car.cockpit.view.current and car.cockpit.needle.visible,"cockpit and instrument panel")
+	var head=p.skeleton.find_bone("Head")
+	check(p.skeleton.get_node("Anatomy").visible and p.skeleton.get_bone_pose_scale(head).x<.01,"hands kept in cockpit")
 	touch("view",5,true)
 	touch("view",5,false)
 	check(not car.cockpit.enabled and p.arm.get_child(0).current,"restore chase view")
+	check(p.skeleton.get_bone_pose_scale(head).is_equal_approx(Vector3.ONE),"restore driver head")
 	check(not p.is_physics_processing() and not scene.run.visible and scene.pad.driving,"separate controls")
 	check(car.beams[0].visible and car.beams[1].visible,"headlights")
 	touch("lights",3,true)
@@ -131,6 +134,10 @@ func run():
 	car.velocity=Vector3.FORWARD*14.
 	for i in 45:car.drive(1./60.,0.,1.,0.,false)
 	check(car.impacts>0 and car.dynamics.damage>.15 and car.position.z> -146.,"boundary impact and deformation")
+	car.position=Vector3(3.72,0.,6.04)
+	car.suspension(1./60.)
+	print("CURB ",car.heights)
+	check(car.heights[3]>.08 and absf(car.heights[1])<.025 and absf(car.heights[2])<.025,"one rear wheel on raised curb")
 	var lane=scene.city.traffic.cars[0]
 	lane.s=32.
 	lane.entry=true
@@ -169,6 +176,10 @@ func run():
 	driver.held[8]="brake"
 	for i in 42:driver._physics_process(1./60.)
 	check(car.dynamics.gear==-1 and car.velocity.z>0.,"can back away from a walker")
+	w.visual.position=car.position+Vector3.BACK*2.74
+	car.velocity=Vector3.BACK*5.
+	for i in 3:driver._physics_process(1./60.)
+	check(w.hits==2 and w.fall>.95 and w.impulse.z>0.,"rear bumper impact at speed")
 	driver.reset()
 	car.position=Vector3(3.55,0,-10.)
 	car.velocity=Vector3.ZERO

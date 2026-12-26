@@ -18,11 +18,12 @@ func capture():
 	p.set_physics_process(false)
 	var cam=p.arm.get_child(0)
 	for j in 4:
+		p.position=Vector3(0,.01,0) if j==1 or j==2 else Vector3(6.32,.01,17)
 		p.pivot.rotation.y=[.18,PI,PI/2,PI-.24][j]
-		p.pivot.rotation.x=-.14 if j<3 else 0
-		p.pivot.position.y=1.62 if j<3 else 1.68
+		p.pivot.rotation.x=-.14 if j==0 else 0.0
+		p.pivot.position.y=[1.62,.948,.948,1.68][j]
 		cam.h_offset=.32 if j==0 else 0
-		p.arm.spring_length=[4.2,3.55,3.55,.88][j]
+		p.arm.spring_length=[4.2,3.02,3.02,.88][j]
 		for i in 5: await process_frame
 		await RenderingServer.frame_post_draw
 		save_frame("res://out/street%d.png"%j)
@@ -33,7 +34,7 @@ func capture():
 	p.position=Vector3(-1,.03,10)
 	p.set_physics_process(true)
 	for i in 5: await process_frame
-	for i in 96:
+	for i in (0 if "--stills" in OS.get_cmdline_user_args() else 96):
 		scene.pad.axis=Vector2.ZERO
 		if i>=10 and i<48: scene.pad.axis=Vector2(0,-1)
 		if i>=48 and i<66: scene.pad.axis=Vector2(1,0)
@@ -41,4 +42,8 @@ func capture():
 		scene.pad.running=i>=31 and i<48
 		await RenderingServer.frame_post_draw
 		save_frame("res://out/frame%03d.png"%i)
+	for child in scene.sound.get_children():
+		if child is AudioStreamPlayer3D: child.stop()
+	scene.free()
+	OS.delay_msec(300)
 	quit()

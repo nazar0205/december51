@@ -16,6 +16,7 @@ grep -q "^BUDGET FAILURES 0" out/budget.log
 godot --headless --fixed-fps 60 -s tests/character.gd | tee out/character.log
 grep -q "^CHARACTER FAILURES 0" out/character.log
 godot --headless --fixed-fps 60 -s tests/gait.gd | tee out/gait.log
+godot --headless --fixed-fps 60 -s tests/controller_cost.gd | tee -a out/gait.log
 test "$(grep -c '^GAIT ' out/gait.log)" -eq 3
 godot --headless -s tests/profile_world.gd | tee out/profile.log
 godot --headless --export-release Android out/raw.apk

@@ -7,6 +7,23 @@ b.ops.import_scene.gltf(filepath=os.path.abspath(sys.argv[-1]),bone_heuristic='B
 rig=b.data.objects['Ashford']
 def bell(x,w):
     return exp(-(x/w)**2)
+def collar(d):
+    # A folded shirt point over the tie, with thickness on its exposed edges.
+    top=[(d*.006,-.155,1.539),(d*.061,-.133,1.545),
+         (d*.067,-.163,1.508),(d*.033,-.18,1.466),(d*.015,-.172,1.511)]
+    vertices=top+[(x,y+.004,z) for x,y,z in top]
+    faces=[(0,1,2),(0,2,4),(2,3,4),(9,8,7),(9,7,5),(7,6,5)]
+    for i in range(5):
+        j=(i+1)%5
+        faces.append((j,i,i+5,j+5))
+    mesh=b.data.meshes.new("Shirt point")
+    mesh.from_pydata(vertices,[],[f[::-1] if d>0 else f for f in faces])
+    mesh.materials.append(b.data.materials['Ivory'])
+    part=b.data.objects.new("Shirt point",mesh)
+    b.context.collection.objects.link(part)
+    part.vertex_groups.new(name="Chest").add(list(range(10)),1.,"REPLACE")
+    add["Overcoat"].append(part)
+
 def tube(group,material,bone,points,radius,N=5):
     verts=[]; faces=[]
     for i,p in enumerate(points):
@@ -30,6 +47,11 @@ def tube(group,material,bone,points,radius,N=5):
 add={name:[] for name in ['Overcoat','Hair','Boots','Fedora']}
 for name in ['Overcoat','Trousers','Anatomy','Hair','Boots','Fedora']:
     m=b.data.objects[name].data
+    eyes=set()
+    if name=='Anatomy':
+        for poly in m.polygons:
+            if m.materials[poly.material_index].name in ('Hazel','Horn','Ivory'):
+                eyes.update(poly.vertices)
     for vert in m.vertices:
         x,y,z=vert.co
         a=atan2(x,-y)
@@ -45,7 +67,11 @@ for name in ['Overcoat','Trousers','Anatomy','Hair','Boots','Fedora']:
         elif name=='Trousers':
             vert.co.y+=.005*sin(z*118+7*a)*bell(z-.47,.073)+.004*cos(z*151+x*13)*bell(z-.163,.048)
         elif name=='Anatomy':
-            if z>1.55 and y<-.10:
+            if vert.index in eyes:
+                if y<-.146:
+                    vert.co.z-=.0017
+                    vert.co.y+=.00025
+            elif z>1.55 and y<-.10:
                 vert.co.y+=.0018*bell(z-1.677,.013)*bell(abs(x)-.034,.021)
                 vert.co.y-=.0028*bell(z-1.653,.019)*bell(abs(x)-.046,.023)
                 vert.co.x*=1+.031*bell(z-1.61,.024)
@@ -62,6 +88,7 @@ for name in ['Overcoat','Trousers','Anatomy','Hair','Boots','Fedora']:
             vert.co.z+=.007*sin(2*a+.63)*bell(z-1.741,.016)
     m.update()
 for d in (-1,1):
+    collar(d)
     side='L' if d>0 else 'R'
     # Tapered locks and sideburns sit outside the shell under the brim.
     for i in range(10):

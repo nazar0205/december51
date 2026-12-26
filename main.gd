@@ -17,6 +17,7 @@ var play:Button
 var run:Button
 var held_time=0.
 var holding=false
+var run_finger=-1
 var sound=preload("res://ambience.gd").new()
 var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["60%","80%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"]}
 var adaptive=false
@@ -56,6 +57,7 @@ func _ready():
 	run.button_down.connect(begin_run)
 	run.button_up.connect(end_run)
 	run.toggle_mode=true
+	if OS.has_feature("mobile"):run.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	run.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	run.position-=Vector2(64,78)
 	pad.add_child(hud)
@@ -154,11 +156,29 @@ func apply():
 	for key in options:
 		grid.get_node(key).text=key+"   ·   "+options[key][setting(key)]
 
+# Android can send the joystick finger as the only emulated mouse pointer.
+# Track the run finger independently, including cancellation outside the button.
+func _input(e):
+	if get_tree().paused or not pad.visible:return
+	if e is InputEventScreenDrag and e.index==run_finger:
+		get_viewport().set_input_as_handled()
+	if not e is InputEventScreenTouch:return
+	if e.pressed and not e.canceled:
+		if run_finger!=-1 or not run.get_global_rect().has_point(e.position):return
+		run_finger=e.index
+		begin_run()
+	elif e.index==run_finger:
+		end_run()
+		if not e.canceled:toggle_run()
+	else:return
+	get_viewport().set_input_as_handled()
+
 func begin_run():
 	holding=true
 	held_time=0.
 
 func end_run():
+	run_finger=-1
 	holding=false
 	player.dash=false
 	run.text="Бег"

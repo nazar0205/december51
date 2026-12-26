@@ -7,6 +7,14 @@ func verify(ok,label):
 
 func _initialize():call_deferred("run")
 
+func finger(scene,down,cancel=false):
+	var e=InputEventScreenTouch.new()
+	e.position=scene.run.get_global_rect().get_center()
+	e.index=2
+	e.pressed=down
+	e.canceled=cancel
+	root.push_input(e,true)
+
 func run():
 	var scene=preload("res://main.tscn").instantiate()
 	root.add_child(scene)
@@ -41,18 +49,26 @@ func run():
 		var side=p.feet.contact_side
 		var sole=sk.global_transform*sk.get_bone_global_pose(p.feet.legs[side][2])*Vector3(0,-.089,.068)
 		contacts.append([side,sole.distance_to(pos)]))
-	scene.begin_run()
-	scene.end_run()
-	scene.toggle_run()
-	scene.pad.axis=Vector2.UP
+	finger(scene,true)
+	finger(scene,false)
+	var press=InputEventScreenTouch.new()
+	press.index=0
+	press.pressed=true
+	press.position=Vector2(150,520)
+	root.push_input(press,true)
+	var drag=InputEventScreenDrag.new()
+	drag.index=0
+	drag.position=Vector2(150,420)
+	drag.relative=Vector2(0,-100)
+	root.push_input(drag,true)
+	verify(scene.pad.axis.y<-.9,"stick held during run input")
 	for i in 45:await physics_frame
 	verify(absf(p.velocity.length()-6.)<.1,"tap for run")
-	scene.begin_run()
+	finger(scene,true)
 	for i in 65:await physics_frame
 	verify(p.dash and absf(p.velocity.length()-7.4)<.1,"hold for sprint")
 	verify(p.arm.get_child(0).fov>48.,"sprint camera")
-	scene.end_run()
-	scene.toggle_run()
+	finger(scene,false)
 	verify(not p.dash and scene.pad.running,"release restores run")
 	var valid=contacts.size()>=6
 	var worst=0.
@@ -61,7 +77,11 @@ func run():
 		worst=maxf(worst,contacts[i][1])
 	print("CONTACTS ",contacts.size()," max offset ",worst)
 	verify(valid and worst<.04,"alternating footfalls match soles")
-	scene.begin_run()
+	finger(scene,true)
+	for i in 23:await physics_frame
+	finger(scene,false,true)
+	verify(not p.dash and scene.pad.running,"cancel sprint without changing toggle")
+	finger(scene,true)
 	for i in 23:await physics_frame
 	scene.pause_game()
 	verify(not scene.holding and not p.dash,"pause stops sprint")

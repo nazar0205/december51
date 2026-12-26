@@ -41,9 +41,9 @@ func capture():
 		if j>=4:
 			p.position=Vector3(0,.01,8)
 			p.model.rotation.y=0.
-			p.pivot.position.y=[.93,.97,1.4,1.69][j-4]
+			p.pivot.position.y=[.93,.90,1.4,1.69][j-4]
 			p.pivot.rotation.y=[PI/2,-1.23,.36,PI+.31][j-4]
-			p.arm.spring_length=[3.35,3.55,2.4,.91][j-4]
+			p.arm.spring_length=[3.65,4.12,2.4,.91][j-4]
 			scene.pad.running=j==5
 			scene.pad.axis=Vector2.UP.rotated(p.pivot.rotation.y) if j<7 else Vector2.ZERO
 			p.set_physics_process(j<7)
@@ -51,7 +51,7 @@ func capture():
 				p.equip("Fedora",false)
 				p.motion.tick(.016,Vector2.ZERO,0.,0.)
 				for k in 20:p.motion.tick(.016,Vector2.ZERO,0.,0.)
-		for i in 5: await process_frame
+		for i in (12 if j==7 else 5): await process_frame
 		await RenderingServer.frame_post_draw
 		print("VIEW ",j," draw ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," objects ",Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)," triangles ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		save_frame("res://out/street%d.png"%j)
@@ -74,8 +74,8 @@ func capture():
 		if i==48:
 			p.position=Vector3(0,.01,22)
 			p.pivot.rotation=Vector3(0,PI/2,0)
-			p.pivot.position.y=1.03
-			p.arm.spring_length=3.63
+			p.pivot.position.y=.95
+			p.arm.spring_length=4.05
 			scene.pad.running=true
 		if i>=48 and i<96:
 			scene.pad.axis=Vector2.RIGHT

@@ -1,4 +1,10 @@
 extends SceneTree
+var frame_index=-1
+
+func record_step(_pos,_yaw,foot):
+	if frame_index>=0:
+		print("STEP ",frame_index," ",foot.stream.resource_path.get_file()," ",foot.pitch_scale," ",foot.volume_db)
+
 func _initialize():
 	call_deferred("capture")
 
@@ -46,8 +52,9 @@ func capture():
 	p.position=Vector3(6.52,.03,23)
 	p.set_physics_process(true)
 	for i in 5: await process_frame
+	p.footfall.connect(record_step.bind(scene.sound.foot))
 	for i in (0 if "--stills" in OS.get_cmdline_user_args() else 240):
-		# Three live gameplay takes: shop walk, square orbit and theatre approach.
+		frame_index=i
 		scene.pad.axis=Vector2.ZERO
 		if i<78:
 			scene.pad.axis=Vector2.UP
@@ -57,15 +64,17 @@ func capture():
 		if i>=87 and i<153:
 			p.look(Vector2(-TAU/66/.004,0))
 		if i==160:
-			p.position=Vector3(.34,.03,1)
-			p.pivot.rotation=Vector3(-.025,-.29,0)
+			p.position=Vector3(-30,.03,-1.7)
+			p.pivot.rotation=Vector3(.28,0,0)
+			cam.fov=56
 			p.pending=Vector2.ZERO
 		if i>=163 and i<216:
-			scene.pad.axis=Vector2.UP.rotated(.29)
+			scene.pad.axis=Vector2.UP
 		if i>=211 and i<234:
-			p.look(Vector2(.87/23/.004,0))
+			p.look(Vector2(0,.055/23/.004))
 		await RenderingServer.frame_post_draw
 		save_frame("res://out/frame%03d.png"%i)
+	frame_index=-1
 	if "--hud" in OS.get_cmdline_user_args():
 		scene.cfg.set_value("video","Интерфейс",1)
 		scene.cfg.set_value("video","Метрики",0)

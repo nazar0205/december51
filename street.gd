@@ -27,7 +27,11 @@ func surface(color):
 	elif color==IRON:kind=6
 	elif color in [STONE,"858896","6b5150"]:kind=7
 	var mat
-	if kind:
+	if color=="window_pane":
+		mat=ShaderMaterial.new()
+		mat.shader=preload("res://glazing.gdshader")
+		mat.set_shader_parameter("grain",grain)
+	elif kind:
 		mat=ShaderMaterial.new()
 		mat.shader=preload("res://surface.gdshader")
 		mat.set_shader_parameter("tint",Color(color))
@@ -73,6 +77,7 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 		var mesh
 		match shape:
 			"box":mesh=BoxMesh.new()
+			"pane":mesh=QuadMesh.new()
 			"oval":
 				mesh=SphereMesh.new()
 				mesh.radial_segments=6 if color in BULBS else 10
@@ -337,6 +342,9 @@ func front(side,z,j):
 		block(door+up*1.69,Vector3(.09,1.76,.626),GLASS[3])
 		block(door+up*1.19+out*.08-along*k*.23,Vector3(.07,.36,.044),"cb9e60")
 		var shop=base+along*k*2.45
+		detail=true
+		block(shop+up*1.72+out*.019,Vector3(3.01,2.29,1),"window_pane",false,"pane",Basis(up,-side*PI/2))
+		detail=false
 		block(shop-out*.51+up*.29,Vector3(1.39,.58,3.14),paint,true)
 		block(shop-out*1.184+up*1.79,Vector3(.12,2.46,3.06),"eabe83")
 		block(shop-out*.55+up*2.94,Vector3(1.42,.15,3.21),trim)
@@ -480,7 +488,8 @@ func cross_street():
 			for i in 3:
 				var p=Vector3(side*(12+i*13),0,k*5.42)
 				lamp(p)
-				fir(p+Vector3.RIGHT*side*4,5.4+i,2 if i%2 else 1)
+				var shift=9.6 if i==1 and k==side else 4.
+				fir(p+Vector3.RIGHT*side*shift,5.4+i,2 if i%2 else 1)
 			var corner=Vector3(side*5.21,0,k*5.28)
 			rod(corner,corner+Vector3.UP*3.39,.097,IRON)
 			block(corner+Vector3.UP*3,Vector3(.39,.99,.31),IRON)
@@ -591,6 +600,10 @@ func civic_square():
 			block(bed+up*.59,Vector3(1.55,.18,3.58),SNOW)
 			for j in [-1,0,1]:
 				fir(bed+Vector3(0,.61,j),1.37+.34*abs(j))
+	for side in [-1,1]:
+		var start=origin+Vector3(side*3.63,0,13.43)
+		rail(start,start+Vector3.RIGHT*side*6.92)
+		rail(start+Vector3.RIGHT*side*6.92,start+Vector3.RIGHT*side*6.92+Vector3.FORWARD*7.6)
 	for i in 6:
 		var p=origin+Vector3(0,.002,3.46+i*2.09)
 		for side in [-1,1]:
@@ -621,3 +634,24 @@ func row_houses():
 		block(door+Vector3(0,2.94,-.77),Vector3(2.46,.21,1.9),WOOD)
 		block(door+Vector3(0,3.08,-.77),Vector3(2.53,.1,1.93),SNOW)
 		fir(door+Vector3(-2.51,0,-1.85),3.29)
+		for side in [-1,1]:
+			var edge=Vector3(p.x+side*1.12,0,8.43)
+			rail(edge,edge+Vector3.RIGHT*side*2.08)
+			rod(door+Vector3(side*3.08,.24,-.05),door+Vector3(side*3.08,h,-.05),.096,IRON)
+		for k in 23:
+			var x=(k-11)*.103
+			var y=2.79+.15*x*x
+			block(door+Vector3(x,y,-1.76),Vector3.ONE*.064,BULBS[k%3],false,"oval")
+
+func rail(a,b):
+	var up=Vector3.UP
+	var length=a.distance_to(b)
+	solid_box((a+b)*.5+up*.48,(a-b).abs()+Vector3(.09,.96,.09))
+	for h in [.22,.88]:rod(a+up*h,b+up*h,.058,IRON)
+	rod(a+up*.936,b+up*.936,.075,SNOW)
+	var count=ceili(length/.24)
+	for i in count+1:
+		var p=a.lerp(b,float(i)/count)
+		var post=i%7==0 or i==count
+		rod(p,p+up*(1.14 if post else .98),.094 if post else .032,IRON)
+		if post:block(p+up*1.13,Vector3.ONE*.143,"ad8754",false,"oval")

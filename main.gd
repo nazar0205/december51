@@ -13,7 +13,11 @@ var elapsed=0.0
 var count=0
 var play:Button
 var sound=preload("res://ambience.gd").new()
-var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["60%","80%","100%"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"]}
+var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["60%","80%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"]}
+var adaptive=false
+var sample_time=0.0
+var sample_frames=0
+var fast_windows=0
 var grid=GridContainer.new()
 
 func button(parent,title,action):
@@ -54,8 +58,13 @@ func _ready():
 	fps.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	fps.add_theme_font_size_override("font_size",24)
 	fps.add_theme_constant_override("outline_size",7)
+	var backing=StyleBoxFlat.new()
+	backing.bg_color=Color(.017,.027,.049,.79)
+	backing.set_corner_radius_all(7)
+	backing.set_content_margin_all(7)
+	fps.add_theme_stylebox_override("normal",backing)
 	fps.text="— FPS"
-	hud.position=Vector2(50,62)
+	hud.position=Vector2(50,73)
 	hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud.add_theme_font_size_override("font_size",19)
 	hud.add_theme_constant_override("outline_size",6)
@@ -100,7 +109,18 @@ func setting(key):
 	return clampi(int(cfg.get_value("video",key,1)),0,options[key].size()-1)
 
 func apply():
-	get_viewport().scaling_3d_scale=[.6,.8,1.0][setting("Масштаб")]
+	var scale_mode=setting("Масштаб")
+	adaptive=scale_mode==3
+	get_viewport().scaling_3d_scale=[.6,.8,1.0,.8][scale_mode]
+	sample_time=0.
+	sample_frames=0
+	fast_windows=0
+	var quality=setting("Качество")
+	get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if quality>=2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	var env=winter.get_child(0).environment
+	env.glow_enabled=quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
+	env.glow_intensity=.32
+	env.glow_bloom=.035
 	winter.sun.shadow_enabled=setting("Тени")==1
 	winter.snow.amount=[300,620,930,1350][setting("Качество")] if setting("Снег")==2 else [180,330,510,640][setting("Качество")]
 	winter.snow.emitting=setting("Снег")>0
@@ -110,6 +130,7 @@ func apply():
 	pad.factor=[.8,1.,1.18][setting("Кнопки")]
 	pad.clean=setting("Интерфейс")==0
 	pad.modulate.a=[.35,.7,1.][setting("Видимость")]
+	fps.modulate.a=1./pad.modulate.a
 	for i in 2:
 		var btn=pad.get_child(i)
 		btn.pivot_offset=btn.size*.5
@@ -144,9 +165,27 @@ func _physics_process(_dt):
 	player.sprint=pad.running
 	winter.snow.position=player.position+Vector3(0,6,-1)
 
+func adapt_resolution(dt):
+	if dt>.2:return
+	sample_time+=dt
+	sample_frames+=1
+	if sample_time<2.:return
+	var rate=sample_frames/sample_time
+	var current=get_viewport().scaling_3d_scale
+	sample_time=0.
+	sample_frames=0
+	fast_windows=fast_windows+1 if rate>=58.5 else 0
+	if rate<51.:
+		get_viewport().scaling_3d_scale=maxf(.6,current-.05)
+	elif fast_windows>=3:
+		get_viewport().scaling_3d_scale=minf(1.,current+.05)
+		fast_windows=0
+
 func _process(dt):
 	foot_shadow.position=Vector3(player.position.x,.019,player.position.z)
-	if get_tree().paused or not fps.is_visible_in_tree(): return
+	if get_tree().paused:return
+	if adaptive:adapt_resolution(dt)
+	if not fps.is_visible_in_tree():return
 	elapsed+=dt
 	count+=1
 	if elapsed<.5: return

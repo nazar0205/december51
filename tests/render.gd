@@ -28,73 +28,68 @@ func capture():
 	scene.resume()
 	scene.pad.hide()
 	var p=scene.player
-	p.position=Vector3(6.32,.01,17)
-	p.set_physics_process(false)
+	var city=scene.get("city")
 	var cam=p.arm.get_child(0)
+	var shots=[
+		[6.53,17.,.24,-.14,4.2],
+		[6.6,7.6,.94,-.09,3.8],
+		[-6.56,-8.,-2.27,-.18,4.2],
+		[6.43,11.,.19,-.09,3.3],
+		[9.,-6.57,2.1,-.12,3.9],
+		[-7.7,6.43,-1.23,-.19,4.2],
+		[6.61,7.5,.84,-.14,4.2],
+		[-6.51,8.,-.52,-.1,3.9]
+	]
 	for j in 8:
-		p.position=Vector3(0,.01,0) if j==1 or j==2 else Vector3(6.32,.01,17)
-		p.pivot.rotation.y=[.18,PI,PI/2,PI-.24,-1.02,.81,0.,PI][j]
-		p.pivot.rotation.x=-.14 if j==0 else 0.0
-		p.pivot.position.y=[1.62,.948,.948,1.68,1.66,1.55,1.72,1.65][j]
-		cam.h_offset=.32 if j==0 else 0
-		p.arm.spring_length=[4.2,3.02,3.02,.88,4.2,4.2,4.2,4.2][j]
-		if j>=4:
-			p.position=Vector3(0,.01,8)
-			p.model.rotation.y=0.
-			p.pivot.position.y=[.93,.90,1.4,1.69][j-4]
-			p.pivot.rotation.y=[PI/2,-1.23,.36,PI+.31][j-4]
-			p.arm.spring_length=[3.65,4.12,2.4,.91][j-4]
-			scene.pad.running=j==5
-			scene.pad.axis=Vector2.UP.rotated(p.pivot.rotation.y) if j<7 else Vector2.ZERO
-			p.set_physics_process(j<7)
-			if j==7:
-				p.equip("Fedora",false)
-				p.motion.tick(.016,Vector2.ZERO,0.,0.)
-				for k in 20:p.motion.tick(.016,Vector2.ZERO,0.,0.)
-		for i in (12 if j==7 else 5): await process_frame
+		var shot=shots[j]
+		p.position=Vector3(shot[0],.01,shot[1])
+		p.model.rotation.y=shot[2]
+		p.pivot.rotation=Vector3(shot[3],shot[2],0)
+		p.arm.spring_length=shot[4]
+		if city:
+			# Advance the simulation between shots without drawing the intervening frames.
+			var until=[0.,1.4,3.,5.,12.8,15.4,25.,27.3][j]
+			while city.time<until:city._physics_process(1./60.)
+		for i in 6:await process_frame
 		await RenderingServer.frame_post_draw
+		if city:
+			var box=city.junction
+			for n in box.lamps.size():
+				var actual=box.batch.get_instance_color(n)
+				if absf(actual.g-box.lens_colors[n].g)>.03:
+					push_error("Wrong signal color "+str(actual))
+					quit(1)
+					return
+			print("SIGNAL ",j," phase ",box.stage," passed ",city.traffic.passages," crossed ",city.crossings)
 		print("VIEW ",j," draw ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," objects ",Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)," triangles ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		save_frame("res://out/street%d.png"%j)
-	p.equip("Fedora",true)
-	scene.pad.running=false
-	cam.fov=44
-	p.pivot.rotation=Vector3(-.14,0,0)
-	p.pivot.position.y=1.62
+	p.position=Vector3(6.51,.01,21.)
+	p.model.rotation.y=0.
+	p.pivot.rotation=Vector3(-.14,.16,0)
 	p.arm.spring_length=4.2
-	cam.h_offset=.32
-	p.position=Vector3(6.52,.03,23)
-	p.set_physics_process(true)
-	for i in 5: await process_frame
+	for i in 5:await process_frame
 	p.footfall.connect(record_step.bind(scene.sound.foot))
 	for i in (0 if "--stills" in OS.get_cmdline_user_args() else 240):
 		frame_index=i
 		scene.pad.axis=Vector2.ZERO
-		if i<48:
-			scene.pad.axis=Vector2.UP
-		if i==48:
-			p.position=Vector3(0,.01,22)
-			p.pivot.rotation=Vector3(0,PI/2,0)
-			p.pivot.position.y=.95
-			p.arm.spring_length=4.05
-			scene.pad.running=true
-		if i>=48 and i<96:
-			scene.pad.axis=Vector2.RIGHT
-		if i==96:
-			p.pivot.rotation=Vector3(-.12,0,0)
-			p.pivot.position.y=1.58
-			p.arm.spring_length=4.2
-			scene.begin_run()
-		if i>=96 and i<146:
-			scene.pad.axis=Vector2.UP if i<108 else Vector2.DOWN
-		if i==146:
-			scene.end_run()
-			scene.pad.running=false
-		if i>=155 and i<217:
-			p.look(Vector2(-TAU/62/.004,0))
-		if i>=217:
-			p.pivot.position.y=lerpf(p.pivot.position.y,1.68,.22)
-			p.arm.spring_length=lerpf(p.arm.spring_length,1.18,.15)
+		if i<68:scene.pad.axis=Vector2.UP.rotated(p.pivot.rotation.y)
+		if i>=59 and i<85:p.look(Vector2(-.029/.004,0))
+		if i==94:
+			p.position=Vector3(-6.54,.01,-7.2)
+			p.model.rotation.y=-2.31
+			p.pivot.rotation=Vector3(-.12,-2.31,0)
+			p.pending=Vector2.ZERO
+		if i==159:
+			p.position=Vector3(6.6,.01,7.6)
+			p.model.rotation.y=.84
+			p.pivot.rotation=Vector3(-.14,.84,0)
+			while city.junction.stage!=city.junction.WALK and city.time<90.:city._physics_process(1./60.)
+		if i>=165:p.look(Vector2(.0045/.004,0))
 		await RenderingServer.frame_post_draw
+		if city:
+			for car in city.traffic.cars:
+				if car.audible:
+					print("MOTOR ",i," ",car.index," ",car.motor.pitch_scale," ",car.motor.volume_db," ",cam.global_position.distance_to(car.body.position))
 		save_frame("res://out/frame%03d.png"%i)
 	frame_index=-1
 	if "--hud" in OS.get_cmdline_user_args():
@@ -105,8 +100,9 @@ func capture():
 		for i in 12:await process_frame
 		await RenderingServer.frame_post_draw
 		save_frame("res://out/HUD.png")
+	if city:city.hush()
 	for child in scene.sound.get_children():
 		if child is AudioStreamPlayer3D: child.stop()
+	OS.delay_msec(350)
 	scene.free()
-	OS.delay_msec(300)
 	quit()

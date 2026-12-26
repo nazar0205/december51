@@ -1,5 +1,6 @@
 extends Node3D
 var street=preload("res://street.gd").new()
+var city=preload("res://living.gd").new()
 var player=preload("res://player.gd").new()
 var foot_shadow:MeshInstance3D
 var winter=preload("res://winter.gd").new()
@@ -45,6 +46,8 @@ func _ready():
 	add_child(player)
 	add_child(sound)
 	player.footfall.connect(sound.step)
+	add_child(city)
+	city.setup(street,player)
 	var ui=CanvasLayer.new()
 	add_child(ui)
 	ui.add_child(pad)
@@ -88,7 +91,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     ARTHUR     •     004.3"
+	sub.text="ASHFORD     /     LIVING CITY     •     005"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -125,6 +128,7 @@ func apply():
 	fast_windows=0
 	var quality=setting("Качество")
 	street.quality(quality)
+	city.quality(quality)
 	winter.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality==3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	winter.sun.directional_shadow_max_distance=[12,15,18,23][quality]
 	get_viewport().mesh_lod_threshold=[3.,2.5,2.,1.4][quality]

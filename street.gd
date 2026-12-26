@@ -230,9 +230,9 @@ func _ready():
 				var pos=Vector3(side*2.99,.013,z)
 				block(pos,Vector3(.78,.009,.78),IRON,false,"round")
 				for k in 6:block(pos+Vector3(.085*k-.21,.006,0),Vector3(.035,.007,.43),"858896")
-	for z in [-31,-18,11,27,39]:
-		car(Vector3(3.42,0,z),false)
-		car(Vector3(-3.42,0,z-3),true)
+	for z in [-35,-26,14,27,39]:
+		car(Vector3(3.58,0,z),false)
+		car(Vector3(-3.58,0,z-3),true)
 	flush()
 
 func car(p,reverse):
@@ -552,11 +552,20 @@ func cross_street():
 				fir(p+Vector3.RIGHT*side*shift,5.4+i,2 if i%2 else 1)
 			var corner=Vector3(side*5.21,0,k*5.28)
 			rod(corner,corner+Vector3.UP*3.39,.097,IRON)
-			block(corner+Vector3.UP*3,Vector3(.39,.99,.31),IRON)
+			block(corner+Vector3.UP*3,Vector3(.39,.99,.39),IRON)
+			block(corner+Vector3.UP*2.07,Vector3(.31,.44,.31),IRON)
 			for i in 3:
-				var bulb=corner+Vector3(0,2.7+.3*i,-k*.168)
-				block(bulb,Vector3(.218,.218,.088),"ff654c" if i==2 else "344444",false,"oval")
-				block(bulb+Vector3(0,.122,-k*.076),Vector3(.29,.036,.242),IRON)
+				var hood=corner+Vector3.UP*(2.822+.3*i)
+				block(hood+Vector3(0,0,-k*.246),Vector3(.29,.036,.242),IRON)
+				block(hood+Vector3(-side*.246,0,0),Vector3(.242,.036,.29),IRON)
+			# Paired crossing boundaries and stop bars.
+			for offset in [5.47,7.53]:
+				block(Vector3(side*2.18,.014,k*offset),Vector3(4.36,.006,.105),"c0beb0")
+				block(Vector3(side*offset,.014,k*2.18),Vector3(.105,.006,4.36),"c0beb0")
+			if side==k:
+				block(Vector3(side*1.31,.014,k*8.46),Vector3(2.6,.006,.25),"c0beb0")
+			else:
+				block(Vector3(side*8.46,.014,k*1.31),Vector3(.25,.006,2.6),"c0beb0")
 			for j in 17:
 				var x=side*(8+j*2.35)
 				block(Vector3(x,.041,k*4.62),Vector3(2.33,.16,.28),"858896")

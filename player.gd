@@ -20,6 +20,7 @@ func equip(slot:String,enabled:bool):
 
 func _ready():
 	collision_layer=2
+	collision_mask=5
 	var col=CollisionShape3D.new()
 	col.shape=CapsuleShape3D.new()
 	col.shape.radius=.34

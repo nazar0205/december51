@@ -1,0 +1,189 @@
+extends Node3D
+const CURB=5.28
+const CORNER=7.65
+const END=41.
+var junction=preload("res://junction.gd").new()
+var traffic=preload("res://traffic.gd").new()
+var walkers=[]
+var player
+var time=0.
+var frame=0
+var crossings=0
+var reactions=0
+var visits=0
+var radius=44.
+var steps=[]
+var step_slot=0
+var last_step=-1.
+var count=20
+
+class Walker:
+	var visual
+	var line:int
+	var index:int
+	var axis:Vector3
+	var lateral:Vector3
+	var sign_dir:float
+	var s:float
+	var lane:float
+	var pace:float
+	var speed=0.
+	var shift=0.
+	var look=0.
+	var wait=0.
+	var visit=0.
+	var in_road=false
+	var reacting=false
+	var next_step=.4
+	var clearance=100.
+	var blocked_corner=false
+
+func setup(street,p):
+	process_mode=Node.PROCESS_MODE_PAUSABLE
+	player=p
+	add_child(junction)
+	add_child(traffic)
+	traffic.setup(street,p,junction)
+	for i in 3:
+		var step=AudioStreamPlayer3D.new()
+		step.stream=preload("res://audio/slush.wav")
+		step.unit_size=2.
+		step.volume_db=-18.
+		step.max_distance=9.
+		add_child(step)
+		steps.append(step)
+	for i in count:
+		var w=Walker.new()
+		w.index=i
+		w.line=i%4
+		w.axis=Vector3.BACK if w.line<2 else Vector3.RIGHT
+		w.lateral=Vector3.RIGHT if w.line<2 else Vector3.BACK
+		w.lane=6.56 if i%2==0 else -6.56
+		w.s=[9.4,-12.,24.,-30.,37.][i/4]*(-1. if i%2 else 1.)+(.8 if w.line>=2 else 0.)
+		w.sign_dir=-signf(w.s) if i<12 else signf(w.s)
+		w.pace=1.16+.065*((i*3)%7)
+		w.visit=3.+i%9
+		w.visual=preload("res://resident.gd").new()
+		add_child(w.visual)
+		w.visual.outfit(i,street)
+		w.visual.position=point(w)
+		var heading=w.axis*w.sign_dir
+		w.visual.rotation.y=atan2(-heading.x,-heading.z)
+		walkers.append(w)
+
+func quality(level):
+	radius=[24.,32.,41.,51.][level]
+	traffic.distance_limit=[38.,48.,61.,74.][level]
+	traffic.motor_range=[14.,17.,21.,25.][level]
+
+func point(w):
+	return w.axis*w.s+w.lateral*(w.lane+w.sign_dir*.29+w.shift)
+
+func crossing():
+	for w in walkers:
+		if w.in_road:return true
+	return false
+
+func think(w):
+	var gap=player.position-w.visual.position
+	var direction=w.sign_dir*w.axis
+	var ahead=gap.dot(direction)
+	var near=gap.length_squared()<7.3
+	if near and not w.reacting:reactions+=1
+	w.reacting=near
+	w.look=0.
+	if near:
+		w.look=clampf(atan2(-gap.dot(direction.cross(Vector3.UP)),maxf(.22,ahead)),-.84,.84)
+	elif w.wait>0.:
+		w.look=signf(w.lane)*signf(w.axis.z-w.axis.x)*w.sign_dir*.69
+	w.clearance=100.
+	w.blocked_corner=false
+	for other in walkers:
+		if other==w:continue
+		if other.line==w.line:
+			var diff=(other.s-w.s)*w.sign_dir
+			if diff>0. and other.sign_dir==w.sign_dir:
+				w.clearance=minf(w.clearance,diff-.94)
+		elif absf(absf(w.s)-6.56)<2.7 and other.line/2!=w.line/2:
+			var delta=other.visual.position-w.visual.position
+			if delta.length_squared()<2.3 and delta.dot(direction)>.04 and not w.in_road:
+				if other.in_road or other.index<w.index:w.blocked_corner=true
+
+func walk(w,dt):
+	var dist=w.visual.position.distance_to(player.position)
+	if frame%5==w.index%5 or frame==1:think(w)
+	var target=w.pace
+	var shift=0.
+	var progress=w.s*w.sign_dir
+	if w.in_road:
+		target=1.66
+		if progress>=CURB:
+			w.in_road=false
+			crossings+=1
+	elif progress>=END:
+		w.sign_dir=-w.sign_dir
+		w.wait=1.1
+		w.speed=0.
+		w.clearance=100.
+		progress=-progress
+	elif progress< -CURB and progress> -CORNER:
+		if junction.stage!=junction.WALK:
+			target=minf(target,maxf(0.,(-CURB-progress)*3.))
+			w.look=.48*sin(time*2.6+w.index)
+	elif absf(w.s)>10.:
+		w.visit-=dt
+		if w.visit<=0.:
+			w.wait=1.6+.47*(w.index%5)
+			w.visit=13.+w.index%7
+			visits+=1
+	if not w.in_road:
+		w.wait=maxf(0.,w.wait-dt)
+		if w.wait>0. or w.blocked_corner:target=0.
+		target=minf(target,maxf(0.,w.clearance*2.))
+	if w.reacting:
+		var rel=player.position-w.visual.position
+		var forward=rel.dot(w.axis)*w.sign_dir
+		var side=rel.dot(w.lateral)
+		if forward>-.6 and absf(side+w.shift)<.88:
+			shift=.39*w.sign_dir
+			if not w.in_road and forward>0. and forward<1.38 and absf(side)<.62:target=0.
+	w.shift=move_toward(w.shift,shift,dt*1.65)
+	w.speed=move_toward(w.speed,target,dt*4.3)
+	var travel=w.speed*dt
+	if not w.in_road and progress<=-CURB and progress+travel> -CURB:
+		if junction.stage==junction.WALK:w.in_road=true
+		else:
+			travel=maxf(0.,-CURB-progress)
+			w.speed=0.
+	w.s+=travel*w.sign_dir
+	w.visual.position=point(w)
+	w.visual.visible=dist<radius
+	var heading=w.axis*w.sign_dir
+	var angle=atan2(-heading.x,-heading.z)
+	if w.wait>.2 and absf(w.s)<END:angle+=w.look*.74
+	w.visual.rotation.y=rotate_toward(w.visual.rotation.y,angle,dt*4.)
+	w.visual.animate(dt,w.speed,w.look,time,dist)
+	w.next_step-=travel
+	if w.next_step<=0.:
+		w.next_step+=.685*w.visual.height
+		if dist<8. and time-last_step>.17:
+			last_step=time
+			var foot=steps[step_slot]
+			step_slot=(step_slot+1)%steps.size()
+			foot.position=w.visual.position
+			foot.pitch_scale=.88+.05*(w.index%6)
+			if traffic.audio_on:foot.play()
+
+func _physics_process(dt):
+	time+=dt
+	frame+=1
+	junction.advance(dt,traffic.occupied(),crossing())
+	traffic.drive(dt)
+	for w in walkers:walk(w,dt)
+
+func hush():
+	traffic.hush()
+	for s in steps:s.stop()
+
+func _exit_tree():
+	for s in steps:s.stop()

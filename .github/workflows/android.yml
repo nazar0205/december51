@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 0f786eb7b1b0fce2a42fab76532b92c6768aeee4
+          ref: bde425ea724ab10516bbeb45f0f79049173b9002
           path: .control
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -57,14 +57,10 @@ jobs:
           grep -q '^VIEW 7 ' out/control.log
           mkdir -p out/control
           mv .control/out/street*.png out/control/
-          capture --hud 2>&1 | tee out/render.log
+          capture --hud --stills 2>&1 | tee out/render.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/render.log; then exit 1; fi
           grep -q "^VIEW 7 " out/render.log
-          test "$(find out -name 'frame*.png' | wc -l)" -eq 240
-          python3 tools/step_track.py
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/steps.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/World-004.3.mp4
-          ffmpeg -xerror -v error -i out/World-004.3.mp4 -f null -
-          cp out/control/street3.png out/Before-004.2.png
+          cp out/control/street1.png out/Before-004.3.png
       - name: Vulkan Mobile stills
         run: |
           set -o pipefail
@@ -75,7 +71,7 @@ jobs:
           }
           (cd .control && ultra) 2>&1 | tee out/previous-ultra.log
           grep -q '^VIEW 7 ' out/previous-ultra.log
-          cp .control/out/street3.png out/Ultra-004.2.png
+          cp .control/out/street1.png out/Ultra-004.3.png
           ultra 2>&1 | tee out/mobile.log
           grep -q Vulkan out/mobile.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/mobile.log; then exit 1; fi
@@ -89,14 +85,14 @@ jobs:
             out/*.log
             out/HUD.png
             out/street*.png
-            out/Before-004.2.png
-            out/Ultra-004.2.png
+            out/Before-004.3.png
+            out/Ultra-004.3.png
             out/mobile/*.png
             out/control/*.png
-            out/World-004.3.mp4
-            out/December51-004.3.apk*
+            out/World-005.mp4
+            out/December51-005.apk*
   release:
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 004.3')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 005')
     needs: build
     permissions:
       contents: write
@@ -107,10 +103,10 @@ jobs:
           name: Foundation
       - name: Publish and verify release assets
         run: |
-          sha256sum -c December51-004.3.apk.sha256
-          gh release create v0.0.4.3 December51-004.3.apk December51-004.3.apk.sha256 World-004.3.mp4 Before-004.2.png Ultra-004.2.png previous-ultra.log budget.log character.log gait.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "004.3 Arthur in Motion" --notes "Android ARM64 · Касание «Бег» переключает режим. Удержание от 0,34 с включает спринт. Тестовая подпись. При несовпадении ключа обновление поверх 004.2 невозможно. Удаление прежней версии сбросит настройки. Снимки mobile сделаны через Vulkan Mobile на Linux, street и видео через Compatibility. FPS на телефоне не проверен."
-          gh release download v0.0.4.3 --repo "$GITHUB_REPOSITORY" -D verify
-          for asset in December51-004.3.apk December51-004.3.apk.sha256 World-004.3.mp4 Before-004.2.png Ultra-004.2.png previous-ultra.log budget.log character.log gait.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log; do
+          sha256sum -c December51-005.apk.sha256
+          gh release create v0.0.5 December51-005.apk December51-005.apk.sha256 World-005.mp4 Before-004.3.png Ultra-004.3.png previous-ultra.log budget.log character.log gait.log living.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "005 Living City" --notes "Android ARM64 · Две центральные улицы, пешеходы, трафик и светофоры. Тестовая подпись. При несовпадении ключа обновление поверх 004.3 невозможно. Удаление прежней версии сбросит настройки. Снимки mobile сделаны через Vulkan Mobile на Linux, street и видео через Compatibility. FPS на телефоне не проверен."
+          gh release download v0.0.5 --repo "$GITHUB_REPOSITORY" -D verify
+          for asset in December51-005.apk December51-005.apk.sha256 World-005.mp4 Before-004.3.png Ultra-004.3.png previous-ultra.log budget.log character.log gait.log living.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log; do
             cmp "$asset" "verify/${asset##*/}"
           done
         env:

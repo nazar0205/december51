@@ -1,5 +1,7 @@
 shader_type spatial;
 uniform vec3 paint:source_color;
+uniform float lamps=1.;
+uniform float signal_side=0.;
 uniform float braking=0.0;
 varying vec3 tint;
 varying float metal;
@@ -16,9 +18,10 @@ void vertex(){
  if(key==3){ tint=vec3(.037,.068,.084); metal=.32; gloss=.19; }
  if(key==4){
   tint=vec3(.82,.76,.58); metal=0.; gloss=.5;
-  if(VERTEX.z< -2.){ lamp=2.; tint=vec3(1.,.72,.38); }
+  if(VERTEX.z< -2.){ lamp=2.*lamps; tint=vec3(1.,.72,.38); }
  }
- if(key==5){ tint=vec3(.42,.015,.006); lamp=.36+braking*6.; metal=.1; }
+ if(key==5){ tint=vec3(.42,.015,.006); lamp=.36*lamps+braking*6.; metal=.1; }
+ if((key==5 || (key==4 && VERTEX.z< -2.)) && signal_side*VERTEX.x>.4){ tint=vec3(1.,.28,.018); lamp=5.; }
  if(key==6){ tint=vec3(.55,.65,.76); metal=0.; gloss=.85; }
 }
 void fragment(){

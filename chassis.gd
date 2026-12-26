@@ -19,6 +19,7 @@ var lean_rate=0.
 var spin=0.
 var damage=0.
 var mu=.58
+var storm=0.
 var acceleration=0.
 var side_force=0.
 var reverse_delay=0.
@@ -35,7 +36,7 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	var speed=vel.dot(forward)
 	var side=vel.dot(basis.x)
 	var abs_speed=absf(speed)
-	mu=grip(p)
+	mu=grip(p)*(1.-.24*smoothstep(.25,1.,storm))
 	var angle_limit=lerpf(.66,.175,smoothstep(2.,21.,abs_speed))
 	steer=move_toward(steer,turn*angle_limit,dt*(2.08 if absf(turn)<.1 or turn*steer<0. else lerpf(1.34,.66,smoothstep(4.,20.,abs_speed))))
 	changing=maxf(0.,changing-dt)

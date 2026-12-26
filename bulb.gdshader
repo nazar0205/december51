@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+uniform float night=1.;
 void vertex(){
  // Round luminous beads never need more than two triangles, even on the tree.
  vec3 center=(VIEW_MATRIX*MODEL_MATRIX)[3].xyz;
@@ -11,5 +12,5 @@ void fragment(){
  if(r>.43)discard;
  vec3 light=COLOR.rgb;
  if(!OUTPUT_IS_SRGB) light=pow(light,vec3(2.2));
- ALBEDO=light*(1.7-smoothstep(.22,.43,r));
+ ALBEDO=mix(.16,1.,night)*light*(1.7-smoothstep(.22,.43,r));
 }

@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float night=1.;
 uniform sampler2D rooms : filter_linear_mipmap,repeat_disable;
 varying flat vec2 cell;
 
@@ -15,6 +16,6 @@ void fragment(){
  float value=texture(rooms,(uv+cell)*vec2(.25,.5)).r;
  float rim=1.-smoothstep(.0,.17,min(min(UV.x,1.-UV.x),min(UV.y,1.-UV.y)));
  ALBEDO=mix(tint*.16,vec3(.26,.32,.38),rim*.45);
- EMISSION=tint*value*(1.12-.46*grazing)+vec3(.057,.092,.15)*grazing*grazing;
+ EMISSION=night*tint*value*(1.12-.46*grazing)+vec3(.057,.092,.15)*grazing*grazing;
  ROUGHNESS=.18+.31*rim;
 }

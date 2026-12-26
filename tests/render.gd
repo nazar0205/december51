@@ -57,6 +57,9 @@ func capture():
 			if i==112 and upgrade:driving.action("view")
 			if i==121:driving.held[1]="hand"
 			if i==137:
+				scene.winter.calendar.configure(0,0)
+				scene.winter.sync_world(scene,14.)
+			if i==137:
 				# Second take. Park on the eastern street to frame the driver's door.
 				car.position=Vector3(53.3,0,85.)
 				car.velocity=Vector3.ZERO
@@ -69,9 +72,15 @@ func capture():
 				push_error("Exit failed")
 				quit(1)
 				return
+			if i==171:
+				p.position=Vector3(6.42,.03,22.)
+				p.pivot.rotation=Vector3(-.09,0,0)
+				scene.winter.calendar.configure(2,0)
 			if i>=171 and i<209:scene.pad.axis=Vector2.UP
 			if i==209:scene.pad.axis=Vector2.ZERO
-			if i>=191:p.look(Vector2(-.063/.004,0))
+			if i==197:scene.winter.calendar.configure(3,4)
+			if i==218:scene.winter.calendar.configure(4,5)
+			if i>=191:p.look(Vector2(-.018/.004,0))
 			await RenderingServer.frame_post_draw
 			if i in shots:
 				print("DRIVE ",i," mode ",driving.mode," pos ",car.position," velocity ",car.velocity.length()," gear ",car.dynamics.gear," impacts ",car.impacts)
@@ -96,6 +105,14 @@ func capture():
 		frame_index=-1
 		car.park()
 		car.effect.stop()
+	p.position=Vector3(6.43,.03,20.)
+	p.pivot.rotation=Vector3(-.11,.23,0)
+	for j in 4:
+		scene.winter.calendar.configure([0,2,3,4][j],[6,0,4,5][j])
+		scene.winter.sync_world(scene,18.)
+		for k in 6:await process_frame
+		await RenderingServer.frame_post_draw
+		capture_view(8+j)
 	if city:city.hush()
 	for child in scene.sound.get_children():
 		if child is AudioStreamPlayer3D: child.stop()

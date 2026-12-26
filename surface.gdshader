@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float night=1.;
 uniform int kind;
 uniform vec4 sedan;
 uniform sampler2D spill : repeat_disable,filter_linear;
@@ -26,7 +27,7 @@ void fragment(){
  float weather=texture(grain,uv*.029).b;
  float sky_angle=clamp(1.-dot(NORMAL,VIEW),0.,1.);
  float grazing=sky_angle*sky_angle*sky_angle;
- vec3 amber=vec3(1.,.51,.19);
+ vec3 amber=night*vec3(1.,.51,.19);
 
  float grit=texture(grain,uv*.54).b;
  vec4 detail=texture(relief,uv*(kind==1?vec2(.445,.72):vec2(.65)));

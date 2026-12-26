@@ -797,3 +797,14 @@ func facade(base,side,h,index,trim,paint):
 				block(face+out*edge*.56,Vector3(.042,length,.04),"ffc379")
 			block(face-up*(length*.5),Vector3(1.26,.12,.08),brass)
 		block(mount+up*(length*.5+.09),Vector3(1.33,.16,.41),SNOW)
+
+func illumination(night):
+	for light in lights:
+		light.visible=night>.015
+		light.light_energy=2.65*night
+	for mat in materials.values():
+		if mat is ShaderMaterial and mat.shader in [preload("res://surface.gdshader"),preload("res://apartment.gdshader")]:
+			mat.set_shader_parameter("night",night)
+		elif mat is StandardMaterial3D and mat.emission_enabled:
+			mat.emission_energy_multiplier=night*1.28
+	beads.set_shader_parameter("night",night)

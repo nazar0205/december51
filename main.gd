@@ -21,7 +21,7 @@ var held_time=0.
 var holding=false
 var run_finger=-1
 var sound=preload("res://ambience.gd").new()
-var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["60%","80%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"]}
+var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["60%","80%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"],"Время":["Рассвет","Авто","День","Закат","Ночь"],"Погода":preload("res://almanac.gd").SKY}
 var adaptive=false
 var sample_time=0.0
 var sample_frames=0
@@ -66,6 +66,7 @@ func _ready():
 	run.position-=Vector2(64,78)
 	add_child(driving)
 	driving.setup(self)
+	sound.setup_city(self)
 	pad.add_child(hud)
 	pad.add_child(fps)
 	fps.position=Vector2(50,24)
@@ -94,12 +95,12 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     WINTER DRIVE     •     006.1"
+	sub.text="ASHFORD     /     LIVING WORLD     •     007"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
 	cfg.load(path)
-	grid.columns=2
+	grid.columns=3
 	menu.add_child(grid)
 	for key in options:
 		var b=button(grid,key,cycle.bind(key))
@@ -142,8 +143,8 @@ func apply():
 	env.glow_bloom=.035
 	winter.sun.shadow_enabled=setting("Тени")==1
 	winter.snow.amount=[300,510,720,980][setting("Качество")] if setting("Снег")==2 else [180,300,410,510][setting("Качество")]
-	winter.snow.emitting=setting("Снег")>0
-	winter.sun.light_color=[Color("b1caff"),Color("e0e6ff"),Color("ffdaa6")][setting("Цвет")]
+	winter.flakes_enabled=setting("Снег")>0
+	winter.color_filter=[Color("b1caff"),Color("e0e6ff"),Color("ffdaa6")][setting("Цвет")]
 	winter.get_child(0).environment.tonemap_exposure=[.82,1.,1.24][setting("Экспозиция")]
 	player.sensitivity=[.65,1.,1.5][setting("Камера")]
 	pad.factor=[.8,1.,1.18][setting("Кнопки")]
@@ -157,6 +158,8 @@ func apply():
 		btn.modulate.a=0 if pad.clean else 1
 	driving.configure(setting("Музыка")==1)
 	if driving.mode==driving.DRIVE:road_budget(true)
+	winter.calendar.configure(setting("Время"),setting("Погода"))
+	winter.sync_world(self,0.)
 	pad.queue_redraw()
 	fps.visible=not pad.clean
 	hud.visible=setting("Метрики")==1 and not pad.clean
@@ -229,6 +232,8 @@ func _physics_process(dt):
 			run.text="Спринт"
 	player.move=pad.axis
 	player.sprint=pad.running
+	winter.sync_world(self,dt)
+	sound.city_tick(dt,pad.clean or driving.mode!=driving.WALK)
 	winter.snow.position=player.position+Vector3(0,6,-1)
 
 func road_budget(active):
@@ -282,3 +287,5 @@ func _process(dt):
 	var gpu_label="—" if gpu<=0 else "%.1f ms"%gpu
 	var percentile="—" if timing.p95==0 else ("%d ms"%timing.p95 if timing.p95<250 else "250+ ms")
 	hud.text="%d%%   %.1f ms   P95 %s   CPU process %.2f ms   GPU %s\nStatic %.1f MiB   Objects %d   Draw %d"%[roundi(get_viewport().scaling_3d_scale*100),frame_ms,percentile,Performance.get_monitor(Performance.TIME_PROCESS)*1000,gpu_label,OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
+
+	hud.text+="\n%s   △ %d"%[winter.calendar.label(),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]

@@ -1,14 +1,25 @@
 extends Node3D
 var private_car
+var storm=0.
+var daylight=0.
+var turns=0
+var overtakes=0
+var peak_queue=0
+var detours=0
+var night=true
+# Direction nodes of the central road graph, outgoing edges straight/right/left.
+const HEADINGS=[Vector3.FORWARD,Vector3.BACK,Vector3.RIGHT,Vector3.LEFT]
+const EXITS=[[0,2,3],[1,3,2],[2,1,0],[3,0,1]]
+const ARC=5.1
 const PALETTE=["284550","855331","485342","4d3141","786754","323340"]
 const LIMIT=143.
 const STOP=-11.2
 const LANE=1.34
 const GAP=6.32
 const CRUISE=7.6
-var cars=[]
+var cars:Array[Vehicle]=[]
 var signal_box
-var player
+var player:CharacterBody3D
 var distance_limit=60.
 var motor_range=22.
 var horn=AudioStreamPlayer3D.new()
@@ -30,14 +41,26 @@ class Vehicle:
 	var s:float
 	var speed:float
 	var cruise:float
-	var entry=false
-	var stop_light=false
-	var blocked=false
-	var delay=0.
+	var entry:=false
+	var stop_light:=false
+	var blocked:=false
+	var delay:=0.
 	var material:ShaderMaterial
-	var lead
-	var initial=false
-	var audible=false
+	var lead:Vehicle
+	var initial:=false
+	var audible:=false
+	var lane:=0
+	var origin:=0
+	var planned=-1
+	var turn:=0
+	var journeys:=0
+	var passing:=false
+	var start_pass:=0.
+	var end_pass:=0.
+	var shift:=0.
+	var indicator:=0
+	var blink_time:=0.
+
 
 # Flatten the seven material slots once. Red encodes the material for the shader.
 func traffic_mesh(sedan):
@@ -81,7 +104,9 @@ func setup(street,p,junction):
 			var c=Vehicle.new()
 			c.index=cars.size()
 			c.axis=lane/2
-			c.dir=[Vector3.FORWARD,Vector3.BACK,Vector3.RIGHT,Vector3.LEFT][lane]
+			c.origin=lane
+			c.lane=lane
+			c.dir=HEADINGS[lane]
 			c.lateral=c.dir.cross(Vector3.UP)
 			c.s=[-24.,-35.,-15.,-26.][lane]-j*71.
 			if c.s< -LIMIT:c.s+=2.*LIMIT
@@ -118,21 +143,131 @@ func setup(street,p,junction):
 			locate(c)
 		for j in 4:cars[first+j].lead=cars[first+(j+3)%4]
 
-func lane_at(c,s):
+func lane_at(c:Vehicle,s:float)->float:
 	# A short chicane around the tree and presents at z=-13.
-	if c.axis!=0:return LANE
+	if c.dir.z==0.:return LANE
 	return LANE+1.12*(1.-smoothstep(2.6,6.4,absf(c.dir.z*s+13.)))
 
-func offset(c):return lane_at(c,c.s)
+func offset(c:Vehicle)->float:return lane_at(c,c.s)+c.shift
 
-func locate(c):
+# Rebuild the four ordered rings only on lane transfers.
+func relink():
+	var lines=[[],[],[],[]]
+	for v in cars:lines[v.lane].append(v)
+	for line in lines:
+		line.sort_custom(func(a,b):return a.s<b.s)
+		for i in line.size():line[i].lead=line[(i+1)%line.size()]
+
+func change_lane(c:Vehicle,lane):
+	c.lane=lane
+	c.dir=HEADINGS[lane]
+	c.lateral=c.dir.cross(Vector3.UP)
+	relink()
+
+func indicate(c:Vehicle,side):
+	if side==c.indicator:return
+	c.indicator=side
+	c.blink_time=0.
+	c.material.set_shader_parameter("signal_side",float(side))
+
+func plan(c:Vehicle):
+	# Two through services per approach. Other drivers vary destinations each trip.
+	var choice:=0
+	if c.index%4>=2:choice=1+(c.index+c.journeys)%2
+	c.planned=EXITS[c.lane][choice]
+	c.turn=[0,1,-1][choice]
+	indicate(c,c.turn)
+
+func obstructed(lane):
+	var axis=HEADINGS[lane]
+	var right=axis.cross(Vector3.UP)
+	var along=player.position.dot(axis)
+	if along>0. and along<15. and absf(player.position.dot(right)-LANE)<1.31:return true
+	if private_car!=null:
+		along=private_car.position.dot(axis)
+		var width=2.44*absf(private_car.basis.z.dot(right))+.99*absf(private_car.basis.z.dot(axis))
+		if along>0. and along<17. and absf(private_car.position.dot(right)-LANE)<1.09+width:return true
+	return false
+
+func reroute(c:Vehicle):
+	# A turning service may select the other branch or carry straight on
+	# before committing. Never change destinations while inside the lights.
+	if c.turn==0 or not obstructed(c.planned):return
+	var alternate=EXITS[c.lane][2 if c.turn==1 else 1]
+	if not obstructed(alternate):
+		c.planned=alternate
+		c.turn=-c.turn
+	elif not obstructed(c.lane):
+		c.planned=c.lane
+		c.turn=0
+	else:return
+	indicate(c,c.turn)
+	detours+=1
+
+func exit_clear(c:Vehicle):
+	for other in cars:
+		if other==c:continue
+		if other.entry:
+			# Only opposing through or non-conflicting right movements run together.
+			if c.turn<0 or other.turn<0 or (c.planned==other.planned and c.turn!=0):return false
+		if other.lane==c.planned and other.s>=0. and other.s<17.5:return false
+	return not obstructed(c.planned)
+
+# A rolling pass of the player's parked or slow sedan uses the opposite lane.
+# Reserve enough clear asphalt for both lane changes. Never pass at the square.
+func try_pass(c:Vehicle,projected,transverse):
+	if c.passing or c.entry or private_car.boarding!=null:return
+	if (c.s<54. and c.s> -90.) or c.s>94.:return
+	if projected<13. or projected>21. or transverse<1. or transverse>2.42:return
+	if absf(private_car.basis.z.dot(c.dir))<.96:return
+	var pace=private_car.velocity.dot(c.dir)
+	if pace<-.1 or pace>2. or c.speed<4. or storm>.65:return
+	if c.lead.s>c.s and c.lead.s-c.s<44.:return
+	for other in cars:
+		if other==c:continue
+		var longitudinal=(other.body.position-c.body.position).dot(c.dir)
+		if other.dir==-c.dir:longitudinal=fposmod(longitudinal+9.,LIMIT*2.)-9.
+		if longitudinal> -9. and longitudinal<90. and (other.dir==-c.dir or other.passing):return
+	c.passing=true
+	c.start_pass=c.s
+	c.end_pass=c.s+projected+7.
+	indicate(c,-1)
+
+func pass_step(c:Vehicle):
+	var projected=private_car.position.dot(c.dir)
+	if absf(projected-c.s)<24.:c.end_pass=maxf(c.end_pass,projected+7.)
+	var amount=smoothstep(c.start_pass,c.start_pass+9.,c.s)
+	if c.s>=c.end_pass:
+		indicate(c,1)
+		amount*=1.-smoothstep(c.end_pass,c.end_pass+9.,c.s)
+		if amount<=0.:
+			c.passing=false
+			overtakes+=1
+			indicate(c,0)
+	c.shift=-2.68*amount
+
+func locate(c:Vehicle):
+	if c.entry and c.turn!=0 and c.planned!=c.lane and c.s>=-ARC:
+		var out=HEADINGS[c.planned]
+		var start=-ARC*c.dir+c.lateral*LANE
+		var finish=ARC*out+out.cross(Vector3.UP)*LANE
+		var control=start+c.dir*(ARC-LANE*c.turn)
+		var t=clampf((c.s+ARC)/(2.*ARC),0.,1.)
+		var a=start.lerp(control,t)
+		var b=control.lerp(finish,t)
+		c.body.position=a.lerp(b,t)
+		c.body.rotation.y=atan2(a.x-b.x,a.z-b.z)
+		return
 	var lateral=offset(c)
 	c.body.position=c.dir*c.s+c.lateral*lateral
-	var slope=0.
-	if c.axis==0:
+	var slope:=0.
+	if c.dir.z!=0.:
 		var z=c.dir.z*c.s+13.
 		var t=clampf((absf(z)-2.6)/3.8,0.,1.)
 		slope=-signf(z)*c.dir.z*1.12*6.*t*(1.-t)/3.8
+	if c.passing:
+		var t=clampf((c.s-(c.start_pass if c.s<c.end_pass else c.end_pass))/9.,0.,1.)
+		slope=(-1. if c.s<c.end_pass else 1.)*2.68*6.*t*(1.-t)/9.
 	var direction=c.dir+c.lateral*slope
 	c.body.rotation.y=atan2(-direction.x,-direction.z)
 
@@ -141,33 +276,56 @@ func occupied():
 		if c.entry:return true
 	return false
 
-func drive(dt):
+func drive(dt:float):
 	cooldown=maxf(0.,cooldown-dt)
 	cycle_tick+=1
 	var hero=player.position
+	var queued:=0
+	var lights=daylight<.44 or storm>.54
+	if lights!=night:
+		night=lights
+		for v in cars:v.material.set_shader_parameter("lamps",float(night))
 	for c in cars:
-		var ahead=fposmod(c.lead.s-c.s,2.*LIMIT)-GAP
+		if c.planned<0 and c.s> -28. and c.s<=STOP:plan(c)
+		if not c.entry and c.turn!=0 and c.s<=STOP and cycle_tick%30==c.index%30:reroute(c)
+		if c.indicator!=0:
+			c.blink_time+=dt
+			if c.blink_time>=.35:
+				c.blink_time-=.35
+				var previous=c.material.get_shader_parameter("signal_side")
+				c.material.set_shader_parameter("signal_side",float(c.indicator) if previous==0. else 0.)
+		if c.passing:pass_step(c)
+		var ahead=fposmod(c.lead.s-c.s,2.*LIMIT)-GAP if c.lead!=c else INF
 		var room=ahead
 		# Queue offstage until the far end of this lane is free.
-		if c.s>130. and (hero+c.dir*LIMIT-c.lateral*LANE).length_squared()<81.:
-			room=minf(room,LIMIT-c.s)
-		if not c.entry and c.s<=STOP and not signal_box.open(c.axis):
+		if c.s>130.:
+			var start=HEADINGS[c.origin]
+			var spawn=-start*LIMIT+start.cross(Vector3.UP)*LANE
+			if hero.distance_squared_to(spawn)<81.:
+				room=minf(room,LIMIT-c.s)
+			if c.origin!=c.lane:
+				for v in cars:
+					if v.lane==c.origin and absf(v.s)>LIMIT-GAP-.2:
+						room=minf(room,LIMIT-c.s)
+						break
+		if not c.entry and c.s<=STOP and (not signal_box.open(c.axis) or (c.s> -22. and not exit_clear(c))):
 			room=minf(room,STOP-c.s)
 		var longitudinal=hero.dot(c.dir)-c.s
 		var predicted=hero+player.velocity*clampf(longitudinal/8.,0.,.48)
-		var side=absf(hero.dot(c.lateral)-offset(c))
-		var future=absf(predicted.dot(c.lateral)-offset(c))
+		var lane_offset=offset(c)
+		var side=absf(hero.dot(c.lateral)-lane_offset)
+		var future=absf(predicted.dot(c.lateral)-lane_offset)
 		var danger=side<1.31 or (future<1.52 and player.velocity.length_squared()>.16)
 		# Do not enter with a blocked exit. Keep the centre available to the other street.
 		if not c.entry and c.s<=STOP and c.s> -26.:
 			var exit_s=hero.dot(c.dir)
 			if (danger and exit_s>STOP and exit_s<14.8) or ahead+c.s<10.95:
 				room=minf(room,STOP-c.s)
-		var person=longitudinal>0 and longitudinal<17 and danger
+		var person=longitudinal>0 and longitudinal<17 and danger and (private_car==null or not private_car.occupied)
 		var obstacle=person
 		var obstruction=longitudinal if person else INF
 		# Project the private sedan onto the approaching lane, including sideways slides.
-		if private_car!=null:
+		if private_car!=null and absf(private_car.position.dot(c.dir)-c.s)<34.:
 			var relative=private_car.position-c.body.position
 			var projected=relative.dot(c.dir)
 			var body_axis=private_car.basis.z
@@ -176,7 +334,7 @@ func drive(dt):
 			var road_pos=private_car.position.dot(c.dir)
 			var transverse=private_car.position.dot(c.lateral)
 			var reserved=absf(relative.dot(c.lateral))<1.09+half_width
-			if c.axis==0 and projected>0. and projected<23.:
+			if not c.passing and c.axis==0 and projected>0. and projected<23.:
 				# Reserve the full curved swept path before the lead bumper reaches the tree.
 				for delta in [-4.,0.,4.]:
 					if absf(transverse-lane_at(c,road_pos+delta))<1.09+half_width:
@@ -184,6 +342,9 @@ func drive(dt):
 			if private_car.boarding!=null:
 				var doorstep=private_car.boarding-c.body.position
 				reserved=reserved or absf(doorstep.dot(c.lateral))<1.56
+			if reserved and projected>0. and projected<23.:
+				if not c.passing and cycle_tick%5==c.index%5:try_pass(c,projected,transverse)
+				if c.passing and projected>7.:reserved=false
 			if reserved and projected>0. and projected<23.:
 				room=minf(room,projected-3.54-half_length)
 				obstacle=true
@@ -201,7 +362,10 @@ func drive(dt):
 				cooldown=7.
 		else:c.delay=0.
 		c.blocked=obstacle
-		var target=minf(c.cruise,sqrt(2.*4.2*maxf(0.,room)))
+		var cruise=c.cruise*(1.-.33*storm)*(.94+.06*daylight)
+		if c.turn!=0 and absf(c.s)<8.:cruise=minf(cruise,5.6)
+		var target=minf(cruise,sqrt(2.*4.2*maxf(0.,room)))
+		if c.speed<.2 and room<1.:queued+=1
 		var slow=target<c.speed-.03 or target<.3
 		if slow!=c.stop_light:
 			c.stop_light=slow
@@ -211,11 +375,26 @@ func drive(dt):
 		if delta<c.speed*dt:c.speed=delta/dt
 		if c.s<=STOP and c.s+delta>STOP:c.entry=true
 		c.s+=delta
+		if c.entry and c.s>=ARC and c.turn!=0 and c.lane!=c.planned:
+			change_lane(c,c.planned)
+			turns+=1
+			indicate(c,0)
 		if c.entry and c.s>10.9:
 			c.entry=false
+			c.axis=c.lane/2
+			c.turn=0
 			passages+=1
 		if c.s>LIMIT:
 			c.s-=2.*LIMIT
+			c.journeys+=1
+			c.planned=-1
+			c.turn=0
+			c.shift=0.
+			c.passing=false
+			indicate(c,0)
+			if c.origin!=c.lane:
+				change_lane(c,c.origin)
+				c.axis=c.lane/2
 			c.initial=false
 		locate(c)
 		if cycle_tick%6==c.index%6 or not c.initial:
@@ -229,6 +408,8 @@ func drive(dt):
 				c.motor.pitch_scale=.73+.068*c.speed+.018*(c.index%4)
 				c.motor.volume_db=-19.+.52*c.speed
 			elif c.motor.playing:c.motor.stop()
+
+	peak_queue=maxi(peak_queue,queued)
 
 func hush():
 	audio_on=false

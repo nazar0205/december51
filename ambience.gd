@@ -50,3 +50,72 @@ func step(pos,yaw):
 func _exit_tree():
 	for child in get_children():
 		if child is AudioStreamPlayer3D: child.stop()
+
+const MURMUR=[preload("res://audio/walla0.ogg"),preload("res://audio/walla1.ogg"),preload("res://audio/walla2.ogg")]
+const LINES=[
+	["У Риальто сегодня очередь.","Говорят, последняя серия."],
+	["Ты ёлку уже выбрал?","Ещё бы донести её до дома."],
+	["Кофе на углу ещё подают?","Если успеем до закрытия."],
+	["Письмо из Бостона пришло?","Вчера. К праздникам приедут."],
+	["У тебя снег на шляпе.","А я всё думал, откуда капает."],
+	["Слышал, кто играет в клубе?","Тот же квартет, что в субботу."]]
+var chat=AudioStreamPlayer3D.new()
+var rail=AudioStreamPlayer3D.new()
+var rail_delay=31.
+var subtitle=Label.new()
+var line_index=-1
+var chat_age=8.
+var listener
+
+func setup_city(scene):
+	listener=scene.player
+	scene.city.conversation.connect(speak)
+	scene.pad.add_child(subtitle)
+	subtitle.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	subtitle.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	subtitle.offset_left=-290
+	subtitle.offset_right=290
+	subtitle.offset_top=-176
+	subtitle.offset_bottom=-130
+	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size",22)
+	subtitle.add_theme_constant_override("outline_size",6)
+	subtitle.hide()
+	for source in [chat,rail]:
+		source.process_mode=Node.PROCESS_MODE_PAUSABLE
+		add_child(source)
+	chat.max_distance=14.
+	chat.unit_size=3.
+	chat.volume_db=-6.
+	rail.position=Vector3(-94,6,36)
+	rail.max_distance=280.
+	rail.unit_size=46.
+	rail.volume_db=-11.
+	rail.stream=preload("res://audio/rail.ogg")
+
+func speak(where):
+	if chat_age<6. or listener.position.distance_squared_to(where)>121.:return
+	line_index=(line_index+1)%LINES.size()
+	chat_age=0.
+	chat.position=where+Vector3.UP*1.52
+	chat.stream=MURMUR[line_index%3]
+	chat.pitch_scale=[.94,1.04,1.,1.08][line_index%4]
+	if DisplayServer.get_name()!="headless":chat.play()
+
+func mix_weather(day,storm):
+	get_child(0).volume_db=-20.+12.*storm
+	get_child(0).pitch_scale=.92+.28*storm
+	get_child(1).volume_db=-15.+7.*day
+
+func city_tick(dt,clean):
+	rail_delay-=dt
+	if rail_delay<=0.:
+		rail_delay=randf_range(89.,152.)
+		if DisplayServer.get_name()!="headless":rail.play()
+	if chat_age>=6.:return
+	chat_age+=dt
+	var near_by=listener.position.distance_squared_to(chat.position)<53.
+	subtitle.visible=not clean and near_by and chat_age<4.2
+	if subtitle.visible:subtitle.text="— "+LINES[line_index][int(chat_age>=2.1)]
+	if not near_by and chat_age>1.:chat.volume_db=-11.
+	else:chat.volume_db=-6.

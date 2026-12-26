@@ -1,6 +1,18 @@
 extends Node3D
 const COATS=["734235","36534f","465976","745f45","50394b","3e4144","83715e","344251"]
 const SCARVES=["c49855","852632","ae7741","24403a"]
+const MODELS=[
+	preload("res://hero/Resident0.glb"),
+	preload("res://hero/Resident1.glb"),
+	preload("res://hero/Resident2.glb"),
+	preload("res://hero/Resident3.glb"),
+	preload("res://hero/Resident4.glb")
+]
+var variant=0
+var female=false
+var speaking=0.
+var cold=0.
+var fear=0.
 var sk:Skeleton3D
 var bones={}
 var phase=0.
@@ -10,11 +22,14 @@ var next_pose=0.
 var height=1.
 
 func outfit(i,street):
-	var actor=(preload("res://hero/Resident0.glb") if i%2==0 else preload("res://hero/Resident1.glb")).instantiate()
+	variant=[2,1,3,4,0][i%5]
+	female=variant==2 or variant==3
+	var actor=MODELS[variant].instantiate()
 	add_child(actor)
 	actor.rotation.y=PI
-	height=.89+.024*(i*3%7)
-	actor.scale=Vector3(height*(.97+.052*(i%4)),height,height)
+	height=(.866 if female else .92)+.021*(i*3%7)
+	var build=(.925 if female else .97)+.04*(i%4)
+	actor.scale=Vector3(height*build,height,height*lerpf(1.,build,.65))
 	sk=actor.find_children("*","Skeleton3D",true,false)[0]
 	for k in sk.get_bone_count():bones[sk.get_bone_name(k)]=k
 	var mesh=sk.get_child(0)
@@ -22,8 +37,10 @@ func outfit(i,street):
 	mat.shader=preload("res://resident.gdshader")
 	mat.set_shader_parameter("complexion",preload("res://hero/Arthur_diffuse.jpg"))
 	mat.set_shader_parameter("wool",Color(COATS[i%8]))
+	mat.set_shader_parameter("hair",Color(["4c2b21","37201c","774630","b97c42","837571"][(i/5+variant)%5] if variant!=4 else "897b72"))
+	mat.set_shader_parameter("soften",.44 if female else .0)
 	mat.set_shader_parameter("scarf",Color(SCARVES[(i/2)%4]))
-	mat.set_shader_parameter("skin",Color(["c18768","b17b62","dfa781","8d5c43","bb8368"][i%5]))
+	mat.set_shader_parameter("skin",Color(["c18768","b17b62","dfa781","8d5c43","bb8368"][(i*3+i/5)%5]))
 	mesh.material_override=mat
 	mesh.lod_bias=.57
 	mesh.cast_shadow=0
@@ -35,31 +52,36 @@ func pose(bone,x,y=0.,z=0.):
 	sk.set_bone_pose_rotation(bones[bone],Quaternion.from_euler(Vector3(x,y,z)))
 
 func animate(dt,speed,look,clock,distance):
-	phase=fposmod(phase+dt*speed/(1.37*height),1.)
+	var sprint=smoothstep(1.7,3.8,speed)
+	phase=fposmod(phase+dt*speed/((1.37+.68*sprint)*height),1.)
 	weight=move_toward(weight,minf(1.,speed),dt*6.)
 	gaze=lerpf(gaze,look,1.-exp(-7.*dt))
 	if not visible or clock<next_pose:return
 	next_pose=clock+(.08 if distance>19 else (.032 if distance>9 else 0.))
 	var wave=cos(TAU*phase)*weight
+	var talk=clampf(speaking,0.,1.)*(1.-fear)
+	var shiver=cold*(.025+.015*sin(clock*16.))
+	var gesture=sin(clock*4.5+variant)
 	var rise=.955-weight*(.047+.027*cos(2.*TAU*phase))
 	sk.set_bone_pose_position(bones.Hips,Vector3(.019*sin(TAU*phase)*weight,rise,0))
 	pose("Hips",0,-wave*.09)
-	pose("Chest",.045+.023*weight,.19*wave+.2*gaze,.025*wave)
-	pose("Head",-.04+.034*sin(2.*clock+phase),gaze-.09*wave)
+	pose("Chest",.045+.023*weight+.21*sprint+shiver,.19*wave+.2*gaze+.08*talk*gesture,.025*wave)
+	pose("Head",-.04+.034*sin(2.*clock+phase)+.074*talk*sin(clock*5.)+.08*cold,gaze-.09*wave+.06*talk*gesture)
 	for side in ["L","R"]:
 		var d=1. if side=="L" else -1.
 		var u=fposmod(phase+(.5 if d<0 else 0.),1.)
 		var t=maxf(0.,2.*u-1.)
-		var reach=(.5-2.*u if u<.5 else smoothstep(0.,1.,t)-.5)*.685*weight
+		var reach=(.5-2.*u if u<.5 else smoothstep(0.,1.,t)-.5)*(.685+.21*sprint)*weight
 		var lift=sin(t*PI)*weight
-		var leg=rise-.09-.115*lift
+		var leg=rise-.09-(.115+.176*sprint)*lift
 		var knee=2.*acos(clampf(Vector2(leg,reach).length()/.864,0.,1.))
 		var thigh=-atan2(reach,leg)-knee*.48
 		pose("Thigh"+side,thigh)
 		pose("Shin"+side,knee)
 		pose("Foot"+side,-thigh-knee+.21*lift)
-		pose("Arm"+side,.11+.35*wave*d,0,.082*d)
-		pose("Elbow"+side,-.23-.13*weight)
+		var signal_strength=talk*(.5+.5*gesture*d)
+		pose("Arm"+side,.11+(.35+.42*sprint)*wave*d-.31*signal_strength-.46*fear,0,(.082+.17*signal_strength+.26*fear)*d)
+		pose("Elbow"+side,-.23-.13*weight-.74*signal_strength-.57*fear-.42*sprint-.21*cold)
 		pose("Tail"+side,thigh*.56+knee*.21,0,.025*d)
 
 func fall_pose(amount,fall,direction):

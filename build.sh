@@ -22,9 +22,14 @@ godot --headless --fixed-fps 60 -s tests/living.gd | tee out/living.log
 grep -q "^CITY FAILURES 0" out/living.log
 godot --headless --fixed-fps 60 -s tests/driving.gd | tee out/driving.log
 grep -q "^DRIVING FAILURES 0" out/driving.log
+for suite in traffic people models weather; do
+  godot --headless --fixed-fps 60 -s "tests/${suite}7.gd" 2>&1 | tee "out/${suite}7.log"
+  grep -q "^${suite^^} FAILURES 0" "out/${suite}7.log"
+  if grep -E "SCRIPT ERROR|^ERROR:" "out/${suite}7.log"; then exit 1; fi
+done
 godot --headless -s tests/profile_world.gd | tee out/profile.log
 godot --headless --export-release Android out/raw.apk
-apk=out/December51-006.1.apk
+apk=out/December51-007.apk
 if [[ -z "${KEYSTORE:-}" ]]; then
   KEYSTORE=$(mktemp -d)/test.jks
   keytool -genkeypair -keystore "$KEYSTORE" -alias test -storepass android -keypass android -dname CN=December51 -keyalg RSA -validity 10000
@@ -36,4 +41,4 @@ fi
 "$bt/aapt2" dump badging "$apk" >out/badging.log
 grep -Fx "native-code: 'arm64-v8a'" out/badging.log
 if grep -q android.permission.INTERNET out/badging.log; then exit 1; fi
-(cd out && sha256sum December51-006.1.apk > December51-006.1.apk.sha256)
+(cd out && sha256sum December51-007.apk > December51-007.apk.sha256)

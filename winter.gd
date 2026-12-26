@@ -6,10 +6,11 @@ func _ready():
 	var sky=WorldEnvironment.new()
 	var env=Environment.new()
 	env.background_mode=Environment.BG_SKY
-	var dusk=PanoramaSkyMaterial.new()
-	dusk.panorama=preload("res://skyline.jpg")
+	sky_mat.shader=preload("res://ashford_sky.gdshader")
+	sky_mat.set_shader_parameter("panorama",preload("res://skyline.jpg"))
 	env.sky=Sky.new()
-	env.sky.sky_material=dusk
+	env.sky.radiance_size=Sky.RADIANCE_SIZE_64
+	env.sky.sky_material=sky_mat
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("8aa2c8")
@@ -57,3 +58,52 @@ func _ready():
 	snow.initial_velocity_min=.9
 	snow.initial_velocity_max=1.5
 	add_child(snow)
+
+var calendar=preload("res://almanac.gd").new()
+var tick=0.
+var city_lit=-1.
+var color_filter=Color.WHITE
+var flakes_enabled=true
+var previous_auto=true
+var sky_mat=ShaderMaterial.new()
+
+func sync_world(scene,dt):
+	tick+=dt
+	if tick<.15 and dt>0.:return
+	calendar.advance(tick)
+	tick=0.
+	var c=calendar
+	var day=c.daylight
+	var fog=c.weather.y
+	var twilight=c.twilight
+	var env=get_child(0).environment
+	sun.rotation_degrees=c.sun_angle
+	sun.light_energy=(.11+day*1.12+.14*twilight)*(1.-.65*c.weather.w)
+	sun.light_color=color_filter*Color("99bbff").lerp(Color("fff7e2"),day).lerp(Color("ffb07a"),twilight*.79)
+	env.ambient_light_color=Color("7896c8").lerp(Color("d3e2f1"),day)
+	env.ambient_light_energy=.42+day*.28+fog*.09
+	env.fog_density=.009+.052*fog
+	env.fog_light_color=Color("233453").lerp(Color("c3d1db"),day).lerp(Color("626887"),twilight*.56)
+	env.fog_sky_affect=.16+fog*.65
+	sky_mat.set_shader_parameter("phase",Vector3(day,twilight,c.weather.w))
+	sky_mat.set_shader_parameter("solar",sun.basis.z)
+	var falling=flakes_enabled and c.weather.x>.045
+	if falling!=snow.emitting:snow.emitting=falling
+	snow.gravity=c.wind
+	snow.scale_amount_min=.16+.43*c.weather.x
+	snow.scale_amount_max=.45+1.18*c.weather.x
+	snow.mesh.material.albedo_color=Color(.83,.88,.97,clampf(c.weather.x*1.6,0.,1.))
+	if absf(city_lit-c.lamps)>.012 or (city_lit!=c.lamps and c.lamps in [0.,1.]):
+		city_lit=c.lamps
+		scene.street.illumination(city_lit)
+	var auto_light=c.lamps>.42
+	if previous_auto!=auto_light:
+		previous_auto=auto_light
+		scene.driving.car.lights=auto_light
+		scene.driving.car.update_lights()
+	scene.driving.car.dynamics.storm=c.storm
+	scene.city.set("daylight",day)
+	scene.city.set("storm",c.storm)
+	scene.city.traffic.set("daylight",day)
+	scene.city.traffic.set("storm",c.storm)
+	scene.sound.mix_weather(day,c.storm)

@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: e49e4defe9954b20a1cbd9b696e37aa29b58711e
+          ref: 6b5687633372c05702783a34af31cab4a2babda2
           path: .control
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -44,7 +44,7 @@ jobs:
           capture() {
             xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd -- "$@"
           }
-          cp tests/{profile_world,render,gait,controller_cost}.gd .control/tests/
+          cp tests/{profile_world,gait,controller_cost}.gd .control/tests/
           (
             cd .control
             mkdir -p out
@@ -62,9 +62,9 @@ jobs:
           grep -q "^VIEW 7 " out/render.log
           test "$(find out -name 'frame*.png' | wc -l)" -eq 240
           python3 tools/step_track.py
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/steps.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/World-006.1.mp4
-          ffmpeg -xerror -v error -i out/World-006.1.mp4 -f null -
-          cp out/control/street4.png out/Before-006.png
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/steps.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/World-007.mp4
+          ffmpeg -xerror -v error -i out/World-007.mp4 -f null -
+          cp out/control/street4.png out/Before-006.1.png
       - name: Vulkan Mobile stills
         run: |
           set -o pipefail
@@ -75,13 +75,15 @@ jobs:
           }
           (cd .control && ultra) 2>&1 | tee out/previous-ultra.log
           grep -q '^VIEW 4 ' out/previous-ultra.log
-          cp .control/out/street4.png out/Ultra-006.png
+          cp .control/out/street4.png out/Ultra-006.1.png
           ultra 2>&1 | tee out/mobile.log
           grep -q Vulkan out/mobile.log
           grep -q '^VIEW 7 ' out/mobile.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/mobile.log; then exit 1; fi
-          for i in {0..7}; do mv out/street$i.png out/mobile/mobile$i.png; done
+          for i in {0..11}; do mv out/street$i.png out/mobile/mobile$i.png; done
           cp /tmp/street*.png out/
+          ffmpeg -v error -i out/mobile/mobile%01d.png -vf "scale=320:180,tile=3x4" -frames:v 1 -q:v 5 /tmp/views.jpg
+          echo "VIEWS7 $(base64 -w0 /tmp/views.jpg)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -90,14 +92,14 @@ jobs:
             out/*.log
             out/HUD.png
             out/street*.png
-            out/Before-006.png
-            out/Ultra-006.png
+            out/Before-006.1.png
+            out/Ultra-006.1.png
             out/mobile/*.png
             out/control/*.png
-            out/World-006.1.mp4
-            out/December51-006.1.apk*
+            out/World-007.mp4
+            out/December51-007.apk*
   release:
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 006.1')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 007')
     needs: build
     permissions:
       contents: write
@@ -108,10 +110,10 @@ jobs:
           name: Foundation
       - name: Publish and verify release assets
         run: |
-          sha256sum -c December51-006.1.apk.sha256
-          gh release create v0.0.6.1 December51-006.1.apk December51-006.1.apk.sha256 World-006.1.mp4 Before-006.png Ultra-006.png previous-ultra.log budget.log character.log gait.log living.log driving.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "006.1 Winter Drive" --notes "Android ARM64 · Посадка, салон, зимнее вождение и столкновения с прохожими. Удерживайте тормоз после остановки для заднего хода. Тестовая подпись. При несовпадении ключа обновление поверх 006 невозможно. Удаление прежней версии сбросит настройки. Снимки mobile сделаны через Vulkan Mobile на Linux, street и видео через Compatibility. FPS на телефоне не проверен."
-          gh release download v0.0.6.1 --repo "$GITHUB_REPOSITORY" -D verify
-          for asset in December51-006.1.apk December51-006.1.apk.sha256 World-006.1.mp4 Before-006.png Ultra-006.png previous-ultra.log budget.log character.log gait.log living.log driving.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log; do
+          sha256sum -c December51-007.apk.sha256
+          gh release create v0.0.7 December51-007.apk December51-007.apk.sha256 World-007.mp4 Before-006.1.png Ultra-006.1.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "007 Living World" --notes "Android ARM64 · Жители, повороты, время суток и погода. В паузе доступны ручные режимы. Тестовая подпись может не совпадать с 006.1. Удаление прежней версии сбросит настройки. Mobile — программный Vulkan на Linux, видео — Compatibility, 16 кадров/с с ускоренной сменой погоды. FPS телефона не измерен."
+          gh release download v0.0.7 --repo "$GITHUB_REPOSITORY" -D verify
+          for asset in December51-007.apk December51-007.apk.sha256 World-007.mp4 Before-006.1.png Ultra-006.1.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log; do
             cmp "$asset" "verify/${asset##*/}"
           done
         env:

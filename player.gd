@@ -20,7 +20,7 @@ func equip(slot:String,enabled:bool):
 
 func _ready():
 	collision_layer=2
-	collision_mask=5
+	collision_mask=13
 	var col=CollisionShape3D.new()
 	col.shape=CapsuleShape3D.new()
 	col.shape.radius=.34
@@ -56,7 +56,7 @@ func _ready():
 	pivot.rotation.x=-.14
 	pivot.add_child(arm)
 	arm.spring_length=4.2
-	arm.collision_mask=5
+	arm.collision_mask=13
 	arm.margin=.16
 	var camera=Camera3D.new()
 	camera.near=.08

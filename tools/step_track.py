@@ -33,10 +33,11 @@ for row in Path('out/render.log').read_text().splitlines():
     gain=10**(float(db)/20)*min(1.,5/max(.01,d))*max(0.,1.-d/30)
     vehicles.setdefault(key,{})[int(frame)]=(float(pitch),gain)
 assert vehicles
-with wave.open('audio/motor.wav','rb') as src:
-    assert (src.getframerate(),src.getnchannels(),src.getsampwidth())==(rate,1,2)
-    motor=array.array('h',src.readframes(src.getnframes()))
 for key,timeline in vehicles.items():
+    name={'16':'six','17':'skid'}.get(key,'motor')
+    with wave.open('audio/'+name+'.wav','rb') as src:
+        assert (src.getframerate(),src.getnchannels(),src.getsampwidth())==(rate,1,2)
+        motor=array.array('h',src.readframes(src.getnframes()))
     phase=int(key)*.12*rate
     prev=0.
     speed=.9

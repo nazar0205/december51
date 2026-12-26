@@ -1,5 +1,10 @@
 """Blender 4.3: loft a postwar four-door saloon in metres, nose along +Y."""
-import bpy, math
+import bpy, math, sys
+drive='--drive' in sys.argv
+group='Body'
+groups={}
+centres={'Body':(0,0,0),'DoorL':(-.846,.81,0),'DoorR':(.846,.81,0),'Steering':(-.356,.514,1.04)}
+
 from math import sin,cos,pi
 bpy.ops.wm.read_factory_settings(use_empty=True)
 mats=[]
@@ -17,6 +22,7 @@ def mesh(v,f,mat):
     data.materials.append(mats[mat])
     ob=bpy.data.objects.new('coach',data)
     bpy.context.collection.objects.link(ob)
+    groups.setdefault(group,[]).append(ob)
     for p in data.polygons:p.use_smooth=True
 def loft(rows,mat,x=0,k=.55,n=20):
     def power(a):return math.copysign(abs(a)**k,a)
@@ -37,14 +43,35 @@ loft([(.95,.56,1.06,.04),(1.23,.59,1.075,.061),(2.08,.38,1.023,.024)],6)
 for s in [-1,1]:
     for y in [-1.52,1.52]:
         loft([(y+t,w,.671,h) for t,w,h in [(-.84,.09,.16),(-.53,.225,.29),(0,.243,.37),(.53,.225,.32),(.78,.13,.2)]],0,s*.71,.78)
+        if drive:
+            group=('Front' if y>0 else 'Rear')+('L' if s<0 else 'R')
+            centres[group]=(s*.86,y,.37)
         for x,t,r,m in [(.74,.228,.366,2),(.969,.009,.265,4),(.98,.016,.208,2),(.999,.048,.179,1)]:
             rod((x*s,y,.37),((x+t)*s,y,.37),r,m,r*.87 if m==1 else r,28)
+        if drive:
+            for j in range(5):
+                a=j*2*pi/5
+                rod((1.039*s,y+.114*cos(a),.37+.114*sin(a)),(1.054*s,y+.114*cos(a),.37+.114*sin(a)),.017,2,n=8)
+            group='Body'
     for y,d in [(-1.5,.4),(-.29,0),(1.01,-.43)]:
         rod((s*.757,y,1.005),(s*.673,y+d,1.48),.048,0)
     for z in [.355,1.018]:
         rod((s*.847,-1.7,z),(s*.847,1.74,z),.024,1)
     for y in [-1.09,-.17]:
+        if drive and y>-.2:group='DoorL' if s<0 else 'DoorR'
         rod((s*.868,y,.934),(s*.868,y+.161,.934),.021,1)
+    if drive:
+        # Framed front doors with a raised sill and separate trim.
+        loft([(-.275,.035,.707,.291),(-.21,.065,.713,.306),(.68,.065,.715,.305),(.81,.028,.71,.29)],0,.838*s,.34)
+        for z in [.41,1.014]:
+            rod((.904*s,-.26,z),(.904*s,.796,z),.015,1)
+        for y,dy in [(-.261,0),(.795,-.29)]:
+            rod((.82*s,y,1.012),(.682*s,y+dy,1.485),.021,1)
+        rod((.681*s,-.26,1.484),(.681*s,.505,1.484),.026,0)
+        rod((.88*s,.61,1.044),(1.003*s,.63,1.174),.017,1)
+        rod((1.005*s,.59,1.18),(1.005*s,.659,1.18),.083,1,n=20)
+        rod((.899*s,-.16,.933),(.932*s,.012,.933),.018,1)
+        group='Body'
     for y,m in [(2.375,4),(-2.385,5)]:
         rod((s*.679,y*.92,.762),(s*.679,y,.762),.171,1)
         rod((s*.679,y,.762),(s*.679,y*1.019,.762),.144,m,.105)
@@ -53,7 +80,39 @@ for s in [-1,1]:
 for i in range(6):
     rod((-.517,2.321,.5+i*.064),(.517,2.321,.5+i*.064),.019,1)
 rod((0,.584,1.495),(0,1.072,1.054),.019,1)
-bpy.ops.object.select_all(action='SELECT')
-bpy.context.view_layer.objects.active=bpy.context.selected_objects[0]
-bpy.ops.object.join()
-bpy.ops.export_scene.gltf(filepath='sedan.glb',export_yup=True,export_animations=False)
+if drive:
+    # Leather bench, stitched backrests and dashboard.
+    for y in [-.98,-.19]:
+        loft([(y-.1,.61,.985,.18),(y,.63,1.007,.205),(y+.056,.6,.99,.17)],2,k=.51)
+        for i in range(-5,6):
+            rod((.102*i,y+.051,.91),(.102*i,y+.051,1.155),.009,0)
+    loft([(.51,.68,1.064,.064),(.67,.698,1.095,.071),(.84,.631,1.064,.04)],2)
+    rod((-.356,.824,.91),(-.356,.514,1.04),.035,1)
+    group='Steering'
+    def circle(angle):
+        return (-.356+.18*cos(angle),.514+.055*sin(angle),1.04+.171*sin(angle))
+    for j in range(32):
+        rod(circle(j*pi/16),circle((j+1)*pi/16),.014,2,n=8)
+    for j in [0,pi,-pi/2]:
+        rod(centres[group],circle(j),.012,1)
+    group='Body'
+    for x in [-.42,.42]:
+        rod((x,-2.39,.51),(x,-2.424,.51),.066,4)
+    for z in [.46,.64]:
+        rod((-.23,-2.389,z),(.23,-2.389,z),.012,1)
+    rod((-.22,-2.384,.55),(.22,-2.384,.55),.085,2,n=8)
+    for key,parts in groups.items():
+        bpy.ops.object.select_all(action='DESELECT')
+        for part in parts:part.select_set(True)
+        bpy.context.view_layer.objects.active=parts[0]
+        bpy.ops.object.join()
+        ob=parts[0]
+        ob.name=key
+        bpy.context.scene.cursor.location=centres[key]
+        bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+    for o in bpy.context.scene.objects: o.select_set(True)
+else:
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.context.view_layer.objects.active=bpy.context.selected_objects[0]
+    bpy.ops.object.join()
+bpy.ops.export_scene.gltf(filepath='Ashford48.glb' if drive else 'sedan.glb',export_yup=True,export_animations=False)

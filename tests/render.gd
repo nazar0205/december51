@@ -30,79 +30,73 @@ func capture():
 	var p=scene.player
 	var city=scene.get("city")
 	var cam=p.arm.get_child(0)
-	var shots=[
-		[6.53,17.,.24,-.14,4.2],
-		[6.6,7.6,.94,-.09,3.8],
-		[-6.56,-8.,-2.27,-.18,4.2],
-		[6.43,11.,.19,-.09,3.3],
-		[9.,-6.57,2.1,-.12,3.9],
-		[-7.7,6.43,-1.23,-.19,4.2],
-		[6.61,7.5,.84,-.14,4.2],
-		[-6.51,8.,-.52,-.1,3.9]
-	]
-	for j in 8:
-		var shot=shots[j]
-		p.position=Vector3(shot[0],.01,shot[1])
-		p.model.rotation.y=shot[2]
-		p.pivot.rotation=Vector3(shot[3],shot[2],0)
-		p.arm.spring_length=shot[4]
-		if city:
-			# Advance the simulation between shots without drawing the intervening frames.
-			var until=[0.,1.4,3.,5.,12.8,15.4,25.,27.3][j]
-			while city.time<until:city._physics_process(1./60.)
-		for i in 6:await process_frame
-		await RenderingServer.frame_post_draw
-		if city:
-			var box=city.junction
-			for n in box.lamps.size():
-				var actual=box.batch.get_instance_color(n)
-				if absf(actual.g-box.lens_colors[n].g)>.03:
-					push_error("Wrong signal color "+str(actual))
+	var driving=scene.get("driving")
+	var stills="--stills" in OS.get_cmdline_user_args()
+	p.pivot.rotation=Vector3(-.2,-2.25,0)
+	p.model.rotation.y=-2.25
+	p.footfall.connect(record_step.bind(scene.sound.foot))
+	for i in 3:await process_frame
+	await RenderingServer.frame_post_draw
+	capture_view(0)
+	if driving:
+		var car=driving.car
+		var shots=[-1,24,34,52,77,97,135,156]
+		driving.use()
+		for i in (157 if stills else 240):
+			frame_index=i
+			if driving.mode==driving.WALK and i<30:driving.use()
+			if i==49:
+				if driving.mode!=driving.DRIVE:
+					push_error("Entry failed: "+driving.notice)
 					quit(1)
 					return
-			print("SIGNAL ",j," phase ",box.stage," passed ",city.traffic.passages," crossed ",city.crossings)
-		print("VIEW ",j," draw ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," objects ",Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)," triangles ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
-		save_frame("res://out/street%d.png"%j)
-	p.position=Vector3(6.51,.01,21.)
-	p.model.rotation.y=0.
-	p.pivot.rotation=Vector3(-.14,.16,0)
-	p.arm.spring_length=4.2
-	for i in 5:await process_frame
-	p.footfall.connect(record_step.bind(scene.sound.foot))
-	for i in (0 if "--stills" in OS.get_cmdline_user_args() else 240):
-		frame_index=i
-		scene.pad.axis=Vector2.ZERO
-		if i<68:scene.pad.axis=Vector2.UP.rotated(p.pivot.rotation.y)
-		if i>=59 and i<85:p.look(Vector2(-.029/.004,0))
-		if i==94:
-			p.position=Vector3(-6.54,.01,-7.2)
-			p.model.rotation.y=-2.31
-			p.pivot.rotation=Vector3(-.12,-2.31,0)
-			p.pending=Vector2.ZERO
-		if i==159:
-			p.position=Vector3(6.6,.01,7.6)
-			p.model.rotation.y=.84
-			p.pivot.rotation=Vector3(-.14,.84,0)
-			while city.junction.stage!=city.junction.WALK and city.time<90.:city._physics_process(1./60.)
-		if i>=165:p.look(Vector2(.0045/.004,0))
-		await RenderingServer.frame_post_draw
-		if city:
-			for car in city.traffic.cars:
-				if car.audible:
-					print("MOTOR ",i," ",car.index," ",car.motor.pitch_scale," ",car.motor.volume_db," ",cam.global_position.distance_to(car.body.position))
-		save_frame("res://out/frame%03d.png"%i)
-	frame_index=-1
-	if "--hud" in OS.get_cmdline_user_args():
-		scene.cfg.set_value("video","Интерфейс",1)
-		scene.cfg.set_value("video","Метрики",0)
-		scene.apply()
-		scene.pad.show()
-		for i in 12:await process_frame
-		await RenderingServer.frame_post_draw
-		save_frame("res://out/HUD.png")
+				driving.held[1]="gas"
+			if i==97:driving.held[1]="brake"
+			if i==123:driving.held[1]="hand"
+			if i>=122 and i<156:driving.look(Vector2(-.084/.004,0))
+			if i==162:
+				# Second take on the clear eastern road. All driving uses simulated pedal and steering inputs.
+				car.position=Vector3(53.3,0,85.)
+				car.velocity=Vector3.ZERO
+				car.rotation.y=0.
+				p.pivot.rotation.y=0.
+				driving.orbit=0.
+				driving.held[1]="gas"
+			if i==196:driving.held[2]="left"
+			if i==205:driving.held[2]="right"
+			if i==215:driving.held.erase(2)
+			if i==223:driving.held[1]="brake"
+			await RenderingServer.frame_post_draw
+			if i in shots:
+				print("DRIVE ",i," mode ",driving.mode," pos ",car.position," velocity ",car.velocity.length()," gear ",car.dynamics.gear," impacts ",car.impacts)
+				capture_view(shots.find(i))
+			if i==82 and "--hud" in OS.get_cmdline_user_args():
+				scene.cfg.set_value("video","Интерфейс",1)
+				scene.cfg.set_value("video","Метрики",0)
+				scene.apply()
+				scene.pad.show()
+				await process_frame
+				await RenderingServer.frame_post_draw
+				save_frame("res://out/HUD.png")
+				scene.pad.hide()
+			if not stills:
+				for c in city.traffic.cars:
+					if c.audible:
+						print("MOTOR ",i," ",c.index," ",c.motor.pitch_scale," ",c.motor.volume_db," ",cam.global_position.distance_to(c.body.position))
+				if car.occupied:
+					print("MOTOR ",i," 16 ",car.engine.pitch_scale," ",car.engine.volume_db," 5")
+					if car.skid.playing:print("MOTOR ",i," 17 1.0 ",car.skid.volume_db," 5")
+				save_frame("res://out/frame%03d.png"%i)
+		frame_index=-1
+		car.park()
+		car.effect.stop()
 	if city:city.hush()
 	for child in scene.sound.get_children():
 		if child is AudioStreamPlayer3D: child.stop()
 	OS.delay_msec(350)
 	scene.free()
 	quit()
+
+func capture_view(j):
+	print("VIEW ",j," draw ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," objects ",Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)," triangles ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	save_frame("res://out/street%d.png"%j)

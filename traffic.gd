@@ -1,4 +1,5 @@
 extends Node3D
+var private_car
 const PALETTE=["284550","855331","485342","4d3141","786754","323340"]
 const LIMIT=143.
 const STOP=-11.2
@@ -161,6 +162,22 @@ func drive(dt):
 			if (danger and exit_s>STOP and exit_s<14.8) or ahead+c.s<10.95:
 				room=minf(room,STOP-c.s)
 		var obstacle=longitudinal>0 and longitudinal<17 and danger
+		# Project the private sedan onto the approaching lane, including sideways slides.
+		if private_car!=null:
+			var relative=private_car.position-c.body.position
+			var projected=relative.dot(c.dir)
+			var body_axis=private_car.basis.z
+			var half_length=2.44*absf(body_axis.dot(c.dir))+.99*absf(body_axis.dot(c.lateral))
+			var half_width=2.44*absf(body_axis.dot(c.lateral))+.99*absf(body_axis.dot(c.dir))
+			var reserved=absf(relative.dot(c.lateral))<1.09+half_width
+			if private_car.boarding!=null:
+				var doorstep=private_car.boarding-c.body.position
+				reserved=reserved or absf(doorstep.dot(c.lateral))<1.56
+			if reserved and projected>0. and projected<23.:
+				room=minf(room,projected-3.54-half_length)
+				obstacle=true
+				if not c.entry and c.s<=STOP and projected+c.s<14.+half_length:
+					room=minf(room,STOP-c.s)
 		if obstacle:
 			room=minf(room,longitudinal-3.85)
 			if not c.blocked:brakes+=1

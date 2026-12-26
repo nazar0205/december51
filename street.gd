@@ -231,7 +231,7 @@ func _ready():
 				block(pos,Vector3(.78,.009,.78),IRON,false,"round")
 				for k in 6:block(pos+Vector3(.085*k-.21,.006,0),Vector3(.035,.007,.43),"858896")
 	for z in [-35,-26,14,27,39]:
-		car(Vector3(3.58,0,z),false)
+		car(Vector3(3.58,0,17.4 if z==14 else z),false)
 		car(Vector3(-3.58,0,z-3),true)
 	flush()
 

@@ -1,5 +1,6 @@
 extends Node3D
 var street=preload("res://street.gd").new()
+var driving=preload("res://drive.gd").new()
 var city=preload("res://living.gd").new()
 var player=preload("res://player.gd").new()
 var foot_shadow:MeshInstance3D
@@ -52,7 +53,7 @@ func _ready():
 	add_child(ui)
 	ui.add_child(pad)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pad.turn.connect(player.look)
+	pad.turn.connect(driving.look)
 	var pause=button(pad,"Пауза",pause_game)
 	pause.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	pause.position+=Vector2(-45,30)
@@ -63,6 +64,8 @@ func _ready():
 	if OS.has_feature("mobile"):run.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	run.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	run.position-=Vector2(64,78)
+	add_child(driving)
+	driving.setup(self)
 	pad.add_child(hud)
 	pad.add_child(fps)
 	fps.position=Vector2(50,24)
@@ -91,7 +94,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     LIVING CITY     •     005"
+	sub.text="ASHFORD     /     DRIVING     •     006"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -152,6 +155,7 @@ func apply():
 		btn.pivot_offset=btn.size*.5
 		btn.scale=Vector2.ONE*pad.factor
 		btn.modulate.a=0 if pad.clean else 1
+	driving.configure(setting("Музыка")==1)
 	pad.queue_redraw()
 	sound.radio.volume_db=-6 if setting("Музыка") else -80
 	fps.visible=not pad.clean
@@ -164,6 +168,10 @@ func apply():
 # Track the run finger independently, including cancellation outside the button.
 func _input(e):
 	if get_tree().paused or not pad.visible:return
+	if driving.route(e):
+		get_viewport().set_input_as_handled()
+		return
+	if driving.mode!=driving.WALK:return
 	if e is InputEventScreenDrag and e.index==run_finger:
 		get_viewport().set_input_as_handled()
 	if not e is InputEventScreenTouch:return
@@ -192,6 +200,7 @@ func toggle_run():
 	run.set_pressed_no_signal(pad.running)
 
 func pause_game():
+	driving.reset()
 	end_run()
 	pad.reset()
 	pad.hide()

@@ -1,0 +1,85 @@
+extends RefCounted
+# Planar bicycle model, SI units. Positive steering points right.
+const MASS=1640.
+const BASE=3.04
+const RATIOS=[2.92,1.66,1.]
+const RADIUS=.366
+const FINAL=3.82
+var steer=0.
+var yaw=0.
+var gear=1
+var rpm=690.
+var changing=0.
+var slip=0.
+var brake_lit=false
+var pitch=0.
+var roll=0.
+var dive_rate=0.
+var lean_rate=0.
+var spin=0.
+var damage=0.
+var mu=.58
+var acceleration=0.
+var side_force=0.
+var reverse_delay=0.
+
+func grip(p):
+	var road=200.
+	for x in [-106.,-52.,0.,52.,106.]:
+		road=minf(road,minf(absf(p.x-x),absf(p.z-x)))
+	var ice=smoothstep(.58,.88,sin(.22*p.x+.074*p.z)*cos(.19*p.z-.09*p.x))
+	return lerpf(lerpf(.69,.33,smoothstep(2.4,4.6,road)),.155,ice)
+
+func advance(dt,vel,basis,p,turn,gas,brake,hand):
+	var forward=-basis.z
+	var speed=vel.dot(forward)
+	var side=vel.dot(basis.x)
+	var abs_speed=absf(speed)
+	mu=grip(p)
+	var angle_limit=lerpf(.62,.24,smoothstep(4.,24.,abs_speed))
+	steer=move_toward(steer,turn*angle_limit,dt*(1.9 if absf(turn)<.1 else 1.28))
+	changing=maxf(0.,changing-dt)
+	brake_lit=hand or (brake>0. and gear>0) or (gas>0. and speed<-.22)
+	if abs_speed<.2 and brake>0. and gas==0. and not hand:
+		reverse_delay+=dt
+		if reverse_delay>.44:gear=-1
+	else:reverse_delay=0.
+	if gas>0. and speed>-.22 and gear==-1:gear=1
+	if gear>0 and changing<=0.:
+		var old=gear
+		if gear<3 and abs_speed>[10.8,18.3][gear-1]:gear+=1
+		elif gear>1 and abs_speed<[7.5,14.4][gear-2]:gear-=1
+		if gear!=old:changing=.32
+	var ratio=FINAL*(3.28 if gear<0 else RATIOS[gear-1])
+	var throttle=gas if gear>0 else brake
+	var stopping=brake if gear>0 else gas
+	if hand:throttle=0.
+	var wheel_rpm=abs_speed*ratio*60./(TAU*RADIUS)
+	rpm=lerpf(rpm,clampf(maxf(680.+throttle*590.,wheel_rpm),680.,4300.),1.-exp(-10.*dt))
+	var torque=224.-.000016*(rpm-2150.)*(rpm-2150.)
+	var drive=throttle*torque*ratio*.83/RADIUS*(1.-damage*.48)
+	if changing>0. or (gear<0 and speed< -6.) or abs_speed>27.:drive=0.
+	var friction=9.81*mu
+	var resistance=(238.+.61*speed*speed)/MASS+(.33 if throttle<.01 else 0.)
+	var decel=resistance+stopping*8.6+(4.5 if hand else 0.)
+	var target=move_toward(speed,0.,dt*decel)
+	if stopping==0.:target+=signf(gear)*dt*drive/MASS
+	acceleration=clampf((target-speed)/dt,-friction,friction)
+	var lateral=sqrt(maxf(.02,friction*friction-.83*acceleration*acceleration))
+	var requested=speed*tan(steer)/BASE
+	var yaw_cap=friction/maxf(1.,abs_speed)
+	var drift=hand and abs_speed>2.
+	var rotation=clampf(requested,-yaw_cap,yaw_cap)
+	if drift:rotation=clampf(requested*1.5,-1.65,1.65)
+	yaw=lerpf(yaw,rotation,1.-exp(-dt*(4.8+mu*5.)))
+	if abs_speed<.08:yaw=0.
+	var recovery=(.24 if drift else 1.)*lateral
+	side_force=clampf(-side*9.5,-recovery,recovery)
+	slip=clampf((absf(side)+maxf(0.,absf(requested*speed)-friction)*.12)/4.,0.,1.)
+	# Sprung body: damped pitch and roll around the axle plane.
+	dive_rate+=(acceleration*.79-90.*pitch-13.*dive_rate)*dt
+	lean_rate+=(-side_force*.95-84.*roll-11.*lean_rate)*dt
+	pitch+=dive_rate*dt
+	roll+=lean_rate*dt
+	spin=fposmod(spin-speed*dt/RADIUS,TAU)
+	return forward*(speed+acceleration*dt)+basis.x*move_toward(side,0.,recovery*dt)

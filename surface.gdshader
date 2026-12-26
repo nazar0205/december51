@@ -62,7 +62,10 @@ void fragment(){
   float groove=(1.-smoothstep(.045,.13,tread))*wet*(1.-smoothstep(8.,22.,length(VERTEX)));
   float frost=smoothstep(3.13,4.59,x+.91*(n-.5)+.57*(grit-.5));
   float ice=smoothstep(.57,.72,n+.12*(detail.b-.5));
+  float glaze=smoothstep(.58,.88,sin(.22*pos.x+.074*pos.z)*cos(.19*pos.z-.09*pos.x));
+  ice=max(ice,glaze);
   float slush=clamp(frost+.6*smoothstep(.43,.75,n+.26*(grit-.5))*(1.-wet),0.,1.);
+  slush*=1.-.78*glaze;
   ALBEDO=mix(vec3(.103,.116,.15)*(.29+detail.b-.23*wet),vec3(.39,.405,.414)*(.3+grit),slush);
   ROUGHNESS=mix(max(.095,detail.a*.62-.22*wet-.21*ice),.86,slush);
   float lamp=light_field.r;

@@ -1,4 +1,5 @@
 extends Node3D
+var private_car
 const CURB=5.28
 const CORNER=8.38
 const END=41.
@@ -11,6 +12,7 @@ var frame=0
 var crossings=0
 var reactions=0
 var visits=0
+var evasions=0
 var radius=44.
 var steps=[]
 var step_slot=0
@@ -159,7 +161,23 @@ func walk(w,dt):
 			if not w.in_road and forward>0. and forward<1.38 and absf(side)<.62:target=0.
 		elif not w.in_road and forward>0. and forward<1.22 and absf(side)<.63:
 			target=0.
-	w.shift=move_toward(w.shift,shift,dt*1.65)
+	var urgency=1.65
+	if private_car!=null and private_car.occupied and dist<13.:
+		var rel=w.visual.position-private_car.position
+		var forward=-private_car.basis.z
+		if private_car.velocity.dot(forward)<0:forward=-forward
+		var ahead=rel.dot(forward)
+		var across=rel.dot(private_car.basis.x)
+		if ahead> -2.35 and ahead<3.6+private_car.velocity.length()*.9 and absf(across)<1.87:
+			evasions+=1
+			urgency=3.45
+			if absf(w.axis.dot(forward))>.6:
+				shift=1.35*(1. if rel.dot(w.lateral)>=0 else -1.)
+				target=maxf(1.7,target)
+			elif rel.dot(w.axis)*w.sign_dir>0.:
+				target=2.84
+			elif not w.in_road:target=0.
+	w.shift=move_toward(w.shift,shift,dt*urgency)
 	w.speed=move_toward(w.speed,target,dt*4.3)
 	var travel=w.speed*dt
 	if not w.in_road and w.blocked_corner:travel=0.

@@ -1,4 +1,5 @@
 extends Control
+var driving=false
 signal turn(delta)
 var left=-1
 var right=-1
@@ -15,7 +16,7 @@ func reset():
 	queue_redraw()
 
 func _draw():
-	if clean: return
+	if clean or driving: return
 	var center=origin if left>=0 else Vector2(151,size.y-144)
 	draw_circle(center,86*factor,Color(0,0,0,.2))
 	draw_arc(center,86*factor,0,TAU,64,Color(1,1,1,.6),3,true)
@@ -24,7 +25,7 @@ func _draw():
 func _gui_input(e):
 	if e is InputEventScreenTouch:
 		if e.pressed:
-			if e.position.x<size.x*.45 and left<0:
+			if not driving and e.position.x<size.x*.45 and left<0:
 				left=e.index
 				origin=e.position
 			elif e.position.x>=size.x*.45 and right<0:

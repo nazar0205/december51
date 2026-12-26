@@ -4,6 +4,9 @@ var arm=SpringArm3D.new()
 var model=Node3D.new()
 var move=Vector2.ZERO
 var sprint=false
+var dash=false
+var feet
+var camera_distance=4.2
 signal footfall(pos,yaw)
 var sensitivity=1.0
 var pending=Vector2.ZERO
@@ -27,8 +30,10 @@ func _ready():
 	model.add_child(actor)
 	actor.rotation.y=PI
 	skeleton=actor.get_node("Ashford/Skeleton3D")
+	dress()
 	add_child(motion)
 	motion.build(actor)
+	feet=preload("res://footwork.gd").new(skeleton)
 	var steam=CPUParticles3D.new()
 	steam.position=Vector3(0,1.62,-.195)
 	steam.amount=14
@@ -83,7 +88,7 @@ func _physics_process(dt):
 		var limit=minf(11.0,absf(gap)*18.0)*dt
 		model.rotation.y=rotate_toward(heading,target,limit)
 		var remaining=absf(angle_difference(model.rotation.y,target))
-		var pace=6.0 if sprint or Input.is_key_pressed(KEY_SHIFT) else 3.0
+		var pace=7.4 if dash or Input.is_key_pressed(KEY_CTRL) else (6.0 if sprint or Input.is_key_pressed(KEY_SHIFT) else 3.0)
 		wanted_speed=pace*axis.length()*(1.-smoothstep(.10,.99,remaining))
 	var forward=-model.basis.z
 	var speed=maxf(velocity.dot(forward),0.)
@@ -93,5 +98,32 @@ func _physics_process(dt):
 	move_and_slide()
 	var travel=(position-before).slide(Vector3.UP).length()
 	var yaw_rate=angle_difference(heading,model.rotation.y)/dt
-	if motion.tick(dt,Vector2(0,travel/dt),yaw_rate,travel):
-		footfall.emit(position,model.rotation.y)
+	var impact=motion.tick(dt,Vector2(0,travel/dt),yaw_rate,travel)
+	feet.apply(dt,motion.cycle,travel/dt,motion.stride,yaw_rate,is_on_floor(),impact)
+	if feet.contact_side>=0:
+		footfall.emit(feet.contact_point,model.rotation.y)
+	var camera=arm.get_child(0)
+	var distance=arm.get_hit_length()
+	camera_distance=minf(distance,lerpf(camera_distance,distance,1.-exp(-9.*dt)))
+	camera.position.z=camera_distance
+	camera.h_offset=.32*smoothstep(.32,1.82,camera_distance)
+	camera.fov=lerpf(camera.fov,44.+smoothstep(3.,7.4,travel/dt)*5.,1.-exp(-5.*dt))
+
+func dress():
+	var cloth={"Overcoat":"44434a","Trousers":"36333a","Fedora":"322e31","Boots":"522e23"}
+	for part in skeleton.get_children():
+		for i in part.mesh.get_surface_count():
+			var source=part.mesh.surface_get_material(i)
+			if source.resource_name in ["Herringbone","Cordovan"] or (part.name=="Trousers" and source.resource_name=="Flannel"):
+				var fabric=ShaderMaterial.new()
+				fabric.shader=preload("res://cloth.gdshader")
+				fabric.set_shader_parameter("weave",preload("res://hero/twill.png"))
+				fabric.set_shader_parameter("pigment",Color(cloth[String(part.name)]))
+				fabric.set_shader_parameter("leather",float(part.name=="Boots"))
+				part.set_surface_override_material(i,fabric)
+			elif source.resource_name=="Aksel":
+				var skin=source.duplicate()
+				skin.roughness=.63
+				skin.normal_scale=.62
+				skin.albedo_color=Color("f6e5dc")
+				part.set_surface_override_material(i,skin)

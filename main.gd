@@ -14,6 +14,9 @@ var timing=preload("res://frame_stats.gd").new()
 var elapsed=0.0
 var count=0
 var play:Button
+var run:Button
+var held_time=0.
+var holding=false
 var sound=preload("res://ambience.gd").new()
 var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["60%","80%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"]}
 var adaptive=false
@@ -49,7 +52,9 @@ func _ready():
 	var pause=button(pad,"Пауза",pause_game)
 	pause.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	pause.position+=Vector2(-45,30)
-	var run=button(pad,"Бег",func(): pad.running=not pad.running)
+	run=button(pad,"Бег",toggle_run)
+	run.button_down.connect(begin_run)
+	run.button_up.connect(end_run)
 	run.toggle_mode=true
 	run.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	run.position-=Vector2(64,78)
@@ -81,7 +86,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     WINTER NIGHTS     •     004.2"
+	sub.text="ASHFORD     /     ARTHUR     •     004.3"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -149,7 +154,21 @@ func apply():
 	for key in options:
 		grid.get_node(key).text=key+"   ·   "+options[key][setting(key)]
 
+func begin_run():
+	holding=true
+	held_time=0.
+
+func end_run():
+	holding=false
+	player.dash=false
+	run.text="Бег"
+
+func toggle_run():
+	if held_time<.34:pad.running=not pad.running
+	run.set_pressed_no_signal(pad.running)
+
 func pause_game():
+	end_run()
 	pad.reset()
 	pad.hide()
 	overlay.show()
@@ -168,7 +187,13 @@ func _notification(what):
 	if is_node_ready() and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_GO_BACK_REQUEST]:
 		pause_game()
 
-func _physics_process(_dt):
+func _physics_process(dt):
+	if get_tree().paused:return
+	if holding:
+		held_time+=dt
+		if held_time>=.34:
+			player.dash=true
+			run.text="Спринт"
 	player.move=pad.axis
 	player.sprint=pad.running
 	winter.snow.position=player.position+Vector3(0,6,-1)

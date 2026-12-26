@@ -9,7 +9,8 @@ const CLIPS = {
 var tree=AnimationTree.new()
 var library=AnimationLibrary.new()
 var blend=Vector2.ZERO
-var step_phase=0.0
+var cycle=0.0
+var stride=.52
 
 func build(actor):
 	var player=AnimationPlayer.new()
@@ -96,18 +97,17 @@ func sample_pose(tag,vel,t):
 
 func tick(dt,local_speed,turn_rate,travel):
 	var speed=local_speed.length()
-	var target=local_speed
+	var target=local_speed.limit_length(6.)
 	var pivoting=speed<.12 and absf(turn_rate)>.53
 	if pivoting: target=Vector2(clampf(turn_rate*.34,-.65,.65),0)
 	blend=blend.lerp(target,1-exp(-32*dt))
 	tree.set("parameters/blend_position",blend)
-	var stride=lerpf(.52,.82,clampf((speed-1.35)/1.65,0,1))
-	stride=lerpf(stride,1.17,clampf((speed-3)/3,0,1))
-	if speed<1.35: stride=.52*maxf(speed/1.35,.2)
-	var step=travel/stride
-	tree.advance((dt*.89 if pivoting else dt*.235) if speed<.12 else step*.5)
-	step_phase+=step
-	if step_phase>=1:
-		step_phase=fmod(step_phase,1.)
-		return true
-	return false
+	stride=lerpf(.52,.86,clampf((speed-1.35)/1.65,0,1))
+	stride=lerpf(stride,1.32,clampf((speed-3)/3,0,1))
+	stride=lerpf(stride,1.55,clampf((speed-6)/1.4,0,1))
+	if speed<1.35:stride=.52*maxf(speed/1.35,.2)
+	var advance=(dt*.89 if pivoting else dt*.235) if speed<.12 else travel/(2.*stride)
+	var previous=cycle
+	cycle=fposmod(cycle+advance,1.)
+	tree.advance(advance)
+	return speed>=.12 and floori((previous+advance)*2.)!=floori(previous*2.)

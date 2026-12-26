@@ -41,8 +41,8 @@ func step(pos,yaw):
 	foot.pitch_scale=randf_range(.92,1.02)
 	foot.play()
 	var mark=marks[index]
-	mark.position=pos+Vector3(.13 if index%2 else -.13,0,0).rotated(Vector3.UP,yaw)
-	mark.position.y=.002
+	mark.position=pos
+	mark.position.y=maxf(.002,pos.y+.005)
 	mark.rotation.y=yaw
 	mark.visible=soft
 	index=(index+1)%marks.size()

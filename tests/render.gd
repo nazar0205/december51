@@ -38,20 +38,25 @@ func capture():
 		p.pivot.position.y=[1.62,.948,.948,1.68,1.66,1.55,1.72,1.65][j]
 		cam.h_offset=.32 if j==0 else 0
 		p.arm.spring_length=[4.2,3.02,3.02,.88,4.2,4.2,4.2,4.2][j]
-		if j==4: p.position=Vector3(2,.01,-8.4)
-		if j==5: p.position=Vector3(-1,.01,4)
-		if j==6:
-			p.position=Vector3(-30,.01,-1.7)
-			p.pivot.rotation.x=.279
-			cam.fov=56
-		if j==7:
-			p.position=Vector3(29,.01,1.6)
-			p.pivot.rotation.x=.18
-			cam.fov=55
+		if j>=4:
+			p.position=Vector3(0,.01,8)
+			p.model.rotation.y=0.
+			p.pivot.position.y=[.93,.97,1.4,1.69][j-4]
+			p.pivot.rotation.y=[PI/2,-1.23,.36,PI+.31][j-4]
+			p.arm.spring_length=[3.35,3.55,2.4,.91][j-4]
+			scene.pad.running=j==5
+			scene.pad.axis=Vector2.UP.rotated(p.pivot.rotation.y) if j<7 else Vector2.ZERO
+			p.set_physics_process(j<7)
+			if j==7:
+				p.equip("Fedora",false)
+				p.motion.tick(.016,Vector2.ZERO,0.,0.)
+				for k in 20:p.motion.tick(.016,Vector2.ZERO,0.,0.)
 		for i in 5: await process_frame
 		await RenderingServer.frame_post_draw
 		print("VIEW ",j," draw ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," objects ",Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)," triangles ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		save_frame("res://out/street%d.png"%j)
+	p.equip("Fedora",true)
+	scene.pad.running=false
 	cam.fov=44
 	p.pivot.rotation=Vector3(-.14,0,0)
 	p.pivot.position.y=1.62
@@ -64,22 +69,31 @@ func capture():
 	for i in (0 if "--stills" in OS.get_cmdline_user_args() else 240):
 		frame_index=i
 		scene.pad.axis=Vector2.ZERO
-		if i<78:
+		if i<48:
 			scene.pad.axis=Vector2.UP
-		if i==80:
-			p.position=Vector3(0,.03,-2)
-			p.pivot.rotation=Vector3(-.059,0,0)
-		if i>=87 and i<153:
-			p.look(Vector2(-TAU/66/.004,0))
-		if i==160:
-			p.position=Vector3(-30,.03,-1.7)
-			p.pivot.rotation=Vector3(.28,0,0)
-			cam.fov=56
-			p.pending=Vector2.ZERO
-		if i>=163 and i<216:
-			scene.pad.axis=Vector2.UP
-		if i>=211 and i<234:
-			p.look(Vector2(0,.055/23/.004))
+		if i==48:
+			p.position=Vector3(0,.01,22)
+			p.pivot.rotation=Vector3(0,PI/2,0)
+			p.pivot.position.y=1.03
+			p.arm.spring_length=3.63
+			scene.pad.running=true
+		if i>=48 and i<96:
+			scene.pad.axis=Vector2.RIGHT
+		if i==96:
+			p.pivot.rotation=Vector3(-.12,0,0)
+			p.pivot.position.y=1.58
+			p.arm.spring_length=4.2
+			scene.begin_run()
+		if i>=96 and i<146:
+			scene.pad.axis=Vector2.UP if i<108 else Vector2.DOWN
+		if i==146:
+			scene.end_run()
+			scene.pad.running=false
+		if i>=155 and i<217:
+			p.look(Vector2(-TAU/62/.004,0))
+		if i>=217:
+			p.pivot.position.y=lerpf(p.pivot.position.y,1.68,.22)
+			p.arm.spring_length=lerpf(p.arm.spring_length,1.18,.15)
 		await RenderingServer.frame_post_draw
 		save_frame("res://out/frame%03d.png"%i)
 	frame_index=-1

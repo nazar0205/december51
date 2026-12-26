@@ -13,9 +13,13 @@ godot --headless --fixed-fps 60 -s tests/square.gd | tee out/square.log
 grep -q "^SQUARE FAILURES 0" out/square.log
 godot --headless --fixed-fps 60 -s tests/budget.gd | tee out/budget.log
 grep -q "^BUDGET FAILURES 0" out/budget.log
+godot --headless --fixed-fps 60 -s tests/character.gd | tee out/character.log
+grep -q "^CHARACTER FAILURES 0" out/character.log
+godot --headless --fixed-fps 60 -s tests/gait.gd | tee out/gait.log
+test "$(grep -c '^GAIT ' out/gait.log)" -eq 3
 godot --headless -s tests/profile_world.gd | tee out/profile.log
 godot --headless --export-release Android out/raw.apk
-apk=out/December51-004.2.apk
+apk=out/December51-004.3.apk
 if [[ -z "${KEYSTORE:-}" ]]; then
   KEYSTORE=$(mktemp -d)/test.jks
   keytool -genkeypair -keystore "$KEYSTORE" -alias test -storepass android -keypass android -dname CN=December51 -keyalg RSA -validity 10000
@@ -27,4 +31,4 @@ fi
 "$bt/aapt2" dump badging "$apk" >out/badging.log
 grep -Fx "native-code: 'arm64-v8a'" out/badging.log
 if grep -q android.permission.INTERNET out/badging.log; then exit 1; fi
-(cd out && sha256sum December51-004.2.apk > December51-004.2.apk.sha256)
+(cd out && sha256sum December51-004.3.apk > December51-004.3.apk.sha256)

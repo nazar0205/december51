@@ -2,7 +2,7 @@ config_version=5
 [application]
 config/name="December '51"
 config/icon="res://icon.svg"
-config/version="0.0.4.2"
+config/version="0.0.4.3"
 run/main_scene="res://main.tscn"
 run/max_fps=60
 config/quit_on_go_back=false

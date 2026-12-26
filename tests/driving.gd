@@ -77,6 +77,7 @@ func run():
 	touch("left",2,true)
 	for i in 30:await physics_frame
 	check(car.velocity.length()>1. and car.dynamics.steer<-.25 and car.rotation.y>0.,"two-finger steering")
+	check(car.to_local(p.model.global_position).distance_to(driver.SEAT)<.001 and not p.steam.emitting,"driver follows seat through steering")
 	check(absf(car.rim.rotation.z)>.1 and absf(car.wheels[0].rotation.x)>.02,"wheel and steering animation")
 	touch("left",2,false)
 	touch("exit",2,true)
@@ -131,6 +132,26 @@ func run():
 	p.position=car.position
 	scene.city.walk(w,1./60.)
 	check(scene.city.evasions>0,"resident dodges approaching sedan")
+	driver.mode=driver.DRIVE
+	# Isolate a single pedestrian on an empty road with clear space to reverse.
+	w.visual.position=Vector3(52,0,70)
+	car.position=w.visual.position+Vector3.BACK*2.96
+	car.velocity=Vector3.FORWARD*2.
+	driver.held[8]="gas"
+	driver._physics_process(1./60.)
+	check(driver.near_pedestrian and car.velocity.length()<.01,"brake for walker at bumper")
+	driver.held[8]="brake"
+	for i in 42:driver._physics_process(1./60.)
+	check(car.dynamics.gear==-1 and car.velocity.z>0.,"can back away from a walker")
+	driver.reset()
+	car.position=Vector3(3.55,0,-10.)
+	car.velocity=Vector3.ZERO
+	lane.s=1.
+	lane.entry=true
+	lane.speed=6.7
+	scene.city.traffic.locate(lane)
+	for i in 110:scene.city.traffic.drive(1./60.)
+	check(lane.body.position.distance_to(car.position)>5. and lane.speed<.1,"traffic anticipates tree bypass")
 	scene.city.hush()
 	car.park()
 	for child in scene.sound.get_children():

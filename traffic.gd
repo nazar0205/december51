@@ -118,10 +118,12 @@ func setup(street,p,junction):
 			locate(c)
 		for j in 4:cars[first+j].lead=cars[first+(j+3)%4]
 
-func offset(c):
+func lane_at(c,s):
 	# A short chicane around the tree and presents at z=-13.
 	if c.axis!=0:return LANE
-	return LANE+1.12*(1.-smoothstep(2.6,6.4,absf(c.dir.z*c.s+13.)))
+	return LANE+1.12*(1.-smoothstep(2.6,6.4,absf(c.dir.z*s+13.)))
+
+func offset(c):return lane_at(c,c.s)
 
 func locate(c):
 	var lateral=offset(c)
@@ -161,7 +163,9 @@ func drive(dt):
 			var exit_s=hero.dot(c.dir)
 			if (danger and exit_s>STOP and exit_s<14.8) or ahead+c.s<10.95:
 				room=minf(room,STOP-c.s)
-		var obstacle=longitudinal>0 and longitudinal<17 and danger
+		var person=longitudinal>0 and longitudinal<17 and danger
+		var obstacle=person
+		var obstruction=longitudinal if person else INF
 		# Project the private sedan onto the approaching lane, including sideways slides.
 		if private_car!=null:
 			var relative=private_car.position-c.body.position
@@ -169,20 +173,28 @@ func drive(dt):
 			var body_axis=private_car.basis.z
 			var half_length=2.44*absf(body_axis.dot(c.dir))+.99*absf(body_axis.dot(c.lateral))
 			var half_width=2.44*absf(body_axis.dot(c.lateral))+.99*absf(body_axis.dot(c.dir))
+			var road_pos=private_car.position.dot(c.dir)
+			var transverse=private_car.position.dot(c.lateral)
 			var reserved=absf(relative.dot(c.lateral))<1.09+half_width
+			if c.axis==0 and projected>0. and projected<23.:
+				# Reserve the full curved swept path before the lead bumper reaches the tree.
+				for delta in [-4.,0.,4.]:
+					if absf(transverse-lane_at(c,road_pos+delta))<1.09+half_width:
+						reserved=true
 			if private_car.boarding!=null:
 				var doorstep=private_car.boarding-c.body.position
 				reserved=reserved or absf(doorstep.dot(c.lateral))<1.56
 			if reserved and projected>0. and projected<23.:
 				room=minf(room,projected-3.54-half_length)
 				obstacle=true
+				obstruction=minf(obstruction,projected)
 				if not c.entry and c.s<=STOP and projected+c.s<14.+half_length:
 					room=minf(room,STOP-c.s)
 		if obstacle:
-			room=minf(room,longitudinal-3.85)
+			if person:room=minf(room,longitudinal-3.85)
 			if not c.blocked:brakes+=1
 			c.delay+=dt
-			if c.delay>1.3 and c.speed<.5 and longitudinal<7 and cooldown<=0:
+			if c.delay>1.3 and c.speed<.5 and obstruction<7 and cooldown<=0:
 				horn.position=c.body.position
 				if audio_on:horn.play()
 				horns+=1

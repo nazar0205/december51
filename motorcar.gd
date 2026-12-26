@@ -59,8 +59,27 @@ func setup(street):
 	fronts.albedo_color=Color("f7dfb3")
 	fronts.emission=Color("ffd491")
 	tails.albedo_color=Color("992416")
-	tails.emission=Color("ff2e16")
+	tails.emission=Color("a60803")
 	reverse.emission=Color("ffefcf")
+	var plate=MeshInstance3D.new()
+	plate.mesh=BoxMesh.new()
+	plate.mesh.size=Vector3(.442,.174,.022)
+	plate.position=Vector3(0,.582,2.485)
+	plate.cast_shadow=0
+	var enamel=StandardMaterial3D.new()
+	enamel.albedo_color=Color("dfbe72")
+	enamel.roughness=.42
+	plate.material_override=enamel
+	body.add_child(plate)
+	var number=Label3D.new()
+	number.text="A  51-406"
+	number.font_size=56
+	number.pixel_size=.00168
+	number.outline_size=0
+	number.modulate=Color("172f42")
+	number.position=Vector3(0,.581,2.498)
+	number.visibility_range_end=14.
+	body.add_child(number)
 	for sign_x in [-1,1]:
 		for is_front in [true,false]:
 			var lens=MeshInstance3D.new()
@@ -100,9 +119,9 @@ func setup(street):
 
 func update_lights():
 	var active=occupied and lights
-	fronts.emission_energy_multiplier=2.3 if active else 0.
+	fronts.emission_energy_multiplier=1.55 if active else 0.
 	for b in beams:b.visible=active
-	tails.emission_energy_multiplier=3.8 if occupied and dynamics.brake_lit else (.57 if active else 0.)
+	tails.emission_energy_multiplier=2.44 if occupied and dynamics.brake_lit else (.57 if active else 0.)
 	reverse.emission_energy_multiplier=2. if occupied and dynamics.gear<0 else 0.
 
 func tune():

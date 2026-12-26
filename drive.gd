@@ -23,7 +23,9 @@ var saved_pitch
 var saved_length
 var distance=0.
 var drive_time=0.
+const SEAT=Vector3(-.355,-.216,-.02)
 var status_time=0.
+var near_pedestrian=false
 
 func setup(owner_scene):
 	scene=owner_scene
@@ -93,6 +95,7 @@ func can_enter():
 
 func refresh():
 	var riding=mode==DRIVE
+	scene.sound.radio.volume_db=-6. if music_allowed and not (riding and car.radio_on) else -80.
 	hud.driving=mode!=WALK
 	scene.run.visible=mode==WALK
 	for key in widgets:
@@ -102,13 +105,14 @@ func refresh():
 	widgets.radio.text="Радио ✓" if car.radio_on and music_allowed else "Радио"
 	var message=""
 	if notice_time>0.:message=notice
+	elif riding and near_pedestrian:message="Пропустите пешехода"
 	elif riding:
 		var d=car.dynamics
 		var ground="Лёд" if d.mu<.27 else ("Снег" if d.mu<.52 else "Дорога")
 		message="%d км/ч   •   %s   •   %s   •   Износ %d%%"%[roundi(car.velocity.length()*3.6),"R" if d.gear<0 else str(d.gear),ground,roundi(d.damage*100.)]
 	elif mode==ENTER:message="Посадка"
 	elif mode==EXIT:message="Выход"
-	elif can_enter():message="Седан у тротуара   •   Сесть"
+	elif can_enter():message="Сесть в зелёный седан"
 	info.text=message
 	info.visible=not hud.clean and message!=""
 
@@ -232,7 +236,7 @@ func seat(blend):
 	var chest=sk.find_bone("Chest")
 	sk.set_bone_pose_rotation(chest,Quaternion(Vector3.RIGHT,.16*blend))
 	p.model.scale=Vector3.ONE*(1.-.084*blend)
-	p.model.position=Vector3(-.355,-.216,-.02)*blend
+	p.model.position=car.basis*SEAT*blend
 
 func transition(dt):
 	var entering=mode==ENTER
@@ -261,6 +265,7 @@ func transition(dt):
 	p.arm.spring_length=lerpf(saved_length,6.65,sit)
 	p.pivot.position.y=lerpf(1.62,1.49,sit)
 	scene.foot_shadow.visible=sit<.5
+	p.steam.emitting=sit<.35
 	if t<1.:return
 	car.boarding=null
 	car.sound(preload("res://audio/latch.wav"),-9)
@@ -276,6 +281,11 @@ func transition(dt):
 			mode=DRIVE
 			p.position=car.position
 			seat(1.)
+			p.model.rotation.y=car.rotation.y
+			p.arm.spring_length=6.65
+			p.pivot.position.y=1.49
+			scene.foot_shadow.visible=false
+			p.steam.emitting=false
 			car.start()
 			notify("Проход занят")
 		else:
@@ -308,6 +318,24 @@ func _physics_process(dt):
 	var gas=float("gas" in buttons or Input.is_key_pressed(KEY_W))
 	var brake=float("brake" in buttons or Input.is_key_pressed(KEY_S))
 	var hand="hand" in buttons or Input.is_key_pressed(KEY_SPACE)
+	# Slow down for a person in the path. Separate the check from the NPC decision cadence.
+	near_pedestrian=false
+	var backing=car.dynamics.gear<0
+	if car.velocity.length()<.2:
+		if brake>0.:backing=true
+		elif gas>0.:backing=false
+	var direction=car.basis.z if backing else -car.basis.z
+	for w in scene.city.walkers:
+		var delta=w.visual.position-car.position
+		var forward=delta.dot(direction)
+		if forward<=0. or forward>minf(8.5,3.8+car.velocity.length()*.76):continue
+		if absf(delta.dot(car.basis.x))>1.31:continue
+		near_pedestrian=true
+		gas=0.
+		brake=0.
+		hand=true
+		if forward<3.12:car.velocity=Vector3.ZERO
+		break
 	var last=car.position
 	car.drive(dt,turn,gas,brake,hand)
 	distance+=last.distance_to(car.position)
@@ -315,6 +343,7 @@ func _physics_process(dt):
 	p.position=car.position
 	p.velocity=car.velocity
 	p.model.rotation.y=car.rotation.y
+	p.model.position=car.basis*SEAT
 	p.skeleton.set_bone_pose_rotation(p.skeleton.find_bone("Head"),Quaternion(Vector3.UP,-car.dynamics.steer*.52))
 	orbit_delay-=dt
 	if orbit_delay<0. and car.velocity.length()>1.4:

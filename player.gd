@@ -5,6 +5,7 @@ var model=Node3D.new()
 var move=Vector2.ZERO
 var sprint=false
 var dash=false
+var steam=CPUParticles3D.new()
 var feet
 var camera_distance=4.2
 signal footfall(pos,yaw)
@@ -35,7 +36,6 @@ func _ready():
 	add_child(motion)
 	motion.build(actor)
 	feet=preload("res://footwork.gd").new(skeleton)
-	var steam=CPUParticles3D.new()
 	steam.position=Vector3(0,1.62,-.195)
 	steam.amount=14
 	steam.lifetime=1.9

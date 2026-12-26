@@ -157,7 +157,6 @@ func apply():
 		btn.modulate.a=0 if pad.clean else 1
 	driving.configure(setting("Музыка")==1)
 	pad.queue_redraw()
-	sound.radio.volume_db=-6 if setting("Музыка") else -80
 	fps.visible=not pad.clean
 	hud.visible=setting("Метрики")==1 and not pad.clean
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),hud.visible)
@@ -252,6 +251,7 @@ func _process(dt):
 	if get_tree().paused:return
 	if adaptive:adapt_resolution(dt)
 	if not fps.is_visible_in_tree():return
+	if fps.text=="— FPS" and Engine.get_frames_per_second()>0:fps.text="%d FPS"%Engine.get_frames_per_second()
 	if hud.visible:timing.sample(Time.get_ticks_usec())
 	elapsed+=dt
 	count+=1

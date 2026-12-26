@@ -2,19 +2,43 @@ extends SceneTree
 func _initialize():
 	call_deferred("capture")
 
+func save_frame(path):
+	var frame=root.get_texture().get_image()
+	if frame==null or frame.save_png(path)!=OK:
+		push_error("Missing frame "+path)
+		quit(1)
+
 func capture():
 	var scene=preload("res://main.tscn").instantiate()
 	root.add_child(scene)
 	scene.resume()
-	scene.player.position=Vector3(6.32,.1,17)
-	scene.player.pivot.rotation.y=.18
-	for j in 2:
-		for i in 12: await process_frame
+	scene.pad.hide()
+	var p=scene.player
+	p.position=Vector3(6.32,.01,17)
+	p.set_physics_process(false)
+	var cam=p.arm.get_child(0)
+	for j in 4:
+		p.pivot.rotation.y=[.18,PI,PI/2,PI-.24][j]
+		p.pivot.rotation.x=-.14 if j<3 else 0
+		p.pivot.position.y=1.62 if j<3 else 1.68
+		cam.h_offset=.32 if j==0 else 0
+		p.arm.spring_length=[4.2,3.55,3.55,.88][j]
+		for i in 5: await process_frame
 		await RenderingServer.frame_post_draw
-		var frame=root.get_texture().get_image()
-		if frame==null or frame.save_png("res://out/street%d.png"%j)!=OK:
-			quit(1)
-			return
-		scene.player.position=Vector3(-1,.1,5)
-		scene.player.pivot.rotation.y=-.23
+		save_frame("res://out/street%d.png"%j)
+	p.pivot.rotation=Vector3(-.14,0,0)
+	p.pivot.position.y=1.62
+	p.arm.spring_length=4.2
+	cam.h_offset=.32
+	p.position=Vector3(-1,.03,10)
+	p.set_physics_process(true)
+	for i in 5: await process_frame
+	for i in 96:
+		scene.pad.axis=Vector2.ZERO
+		if i>=10 and i<48: scene.pad.axis=Vector2(0,-1)
+		if i>=48 and i<66: scene.pad.axis=Vector2(1,0)
+		if i>=66 and i<86: scene.pad.axis=Vector2(0,1)
+		scene.pad.running=i>=31 and i<48
+		await RenderingServer.frame_post_draw
+		save_frame("res://out/frame%03d.png"%i)
 	quit()

@@ -34,8 +34,11 @@ jobs:
       - name: Capture actual game frames
         run: |
           set -o pipefail
-          xvfb-run -a godot --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd 2>&1 | tee out/render.log
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd 2>&1 | tee out/render.log
           ! grep -E "SHADER ERROR|SCRIPT ERROR" out/render.log
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Arthur-003.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -43,7 +46,8 @@ jobs:
           path: |
             out/*.log
             out/street*.png
-            out/December51-002.apk*
+            out/Arthur-003.mp4
+            out/December51-003.apk*
   release:
     if: github.ref == 'refs/heads/main'
     needs: build
@@ -54,6 +58,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Foundation
-      - run: gh release create v0.0.2 December51-002.apk December51-002.apk.sha256 street*.png --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "Winter Atmosphere 002"
+      - run: gh release create v0.0.3 December51-003.apk December51-003.apk.sha256 street*.png Arthur-003.mp4 --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "Character Overhaul 003"
         env:
           GH_TOKEN: ${{ github.token }}

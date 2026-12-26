@@ -57,9 +57,13 @@ jobs:
           grep -q '^VIEW 7 ' out/control.log
           mkdir -p out/control
           mv .control/out/street*.png out/control/
-          capture --hud --stills 2>&1 | tee out/render.log
+          capture --hud 2>&1 | tee out/render.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/render.log; then exit 1; fi
           grep -q "^VIEW 7 " out/render.log
+          test "$(find out -name 'frame*.png' | wc -l)" -eq 240
+          python3 tools/step_track.py
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/steps.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/World-005.mp4
+          ffmpeg -xerror -v error -i out/World-005.mp4 -f null -
           cp out/control/street1.png out/Before-004.3.png
       - name: Vulkan Mobile stills
         run: |

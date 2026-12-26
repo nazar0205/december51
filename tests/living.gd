@@ -73,7 +73,28 @@ func run():
 	check(min_tree>=2.4 and min_park>2.09,"tree bypass and parked car clearance")
 	check(traffic.passages>=12 and seen_brake and seen_motor,"car throughput, braking and audible motors")
 	check(seen_walk and city.crossings>=8 and city.visits>=8,"crossing and sidewalk stops")
-	var walker=city.walkers[0]
+	# Stress the queues, corners, road exits and U-turns with repeated player relocations.
+	var closest=100.
+	var nearest_car=100.
+	var conflicts=0
+	for i in 7200:
+		if i%900==0:
+			p.position=[Vector3(1.34,0,24),Vector3(-1.34,0,4),Vector3.ZERO,Vector3(6.52,0,13),Vector3(6.5,0,6.5),Vector3(-22,0,-1.34),Vector3(60,0,60),Vector3(0,0,8)][i/900]
+		city._physics_process(1./60.)
+		if traffic.occupied() and city.crossing():conflicts+=1
+		if i%6:continue
+		for w in city.walkers:
+			for u in city.walkers:
+				if w.index>=u.index:continue
+				closest=minf(closest,w.visual.position.distance_to(u.visual.position))
+			for c in traffic.cars:
+				var pos=c.body.transform.affine_inverse()*w.visual.position
+				var gap=Vector2(maxf(0,absf(pos.x)-1.),maxf(0,absf(pos.z)-2.46)).length()
+				nearest_car=minf(nearest_car,gap)
+	print("STRESS closest=",closest," nearest_car=",nearest_car," conflicts=",conflicts)
+	check(conflicts==0 and nearest_car>.5,"clearance under player interference")
+	check(closest>.45,"residents keep separate at corners and U-turns")
+	var walker=city.walkers.filter(func(w):return absf(w.s)>11. and absf(w.s)<38.)[0]
 	p.position=walker.visual.position+walker.axis*walker.sign_dir*.71
 	for k in 14:city._physics_process(1./60.)
 	check(walker.reacting and absf(walker.shift)>.1,"resident avoids player")

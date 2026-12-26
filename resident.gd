@@ -20,6 +20,7 @@ func outfit(i,street):
 	var mesh=sk.get_child(0)
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://resident.gdshader")
+	mat.set_shader_parameter("complexion",preload("res://hero/Arthur_diffuse.jpg"))
 	mat.set_shader_parameter("wool",Color(COATS[i%8]))
 	mat.set_shader_parameter("scarf",Color(SCARVES[(i/2)%4]))
 	mat.set_shader_parameter("skin",Color(["c18768","b17b62","dfa781","8d5c43","bb8368"][i%5]))

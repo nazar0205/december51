@@ -1,6 +1,6 @@
 extends Node3D
 const CURB=5.28
-const CORNER=7.65
+const CORNER=8.38
 const END=41.
 var junction=preload("res://junction.gd").new()
 var traffic=preload("res://traffic.gd").new()
@@ -104,10 +104,16 @@ func think(w):
 			var diff=(other.s-w.s)*w.sign_dir
 			if diff>0. and other.sign_dir==w.sign_dir:
 				w.clearance=minf(w.clearance,diff-.94)
+				# Keep the path across the corner clear for the other sidewalk.
+				if w.s*w.sign_dir< -7.6 and other.s*w.sign_dir< -5. and other.s*w.sign_dir> -8.:
+					w.clearance=minf(w.clearance,-8.07-w.s*w.sign_dir)
 		elif absf(absf(w.s)-6.56)<2.7 and other.line/2!=w.line/2:
-			var delta=other.visual.position-w.visual.position
-			if delta.length_squared()<2.3 and delta.dot(direction)>.04 and not w.in_road:
-				if other.in_road or other.index<w.index:w.blocked_corner=true
+			var approach=(other.visual.position-w.visual.position).dot(direction)
+			var theirs=(w.visual.position-other.visual.position).dot(other.axis*other.sign_dir)
+			# Yield to someone already crossing the same corner. Use index for ties.
+			if approach>0. and approach<1.6 and absf(theirs)<1.32:
+				if theirs<.42 or approach>theirs+.14 or (absf(approach-theirs)<=.14 and w.index>other.index):
+					w.blocked_corner=true
 
 func walk(w,dt):
 	var dist=w.visual.position.distance_to(player.position)
@@ -121,9 +127,13 @@ func walk(w,dt):
 			w.in_road=false
 			crossings+=1
 	elif progress>=END:
+		w.speed=0.
+		for other in walkers:
+			if other!=w and other.line==w.line and other.sign_dir!=w.sign_dir and absf(other.s-w.s)<1.12:
+				return
+		w.shift+=.58*w.sign_dir
 		w.sign_dir=-w.sign_dir
 		w.wait=1.1
-		w.speed=0.
 		w.clearance=100.
 		progress=-progress
 	elif progress< -CURB and progress> -CORNER:
@@ -144,12 +154,15 @@ func walk(w,dt):
 		var rel=player.position-w.visual.position
 		var forward=rel.dot(w.axis)*w.sign_dir
 		var side=rel.dot(w.lateral)
-		if forward>-.6 and absf(side+w.shift)<.88:
-			shift=.39*w.sign_dir
+		if forward>-.6 and absf(side+w.shift)<.88 and absf(absf(w.s)-6.56)>1.65:
+			shift=.48*w.sign_dir
 			if not w.in_road and forward>0. and forward<1.38 and absf(side)<.62:target=0.
+		elif not w.in_road and forward>0. and forward<1.22 and absf(side)<.63:
+			target=0.
 	w.shift=move_toward(w.shift,shift,dt*1.65)
 	w.speed=move_toward(w.speed,target,dt*4.3)
 	var travel=w.speed*dt
+	if not w.in_road and w.blocked_corner:travel=0.
 	if not w.in_road and progress<=-CURB and progress+travel> -CURB:
 		if junction.stage==junction.WALK:w.in_road=true
 		else:

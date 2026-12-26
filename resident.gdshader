@@ -2,9 +2,12 @@ shader_type spatial;
 uniform vec3 wool:source_color;
 uniform vec3 scarf:source_color;
 uniform vec3 skin:source_color;
+uniform sampler2D complexion:source_color,filter_linear_mipmap;
 varying vec3 tint;
+varying float face;
 void vertex(){
  int key=int(round(COLOR.r*10.0));
+ face=key==1?1.:0.;
  vec3 c=vec3(.024,.019,.018);
  if(key==1)c=skin;
  if(key==2)c=wool;
@@ -18,7 +21,10 @@ void vertex(){
  tint=c*COLOR.g;
 }
 void fragment(){
- ALBEDO=tint;
+ if(face>.5){
+  vec3 tone=texture(complexion,UV).rgb;
+  ALBEDO=mix(tone*skin*3.,tone,.48)*.84;
+ }else{ALBEDO=tint;}
  ROUGHNESS=.84;
  RIM=.16;
  EMISSION=tint*.055;

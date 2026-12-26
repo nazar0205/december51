@@ -56,7 +56,7 @@ func _ready():
 	pivot.rotation.x=-.14
 	pivot.add_child(arm)
 	arm.spring_length=4.2
-	arm.collision_mask=1
+	arm.collision_mask=5
 	arm.margin=.16
 	var camera=Camera3D.new()
 	camera.near=.08

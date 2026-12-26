@@ -145,6 +145,9 @@ func drive(dt):
 	for c in cars:
 		var ahead=fposmod(c.lead.s-c.s,2.*LIMIT)-GAP
 		var room=ahead
+		# Queue offstage until the far end of this lane is free.
+		if c.s>130. and (hero+c.dir*LIMIT-c.lateral*LANE).length_squared()<81.:
+			room=minf(room,LIMIT-c.s)
 		if not c.entry and c.s<=STOP and not signal_box.open(c.axis):
 			room=minf(room,STOP-c.s)
 		var longitudinal=hero.dot(c.dir)-c.s
@@ -182,12 +185,15 @@ func drive(dt):
 		if c.entry and c.s>10.9:
 			c.entry=false
 			passages+=1
-		if c.s>LIMIT:c.s-=2.*LIMIT
+		if c.s>LIMIT:
+			c.s-=2.*LIMIT
+			c.initial=false
 		locate(c)
 		if cycle_tick%6==c.index%6 or not c.initial:
 			c.initial=true
 			var distance=hero.distance_to(c.body.position)
 			c.body.visible=distance<distance_limit and absf(c.s)<139.
+			c.body.collision_layer=4 if c.body.visible else 0
 			c.audible=distance<motor_range and c.body.visible
 			if c.audible:
 				if audio_on and not c.motor.playing:c.motor.play(.12*c.index)

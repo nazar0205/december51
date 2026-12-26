@@ -34,16 +34,27 @@ func capture():
 	p.pivot.position.y=1.62
 	p.arm.spring_length=4.2
 	cam.h_offset=.32
-	p.position=Vector3(0,.03,2)
+	p.position=Vector3(6.52,.03,23)
 	p.set_physics_process(true)
 	for i in 5: await process_frame
-	for i in (0 if "--stills" in OS.get_cmdline_user_args() else 122):
+	for i in (0 if "--stills" in OS.get_cmdline_user_args() else 240):
+		# Three live gameplay takes: shop walk, square orbit and theatre approach.
 		scene.pad.axis=Vector2.ZERO
-		if i<18: scene.pad.axis=Vector2.UP
-		elif i<38: scene.pad.axis=Vector2.DOWN
-		elif i<50: scene.pad.axis=Vector2.RIGHT
-		if i>=61 and i<80: p.look(Vector2(-PI/19/.004,0))
-		if i>=98 and i<117: p.look(Vector2(-PI/19/.004,0))
+		if i<78:
+			scene.pad.axis=Vector2.UP
+		if i==80:
+			p.position=Vector3(0,.03,-2)
+			p.pivot.rotation=Vector3(-.059,0,0)
+		if i>=87 and i<153:
+			p.look(Vector2(-TAU/66/.004,0))
+		if i==160:
+			p.position=Vector3(.34,.03,1)
+			p.pivot.rotation=Vector3(-.025,-.29,0)
+			p.pending=Vector2.ZERO
+		if i>=163 and i<216:
+			scene.pad.axis=Vector2.UP.rotated(.29)
+		if i>=211 and i<234:
+			p.look(Vector2(.87/23/.004,0))
 		await RenderingServer.frame_post_draw
 		save_frame("res://out/frame%03d.png"%i)
 	for child in scene.sound.get_children():

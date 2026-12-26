@@ -56,6 +56,13 @@ void fragment(){
   float path=1.-smoothstep(.35,1.44,abs(x-6.49)+grit*.39);
   float dirt=1.-smoothstep(.02,1.11,abs(x-4.56)+n*.45);
   ALBEDO*=vec3(1.)-vec3(.49,.54,.61)*dirt-.29*path;
+  if(norm.y>.8 && abs(pos.y)<.02 && x>4.65 && x<8.55){
+   vec2 slabs=fract(uv/1.53);
+   vec2 seams=min(slabs,1.-slabs);
+   float exposed=1.-smoothstep(.41,.59,n+.15*(grit-.5));
+   float joint=1.-smoothstep(.003,.019,min(seams.x,seams.y));
+   ALBEDO*=1.-exposed*(.23+.46*joint);
+  }
   ROUGHNESS=.89-.24*path;
  }else if(kind==4){
   float blind=step(.85,fract(uv.y*13.));

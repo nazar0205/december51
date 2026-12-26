@@ -16,7 +16,7 @@ func _ready():
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("8aa2c8")
-	env.ambient_light_energy=.49
+	env.ambient_light_energy=.57
 	env.fog_enabled=true
 	env.fog_sky_affect=.38
 	env.fog_density=.012
@@ -26,6 +26,7 @@ func _ready():
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-23,38,0)
 	sun.light_energy=.42
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance=25
 	snow.mesh=QuadMesh.new()
 	snow.mesh.size=Vector2(.025,.034)

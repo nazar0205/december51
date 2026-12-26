@@ -55,9 +55,13 @@ jobs:
           grep -q '^VIEW 5 ' out/control.log
           mkdir -p out/control
           mv .control/out/street*.png out/control/
-          capture --stills 2>&1 | tee out/render.log
+          capture 2>&1 | tee out/render.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/render.log; then exit 1; fi
           grep -q "^VIEW 5 " out/render.log
+          test "$(find out -name 'frame*.png' | wc -l)" -eq 240
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/World-004.mp4
+          ffmpeg -xerror -v error -i out/World-004.mp4 -f null -
+          cp out/control/street0.png out/Before-003.1.png
       - name: Vulkan Mobile stills
         run: |
           set -o pipefail
@@ -75,6 +79,7 @@ jobs:
           path: |
             out/*.log
             out/street*.png
+            out/Before-003.1.png
             out/mobile/*.png
             out/control/*.png
             out/World-004.mp4
@@ -89,6 +94,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Foundation
-      - run: gh release create v0.0.4 December51-004.apk December51-004.apk.sha256 World-004.mp4 street*.png mobile/mobile*.png tests.log world.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "004 World Realism"
+      - name: Publish and verify release assets
+        run: |
+          sha256sum -c December51-004.apk.sha256
+          gh release create v0.0.4 December51-004.apk December51-004.apk.sha256 World-004.mp4 Before-003.1.png street*.png mobile/mobile*.png tests.log world.log render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "004 World Realism" --notes "Android ARM64 · Тестовая подпись. При несовпадении ключа обновление поверх 003.1 невозможно. Удаление прежней версии сбросит настройки. Снимки mobile сделаны через Vulkan Mobile на Linux, street и видео через Compatibility. FPS на телефоне не проверен."
+          gh release download v0.0.4 --repo "$GITHUB_REPOSITORY" -D verify
+          for asset in December51-004.apk December51-004.apk.sha256 World-004.mp4 Before-003.1.png street*.png mobile/mobile*.png tests.log world.log render.log mobile.log control.log; do
+            cmp "$asset" "verify/${asset##*/}"
+          done
         env:
           GH_TOKEN: ${{ github.token }}

@@ -74,15 +74,16 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 			"box":mesh=BoxMesh.new()
 			"oval":
 				mesh=SphereMesh.new()
-				mesh.radial_segments=10
-				mesh.rings=5
+				mesh.radial_segments=6 if color in BULBS else 10
+				mesh.rings=2 if color in BULBS else 4
 			_:
 				mesh=CylinderMesh.new()
+				mesh.rings=0
 				mesh.height=1
 				mesh.top_radius=.16 if shape=="cap" else .5
 				mesh.radial_segments=10
 		mesh.material=material
-		batches[key]=[mesh,[],0 if large else (40 if detail else 112)]
+		batches[key]=[mesh,[],0 if large else (40 if detail else 112),family in ["masonry","paint",STONE,WOOD,"858896","6b5150"]]
 	batches[key][1].append([Transform3D(rot.scaled_local(s),p),Color(color) if plain or color in BRICK or color in GLASS else Color.WHITE])
 	if solid:solid_box(p,s)
 
@@ -106,7 +107,8 @@ func flush():
 		inst.visibility_range_end=group[2]
 		if group[2]:
 			inst.visibility_range_end_margin=4
-		if group[2]==40:inst.cast_shadow=0
+		if group[2]==40 or (m.mesh is PrimitiveMesh and (not group[3] or not m.mesh is BoxMesh)):
+			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
 	batches.clear()
 
@@ -160,7 +162,7 @@ func _ready():
 			var z=j*9-40
 			if abs(z)<8:continue
 			front(side,z,j)
-			if j%2==0:fir(Vector3(side*5.48,0,z),rng.randf_range(3.9,5.4),2 if j%4 else 0)
+			if j%2==0:fir(Vector3(side*5.23,0,z-.28),rng.randf_range(3.9,5.4),2 if j%4 else 0)
 			lamp(Vector3(side*4.98,0,z+3))
 			prop(Vector3(side*5.39,0,z-2.1),(j+side+1)%8)
 	for z in [-38,-20,-2,16,34]:
@@ -171,6 +173,9 @@ func _ready():
 			if i:rod(pos,Vector3(x-.28,5+(x-.28)*(x-.28)*.025,z),.017,IRON)
 	christmas()
 	cross_street()
+	utilities()
+	newsstand(Vector3(-5.46,0,19.5),-1)
+	newsstand(Vector3(5.46,0,-17.1),1)
 	for x in [-130,-79,-27,27,79,130]:
 		for z in [-130,-79,-27,27,79,130]:
 			for offset in [-10,10]:
@@ -334,9 +339,22 @@ func front(side,z,j):
 			var post=shop+along*i*1.511
 			block(post+up*1.72,Vector3(.16,2.54,.103),paint)
 		block(shop+up*2.37,Vector3(.18,.108,3.12),paint)
-		for i in 6:
+		if cinema:
+			for m in [-1,1]:
+				var poster=shop-out*.19+up*1.52+along*m*.74
+				block(poster,Vector3(.06,1.56,1.08),"d5b87e")
+				block(poster+out*.05,Vector3(.06,1.49,1.01),"832e21" if m>0 else "1e3848")
+				var sun=poster+out*.093+up*.06
+				block(sun,Vector3(.03,.61,.61),"e7b577",false,"oval")
+				for tower in 7:
+					var height=.19+.41*abs(sin(tower*4.12))
+					var b=poster+out*.13+along*(tower-3)*.131
+					block(b+up*(height*.5-.48),Vector3(.03,height,.138),IRON)
+				label(poster+out*.16+up*.53,side,"WESTBOUND",.118)
+				label(poster+out*.16-up*.6,side,"NOW SHOWING",.105)
+		for i in (0 if cinema else 6):
 			var display=shop-out*rng.randf_range(.27,.75)+up*.59+along*(i*.436-1.08)
-			if index in [3,8,2,9]:gift(display,rng.randf_range(.21,.41),i)
+			if index in [8,2,9]:gift(display,rng.randf_range(.21,.41),i)
 			else:
 				block(display+up*.34,Vector3(.2,.68,.19),WOOD,false,"round")
 				block(display+up*.79,Vector3(.5,.31,.51),"ffc379",false,"cap")
@@ -348,6 +366,12 @@ func front(side,z,j):
 				var a=shop+along*(i*.263-1.445)+up*2.79+out*.54
 				block(a,Vector3(1.36,.1,.264),paint if i%2 else "c3ad90",false,"box",Basis(along,side*.38))
 				block(a+out*.61-up*.321,Vector3(.06,.19,.264),paint if i%2 else "c3ad90")
+	if index in [1,6,9]:
+		for i in 33:
+			var height=2.91-.29*abs(sin(i*PI/16.))
+			var p=base+up*height+along*(i-16)*.24+out*.22
+			block(p,Vector3(.23,.18,.36),"1c4238",false,"oval")
+			if i%2==0:block(p+out*.122-up*.06,Vector3.ONE*.083,BULBS[i%3],false,"oval")
 	for i in 22:
 		var a=i*TAU/22
 		block(base-out*.197+up*(2.08+.36*cos(a))+along*.36*sin(a),Vector3.ONE*.155,"99252b" if i%5==0 else "214535",false,"oval")
@@ -416,7 +440,8 @@ func prop(p,i):
 			block(p+up*.45,Vector3(.61,.9,.61),"566255",true,"round")
 			for y in [.08,.84,.96]:block(p+up*y,Vector3(.65,.07,.65),IRON,false,"round")
 		6:
-			fir(p,1.58,0)
+			for k in [-1,0,1]:
+				fir(p+Vector3.BACK*k*.52,1.14 if k else 1.53,0)
 		7:
 			rod(p,p+up*2.78,.084,IRON)
 			block(p+up*2.46,Vector3(.95,.83,.079),red)
@@ -462,3 +487,41 @@ func cross_street():
 				var x=side*(8+j*2.35)
 				block(Vector3(x,.041,k*4.62),Vector3(2.33,.16,.28),"858896")
 				block(Vector3(x,.018,k*4.76),Vector3(2.72,rng.randf_range(.15,.55),.81),SNOW,false,"oval")
+
+func newsstand(p,side):
+	var out=Vector3(-side,0,0)
+	var up=Vector3.UP
+	var along=Vector3.BACK
+	block(p+up*.48,Vector3(1.02,.96,2.1),WOOD,true)
+	block(p+up*2.15,Vector3(1.44,.32,2.42),"204139")
+	block(p+up*2.36,Vector3(1.53,.13,2.5),SNOW)
+	label(p+up*2.15+out*.735,side,"THE ASHFORD POST",.171)
+	for k in [-1,1]:
+		block(p+along*k*.96+up*1.41,Vector3(.92,1.22,.095),WOOD)
+	block(p-out*.41+up*1.44,Vector3(.12,1.12,2.06),IRON)
+	for i in 5:
+		var paper=p+along*(i*.36-.72)+up*1.22
+		block(paper,Vector3(.11,.46,.315),"d5c7aa")
+		for j in 4:
+			block(paper+out*.061+up*(.157-j*.078),Vector3(.016,.034 if j==0 else .015,.255),IRON)
+	for i in 3:
+		block(p+up*1.73+along*(i*.54-.54),Vector3(.16,.42,.394),["834635","c9a268","455b69"][i])
+		label(p+up*1.76+out*.091+along*(i*.54-.54),side,["JAZZ","CITY","SKI"][i],.11)
+
+func utilities():
+	for side in [-1,1]:
+		var last=Vector3.ZERO
+		for i in 5:
+			var top=Vector3(side*6.11,7.36,65+i*18)
+			block(top-Vector3.UP*3.68,Vector3(.231,7.36,.231),WOOD,true,"round")
+			block(top,Vector3(2.12,.15,.15),WOOD)
+			for k in [-1,1]:
+				var pin=top+Vector3(k*.88,.19,0)
+				block(pin,Vector3(.13,.25,.13),"688380",false,"round")
+				if i==0:continue
+				last=pin
+				for j in range(1,9):
+					var t=j/8.
+					var end=pin+Vector3(0,-2.14*t*(1.-t),-18*t)
+					rod(last,end,.027,IRON)
+					last=end

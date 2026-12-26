@@ -17,6 +17,7 @@ func _ready():
 		source.play()
 	add_child(foot)
 	foot.unit_size=6
+	foot.volume_db=-6.0
 	var mesh=BoxMesh.new()
 	mesh.size=Vector3(.119,.003,.271)
 	var mat=StandardMaterial3D.new()
@@ -37,7 +38,7 @@ func step(pos,yaw):
 	var soft=d>4.45
 	foot.position=pos
 	foot.stream=preload("res://audio/slush.wav") if soft else preload("res://audio/heel.wav")
-	foot.pitch_scale=randf_range(.89,1.09)
+	foot.pitch_scale=randf_range(.92,1.02)
 	foot.play()
 	var mark=marks[index]
 	mark.position=pos+Vector3(.13 if index%2 else -.13,0,0).rotated(Vector3.UP,yaw)

@@ -1,5 +1,7 @@
 shader_type spatial;
 uniform int kind;
+uniform sampler2D spill : repeat_disable,filter_linear;
+
 uniform sampler2D relief : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform vec3 tint : source_color;
@@ -18,7 +20,12 @@ void fragment(){
  bool wall=abs(norm.y)<.5;
  bool east=abs(norm.x)>.5;
  if(wall)uv=vec2(east?pos.z:pos.x,pos.y);
+ vec3 light_field=texture(spill,pos.xz/128.+.5).rgb;
  float n=texture(grain,uv*.08).b;
+ float sky_angle=clamp(1.-dot(NORMAL,VIEW),0.,1.);
+ float grazing=sky_angle*sky_angle*sky_angle;
+ vec3 amber=vec3(1.,.51,.19);
+
  float grit=texture(grain,uv*.54).b;
  vec4 detail=texture(relief,uv*(kind==1?vec2(.445,.72):vec2(.65)));
  vec3 bump=vec3(detail.rg-.5,0.);
@@ -36,6 +43,8 @@ void fragment(){
  if(kind==1){
   float damp=1.-smoothstep(.0,1.4,pos.y+n*.46);
   ALBEDO*=.63+.55*detail.b-.34*damp;
+  ALBEDO*=.88+.20*texture(grain,uv*vec2(.32,.048)).b;
+  EMISSION=amber*(.04*light_field.r+.08*light_field.g)*(1.-smoothstep(2.,6.,pos.y));
   ALBEDO=mix(ALBEDO,vec3(.29,.25,.23),.34*(1.-smoothstep(.25,.51,detail.b)));
  }else if(kind==2){
   float dx=axis(pos.x),dz=axis(pos.z);
@@ -48,9 +57,13 @@ void fragment(){
   float slush=clamp(frost+.6*smoothstep(.43,.75,n+.26*(grit-.5))*(1.-wet),0.,1.);
   ALBEDO=mix(vec3(.103,.116,.15)*(.29+detail.b-.23*wet),vec3(.39,.405,.414)*(.3+grit),slush);
   ROUGHNESS=mix(max(.095,detail.a*.62-.22*wet-.21*ice),.86,slush);
-  float lamp=abs(mod(along-1.5,9.)-4.5);
+  float lamp=light_field.r;
+  float grain_line=texture(grain,uv*vec2(.65,3.)).b;
+  float melt=(1.-slush)*clamp(.24+wet*.45+ice*.65,0.,1.);
+  ALBEDO*=1.-.24*melt;
+  EMISSION=vec3(.113,.148,.217)*grazing*melt*(.36+grain_line);
   float glint=max(0.,1.-abs(x-3.68+.72*(grit-.5)+.68*(detail.b-.5))*.86);
-  EMISSION=vec3(.53,.254,.075)*glint*glint*(.16+ice+wet*.45)*grit*(1.-smoothstep(0.,4.4,lamp));
+  EMISSION+=amber*lamp*(.054+glint*glint*(.29+ice+wet*.45)*grain_line*grain_line);
  }else if(kind==3){
   float x=min(axis(pos.x),axis(pos.z));
   float path=1.-smoothstep(.35,1.44,abs(x-6.49)+grit*.39);
@@ -63,13 +76,27 @@ void fragment(){
    float joint=1.-smoothstep(.003,.019,min(seams.x,seams.y));
    ALBEDO*=1.-exposed*(.23+.46*joint);
   }
+  if(norm.y>.5 && pos.y<.59){
+   float square=1.-smoothstep(2.4,3.,abs(pos.x+30.)+.22*n);
+   square*=smoothstep(-19.,-18.,pos.z)*(1.-smoothstep(-8.,-6.,pos.z));
+   vec2 cobble=uv*vec2(2.,3.);
+   cobble.x+=.5*mod(floor(cobble.y),2.);
+   vec2 edge=abs(fract(cobble)-.5);
+   float grout=smoothstep(.435,.49,max(edge.x,edge.y));
+   ALBEDO*=1.-square*(.35+.31*grout+.13*n);
+   ALBEDO*=1.-.46*light_field.b;
+   EMISSION=amber*(light_field.r*.19+light_field.g*.235)*(.48+detail.b*.7);
+  }
   ROUGHNESS=.89-.24*path;
  }else if(kind==4){
   float blind=step(.85,fract(uv.y*13.));
   float curtain=.81+.13*sin(uv.x*33.)+.06*sin(uv.x*12.);
  ALBEDO=base_color*.27;
   EMISSION=base_color*(.27+.54*fract(uv.y/3.))*curtain*(1.-.52*blind);
-  ROUGHNESS=.23;
+  float frost=smoothstep(.61,.86,n*.59+grit*.41);
+  EMISSION*=1.-.32*grazing;
+  EMISSION+=vec3(.11,.17,.27)*(grazing+frost*.36);
+  ROUGHNESS=.16+.35*frost;
  }else if(kind==5){
   ALBEDO*=.82+.17*sin(uv.x*46.+n*9.);
   ROUGHNESS=.64;

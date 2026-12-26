@@ -7,29 +7,29 @@ func _ready():
 	var env=Environment.new()
 	env.background_mode=Environment.BG_SKY
 	var dusk=ProceduralSkyMaterial.new()
-	dusk.sky_top_color=Color("172944")
-	dusk.sky_horizon_color=Color("916e6a")
+	dusk.sky_top_color=Color("12203e")
+	dusk.sky_horizon_color=Color("b27c72")
 	dusk.ground_horizon_color=dusk.sky_horizon_color
-	dusk.sky_curve=.28
+	dusk.sky_curve=.33
 	env.sky=Sky.new()
 	env.sky.sky_material=dusk
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("8aa2c8")
-	env.ambient_light_energy=.57
+	env.ambient_light_energy=.59
 	env.fog_enabled=true
 	env.fog_sky_affect=.38
-	env.fog_density=.012
-	env.fog_light_color=Color("465574")
+	env.fog_density=.014
+	env.fog_light_color=Color("475674")
 	sky.environment=env
 	add_child(sky)
 	add_child(sun)
-	sun.rotation_degrees=Vector3(-23,38,0)
-	sun.light_energy=.42
+	sun.rotation_degrees=Vector3(-18,33,0)
+	sun.light_energy=.38
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance=25
 	snow.mesh=QuadMesh.new()
-	snow.mesh.size=Vector2(.025,.034)
+	snow.mesh.size=Vector2(.021,.029)
 	snow.scale_amount_min=.38
 	snow.scale_amount_max=1.28
 	snow.angular_velocity_min=-130
@@ -45,7 +45,7 @@ func _ready():
 	snow.preprocess=4
 	snow.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
 	snow.emission_box_extents=Vector3(10,2,12)
-	snow.gravity=Vector3(.24,-.39,.08)
+	snow.gravity=Vector3(.31,-.39,.08)
 	snow.direction=Vector3.DOWN
 	snow.initial_velocity_min=.9
 	snow.initial_velocity_max=1.5

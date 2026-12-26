@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 77fb865a2ee6a6a51177fb5bf9df4d5f780ea26e
+          ref: 34bc8d9b43dfa5f010cef57433ac0373b885f445
           path: .control
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -52,16 +52,13 @@ jobs:
             godot --headless -s tests/profile_world.gd
             capture --stills
           ) 2>&1 | tee out/control.log
-          grep -q '^VIEW 5 ' out/control.log
+          grep -q '^VIEW 7 ' out/control.log
           mkdir -p out/control
           mv .control/out/street*.png out/control/
-          capture 2>&1 | tee out/render.log
+          capture --hud --stills 2>&1 | tee out/render.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/render.log; then exit 1; fi
-          grep -q "^VIEW 5 " out/render.log
-          test "$(find out -name 'frame*.png' | wc -l)" -eq 240
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/World-004.mp4
-          ffmpeg -xerror -v error -i out/World-004.mp4 -f null -
-          cp out/control/street0.png out/Before-003.1.png
+          grep -q "^VIEW 7 " out/render.log
+          cp out/control/street0.png out/Before-004.png
       - name: Vulkan Mobile stills
         run: |
           set -o pipefail
@@ -70,7 +67,7 @@ jobs:
           xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy -s tests/render.gd -- --stills 2>&1 | tee out/mobile.log
           grep -q Vulkan out/mobile.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/mobile.log; then exit 1; fi
-          for i in {0..5}; do mv out/street$i.png out/mobile/mobile$i.png; done
+          for i in {0..7}; do mv out/street$i.png out/mobile/mobile$i.png; done
           cp /tmp/street*.png out/
       - uses: actions/upload-artifact@v4
         if: always()
@@ -78,14 +75,15 @@ jobs:
           name: Foundation
           path: |
             out/*.log
+            out/HUD.png
             out/street*.png
-            out/Before-003.1.png
+            out/Before-004.png
             out/mobile/*.png
             out/control/*.png
-            out/World-004.mp4
-            out/December51-004.apk*
+            out/World-004.1.mp4
+            out/December51-004.1.apk*
   release:
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 004')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 004.1')
     needs: build
     permissions:
       contents: write
@@ -96,10 +94,10 @@ jobs:
           name: Foundation
       - name: Publish and verify release assets
         run: |
-          sha256sum -c December51-004.apk.sha256
-          gh release create v0.0.4 December51-004.apk December51-004.apk.sha256 World-004.mp4 Before-003.1.png street*.png mobile/mobile*.png tests.log world.log render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "004 World Realism" --notes "Android ARM64 · Тестовая подпись. При несовпадении ключа обновление поверх 003.1 невозможно. Удаление прежней версии сбросит настройки. Снимки mobile сделаны через Vulkan Mobile на Linux, street и видео через Compatibility. FPS на телефоне не проверен."
-          gh release download v0.0.4 --repo "$GITHUB_REPOSITORY" -D verify
-          for asset in December51-004.apk December51-004.apk.sha256 World-004.mp4 Before-003.1.png street*.png mobile/mobile*.png tests.log world.log render.log mobile.log control.log; do
+          sha256sum -c December51-004.1.apk.sha256
+          gh release create v0.0.4.1 December51-004.1.apk December51-004.1.apk.sha256 World-004.1.mp4 Before-004.png street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "004.1 Ashford Square" --notes "Android ARM64 · Тестовая подпись. При несовпадении ключа обновление поверх 004 невозможно. Удаление прежней версии сбросит настройки. Снимки mobile сделаны через Vulkan Mobile на Linux, street и видео через Compatibility. FPS на телефоне не проверен."
+          gh release download v0.0.4.1 --repo "$GITHUB_REPOSITORY" -D verify
+          for asset in December51-004.1.apk December51-004.1.apk.sha256 World-004.1.mp4 Before-004.png street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log; do
             cmp "$asset" "verify/${asset##*/}"
           done
         env:

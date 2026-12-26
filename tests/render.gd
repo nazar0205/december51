@@ -17,19 +17,28 @@ func capture():
 	p.position=Vector3(6.32,.01,17)
 	p.set_physics_process(false)
 	var cam=p.arm.get_child(0)
-	for j in 6:
+	for j in 8:
 		p.position=Vector3(0,.01,0) if j==1 or j==2 else Vector3(6.32,.01,17)
-		p.pivot.rotation.y=[.18,PI,PI/2,PI-.24,-1.02,.81][j]
+		p.pivot.rotation.y=[.18,PI,PI/2,PI-.24,-1.02,.81,0.,PI][j]
 		p.pivot.rotation.x=-.14 if j==0 else 0.0
-		p.pivot.position.y=[1.62,.948,.948,1.68,1.66,1.55][j]
+		p.pivot.position.y=[1.62,.948,.948,1.68,1.66,1.55,1.72,1.65][j]
 		cam.h_offset=.32 if j==0 else 0
-		p.arm.spring_length=[4.2,3.02,3.02,.88,4.2,4.2][j]
+		p.arm.spring_length=[4.2,3.02,3.02,.88,4.2,4.2,4.2,4.2][j]
 		if j==4: p.position=Vector3(2,.01,-8.4)
 		if j==5: p.position=Vector3(-1,.01,4)
+		if j==6:
+			p.position=Vector3(-30,.01,-1.7)
+			p.pivot.rotation.x=.279
+			cam.fov=56
+		if j==7:
+			p.position=Vector3(29,.01,1.6)
+			p.pivot.rotation.x=.18
+			cam.fov=55
 		for i in 5: await process_frame
 		await RenderingServer.frame_post_draw
 		print("VIEW ",j," draw ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," objects ",Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)," triangles ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		save_frame("res://out/street%d.png"%j)
+	cam.fov=44
 	p.pivot.rotation=Vector3(-.14,0,0)
 	p.pivot.position.y=1.62
 	p.arm.spring_length=4.2
@@ -57,6 +66,14 @@ func capture():
 			p.look(Vector2(.87/23/.004,0))
 		await RenderingServer.frame_post_draw
 		save_frame("res://out/frame%03d.png"%i)
+	if "--hud" in OS.get_cmdline_user_args():
+		scene.cfg.set_value("video","Интерфейс",1)
+		scene.cfg.set_value("video","Метрики",0)
+		scene.apply()
+		scene.pad.show()
+		for i in 12:await process_frame
+		await RenderingServer.frame_post_draw
+		save_frame("res://out/HUD.png")
 	for child in scene.sound.get_children():
 		if child is AudioStreamPlayer3D: child.stop()
 	scene.free()

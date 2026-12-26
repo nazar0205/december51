@@ -5,6 +5,7 @@ var winter=preload("res://winter.gd").new()
 var pad=preload("res://touch.gd").new()
 var menu=VBoxContainer.new()
 var hud=Label.new()
+var fps=Label.new()
 var overlay=ColorRect.new()
 var cfg=ConfigFile.new()
 var path="user://foundation.cfg"
@@ -48,7 +49,13 @@ func _ready():
 	run.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	run.position-=Vector2(64,78)
 	pad.add_child(hud)
-	hud.position=Vector2(50,28)
+	pad.add_child(fps)
+	fps.position=Vector2(50,24)
+	fps.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	fps.add_theme_font_size_override("font_size",24)
+	fps.add_theme_constant_override("outline_size",7)
+	fps.text="— FPS"
+	hud.position=Vector2(50,62)
 	hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud.add_theme_font_size_override("font_size",19)
 	hud.add_theme_constant_override("outline_size",6)
@@ -64,7 +71,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     WORLD REALISM     •     004"
+	sub.text="ASHFORD     /     ASHFORD SQUARE     •     004.1"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -110,6 +117,7 @@ func apply():
 		btn.modulate.a=0 if pad.clean else 1
 	pad.queue_redraw()
 	sound.radio.volume_db=-6 if setting("Музыка") else -80
+	fps.visible=not pad.clean
 	hud.visible=setting("Метрики")==1 and not pad.clean
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),hud.visible)
 	for key in options:
@@ -138,12 +146,15 @@ func _physics_process(_dt):
 
 func _process(dt):
 	foot_shadow.position=Vector3(player.position.x,.019,player.position.z)
-	if get_tree().paused or not hud.visible: return
+	if get_tree().paused or not fps.is_visible_in_tree(): return
 	elapsed+=dt
 	count+=1
 	if elapsed<.5: return
-	var gpu=RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-	var gpu_label="—" if gpu<=0 else "%.1f ms"%gpu
-	hud.text="%d FPS   %.1f ms   CPU process %.2f ms   GPU %s\nStatic %.1f MiB   Objects %d   Draw %d"%[Engine.get_frames_per_second(),elapsed*1000/count,Performance.get_monitor(Performance.TIME_PROCESS)*1000,gpu_label,OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
+	fps.text="%d FPS"%Engine.get_frames_per_second()
+	var frame_ms=elapsed*1000/count
 	elapsed=0
 	count=0
+	if not hud.visible:return
+	var gpu=RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	var gpu_label="—" if gpu<=0 else "%.1f ms"%gpu
+	hud.text="%.1f ms   CPU process %.2f ms   GPU %s\nStatic %.1f MiB   Objects %d   Draw %d"%[frame_ms,Performance.get_monitor(Performance.TIME_PROCESS)*1000,gpu_label,OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]

@@ -32,6 +32,7 @@ func surface(color):
 		mat.shader=preload("res://surface.gdshader")
 		mat.set_shader_parameter("tint",Color(color))
 		mat.set_shader_parameter("grain",grain)
+		mat.set_shader_parameter("spill",preload("res://dusk.png"))
 		mat.set_shader_parameter("relief",preload("res://brick.png") if kind==1 else grain)
 		mat.set_shader_parameter("kind",kind)
 	else:
@@ -179,12 +180,16 @@ func _ready():
 	for x in [-130,-79,-27,27,79,130]:
 		for z in [-130,-79,-27,27,79,130]:
 			for offset in [-10,10]:
+				if abs(x)==27 and z+offset==sign(x)*17:continue
 				if abs(x)==27:
 					outer(sign(x)*30,z+offset,24,16)
 				else:outer(x,z+offset,31,16)
 			for k in [-1,1]:
+				if abs(x)==27 and abs(z)==27 and abs(x+k*18)<11:continue
 				fir(Vector3(x+k*18,0,z+7),rng.randf_range(5,9),rng.randi_range(0,2))
 				block(Vector3(x+k*16, .6,z),Vector3(.1,1.2,4),"604536",true)
+	civic_square()
+	row_houses()
 	for i in range(-14,15):
 		var z=i*3
 		if abs(z)<6:continue
@@ -396,7 +401,7 @@ func lamp(p):
 		light.position=p+Vector3.UP*3.67
 		light.light_color=Color("ffb762")
 		light.omni_range=7.6
-		light.light_energy=4.2
+		light.light_energy=2.65
 		light.distance_fade_enabled=true
 		light.distance_fade_begin=18
 		light.distance_fade_length=6
@@ -525,3 +530,94 @@ func utilities():
 					var end=pin+Vector3(0,-2.14*t*(1.-t),-18*t)
 					rod(last,end,.027,IRON)
 					last=end
+
+# West of the crossroads, the pedestrian forecourt replaces a full block.
+func civic_square():
+	var origin=Vector3(-30,0,-21.5)
+	var up=Vector3.UP
+	var brass="ad8754"
+	var copper="31534f"
+	block(origin+up*6,Vector3(5.4,12,5.4),BRICK[1],true)
+	occlude(origin+up*6,Vector3(5.4,12,5.4))
+	for h in [.42,3.98,7.92,11.86]:
+		block(origin+up*h,Vector3(6,.38,6),STONE)
+		block(origin+up*(h+.23),Vector3(6.08,.12,6.08),SNOW)
+	for k in 4:
+		var rot=Basis(up,k*PI*.5)
+		var n=rot.z
+		var across=rot.x
+		var center=origin+n*2.75
+		for j in [-1,1]:
+			block(center+up*6+across*j*2.37,Vector3(.34,11.46,.33),STONE)
+		var dial=center+up*9.97
+		rod(dial,dial+n*.24,3.12,IRON)
+		rod(dial+n*.24,dial+n*.29,2.77,"ffc379")
+		dial+=n*.32
+		for tick in 12:
+			var v=up.rotated(n,tick*PI/6)
+			rod(dial+v*1.04,dial+v*1.25,.094,IRON)
+		rod(dial,dial+up.rotated(n,-PI*.37)*.79,.15,IRON)
+		rod(dial,dial+up.rotated(n,PI*.32)*1.07,.086,IRON)
+		for j in range(-2,3):
+			block(center+up*6+across*j*.74,Vector3(.52,2.59,.18),"eabe83",false,"box",rot)
+	block(origin+up*1.74+Vector3.BACK*2.79,Vector3(2.64,3.5,.32),WOOD)
+	for j in [-1,1]:
+		block(origin+Vector3(.62*j,2.23,3),Vector3(1.05,1.81,.12),"ba8053")
+	label(origin+Vector3(0,3.5,3.05),0,"ASHFORD   •   1894",.24)
+	block(origin+up*13.53,Vector3(7,3.14,7),copper,false,"cap")
+	block(origin+up*15.25,Vector3(2.48,.31,2.48),SNOW,false,"round")
+	block(origin+up*15.92,Vector3(1.5,1.15,1.5),"ffce8c",false,"round")
+	block(origin+up*16.95,Vector3(2.33,1.14,2.33),copper,false,"cap")
+	rod(origin+up*17,origin+up*19,.114,brass)
+	block(origin+up*19,Vector3.ONE*.39,brass,false,"oval")
+	for side in [-1,1]:
+		var wing=origin+Vector3(side*6.73,0,0)
+		block(wing+up*2.7,Vector3(7.96,5.4,5.25),BRICK[0],true)
+		occlude(wing+up*2.7,Vector3(7.96,5.4,5.25))
+		for k in [-1,1]:
+			var slope=Basis(Vector3.RIGHT,k*.43)
+			block(wing+Vector3(0,6.07,k*1.42),Vector3(8.43,.22,3.25),copper,false,"box",slope)
+			block(wing+Vector3(0,6.24,k*1.42),Vector3(8.49,.15,3.29),SNOW,false,"box",slope)
+			for j in [-1,0,1]:
+				side_window(wing+Vector3(j*2.27,2.91,k*2.625),k)
+		for i in 3:
+			var p=origin+Vector3(side*8.46,0,5+i*3.4)
+			fir(p,6.7-i*.59,0 if i%2 else 2)
+			prop(p-Vector3.RIGHT*side*1.77,1)
+		lamp(origin+Vector3(side*3.64,0,8))
+		for i in 2:
+			var bed=origin+Vector3(side*5.12,0,5.67+i*5.65)
+			block(bed+up*.29,Vector3(1.51,.58,3.53),STONE,true)
+			block(bed+up*.59,Vector3(1.55,.18,3.58),SNOW)
+			for j in [-1,0,1]:
+				fir(bed+Vector3(0,.61,j),1.37+.34*abs(j))
+	for i in 6:
+		var p=origin+Vector3(0,.002,3.46+i*2.09)
+		for side in [-1,1]:
+			block(p+Vector3.RIGHT*side*2.78,Vector3(.13,.027,2.04),"858896")
+
+func row_houses():
+	# Detached end walls leave two north/south passages into the courtyard.
+	for i in 3:
+		var p=Vector3(21.57+8.41*i,0,16.3+i%2*1.62)
+		var h=6.38+i%2*.91
+		block(p+Vector3.UP*h*.5,Vector3(6.65,h,9),BRICK[2+i],true)
+		occlude(p+Vector3.UP*h*.5,Vector3(6.65,h,9))
+		for side in [-1,1]:
+			var rot=Basis(Vector3.RIGHT,side*.48)
+			var roof=p+Vector3(0,h+1.15,side*2.37)
+			block(roof,Vector3(7.27,.25,5.44),WOOD,false,"box",rot)
+			block(roof+Vector3.UP*.187,Vector3(7.33,.16,5.51),SNOW,false,"box",rot)
+			for k in 6:
+				if side==1:block(p+Vector3(0,h+.19+k*.39,0),Vector3(6.63,.405,8.54-k*1.46),WOOD)
+			for level in [1.73,h-1.6]:
+				for j in [-1,1]:side_window(p+Vector3(j*2.04,level,side*4.5),side)
+		block(p+Vector3(2.37,h+2.25,1.31),Vector3(.78,2.54,.87),BRICK[0])
+		var door=p+Vector3.FORWARD*4.55
+		block(door+Vector3.UP*1.33,Vector3(1.43,2.65,.21),WOOD)
+		block(door+Vector3(0,1.84,-.13),Vector3(.93,1.04,.135),"eabe83")
+		for side in [-1,1]:
+			block(door+Vector3(side*.96,1.48,-1.34),Vector3(.16,2.96,.16),STONE,true)
+		block(door+Vector3(0,2.94,-.77),Vector3(2.46,.21,1.9),WOOD)
+		block(door+Vector3(0,3.08,-.77),Vector3(2.53,.1,1.93),SNOW)
+		fir(door+Vector3(-2.51,0,-1.85),3.29)

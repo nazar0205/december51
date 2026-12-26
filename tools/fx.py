@@ -15,4 +15,12 @@ for name,length in [('wind',9),('traffic',12),('slush',.32),('heel',.23)]:
   a=band(60,210)*np.exp(-30*t)+band(500,4500)*np.exp(-15*t)*(.18 if name=='heel' else .7)
   if name=='slush':a+=.38*band(600,3100)*np.sin(29*t)**4*np.exp(-6*t)
  a*=np.minimum(1,np.minimum(t,length-t)*90)
- write('audio/'+name+'.wav',r,(a/max(abs(a))*29000).astype('int16'))
+ a=a/max(abs(a))*29000
+ if name in ('heel','slush'):
+  # Ease into the impact and roll off the sharp crunch without losing the two surfaces.
+  rms=np.sqrt(np.mean(a*a))
+  cutoff=1250 if name=='heel' else 1850
+  a=sosfilt(butter(3,cutoff,fs=r,output='sos'),a)
+  a*=np.sin(np.minimum(1,t/.032)*np.pi/2)**2
+  a*=min(.85*rms/np.sqrt(np.mean(a*a)),30000/max(abs(a)))
+ write('audio/'+name+'.wav',r,a.astype('int16'))

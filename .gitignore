@@ -1,0 +1,6 @@
+.godot/
+.codex/
+out/
+*.jks
+*.apk
+*.keystore

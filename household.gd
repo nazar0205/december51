@@ -11,6 +11,14 @@ var room
 var inside=0
 var seller=preload("res://living.gd").Walker.new()
 var wallet=500
+var job=-1
+var earnings=0
+var stolen=[]
+var robbery=null
+var timer=0.
+var navigator=Label.new()
+var check_time=0.
+var nearby_glass=null
 var bag=[0,0]
 var hat=true
 var radio=false
@@ -88,6 +96,17 @@ func setup(world):
 		item.offset_top=16 if item==info else 58
 		item.offset_bottom=item.offset_top+34
 		item.hide()
+	scene.pad.add_child(navigator)
+	navigator.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	navigator.offset_top=109
+	navigator.offset_left=-296
+	navigator.offset_right=296
+	navigator.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	navigator.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	navigator.add_theme_color_override("font_color",Color("ffdc91"))
+	navigator.add_theme_font_size_override("font_size",24)
+	navigator.add_theme_constant_override("outline_size",6)
+	navigator.hide()
 	scene.pad.add_child(curtain)
 	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	curtain.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -99,7 +118,7 @@ func setup(world):
 func checkpoint_file():
 	if not enabled:return true
 	var cfg=ConfigFile.new()
-	var data={"version":1,"cash":wallet,"bread":bag[0],"roll":bag[1],"hat":hat,"radio":radio,"door":checkpoint,"room":inside,"hour":scene.winter.calendar.hour}
+	var data={"version":2,"earned":earnings,"stolen":stolen,"job":job,"fuel":scene.driving.fuel,"cash":wallet,"bread":bag[0],"roll":bag[1],"hat":hat,"radio":radio,"door":checkpoint,"room":inside,"hour":scene.winter.calendar.hour}
 	for key in data:cfg.set_value("life",key,data[key])
 	var tmp=path+".new"
 	if cfg.save(tmp)!=OK:return false
@@ -113,11 +132,22 @@ func restore():
 		if not cfg.has_section_key("life",k):return false
 		d[k]=cfg.get_value("life",k)
 	for k in ["version","cash","bread","roll","door","room"]:
-		if typeof(d[k])!=TYPE_INT or d[k]<0 or d[k]>500:return false
-	if d.version!=1 or d.door>2 or d.room>2 or (d.room!=0 and d.room!=d.door):return false
+		if typeof(d[k])!=TYPE_INT or d[k]<0 or d[k]>10000000:return false
+	if d.version not in [1,2] or d.door>2 or d.room>2 or (d.room!=0 and d.room!=d.door):return false
 	if typeof(d.hat)!=TYPE_BOOL or typeof(d.radio)!=TYPE_BOOL:return false
 	if typeof(d.hour) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(d.hour) or d.hour<0 or d.hour>=24:return false
-	if d.cash+d.bread*15+d.roll*10>500:return false
+	var earned=cfg.get_value("life","earned",0) if d.version==2 else 0
+	var done=cfg.get_value("life","stolen",[]) if d.version==2 else []
+	var route_id=cfg.get_value("life","job",-1) if d.version==2 else -1
+	var litres=cfg.get_value("life","fuel",32.) if d.version==2 else 32.
+	if typeof(earned)!=TYPE_INT or earned<0 or earned>9999500 or d.cash+d.bread*15+d.roll*10>500+earned:return false
+	if typeof(done)!=TYPE_ARRAY or done.size()>100 or not done.all(func(v):return typeof(v)==TYPE_STRING):return false
+	if typeof(route_id)!=TYPE_INT or route_id not in [-1,0,1]:return false
+	if typeof(litres) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(litres) or litres<0 or litres>40:return false
+	earnings=earned
+	stolen=done
+	job=route_id
+	scene.driving.fuel=litres
 	wallet=d.cash
 	bag=[d.bread,d.roll]
 	hat=d.hat
@@ -180,11 +210,36 @@ func sync_radio():
 	if on and not music.playing:music.play()
 	if not on and music.playing:music.stop()
 
+func scan_glass():
+	nearby_glass=null
+	for pane in scene.street.windows:
+		if not pane.broken or pane.shop in stolen:continue
+		if in_reach(pane):
+			nearby_glass=pane
+			return
+
+func in_reach(pane):
+	var delta=pane.to_local(p.position)
+	return absf(delta.x)<pane.width*.5+.15 and delta.z>.02 and delta.z<1.84 and absf(delta.y)<2.45
+
 func nearby():
 	if scene.driving.mode!=scene.driving.WALK or wait>0.:return []
 	if not inside:
 		for i in [HOME,BAKERY]:
 			if p.position.distance_squared_to(ENTRIES[i])<3.65:return [["home","В квартиру"] if i==HOME else ["shop","В пекарню"]]
+		if robbery:return [["cancel","Отойти от кассы"]]
+		for telephone in scene.street.phones:
+			if p.position.distance_squared_to(telephone)<3.8:
+				return [["call","Позвонить диспетчеру"]] if job<0 else [["dispatch","Уточнить адрес"]]
+		for i in scene.street.pumps.size():
+			var pump=scene.street.pumps[i]
+			if p.position.distance_squared_to(pump)>6.25:continue
+			var actions=[]
+			if job==i:actions.append(["deliver","Передать заказ  •  $2"])
+			if scene.driving.car.position.distance_squared_to(pump)<27.:actions.append(["fill","Бензин 5 л  •  25¢"])
+			return actions if actions else [["station","Узнать цену бензина"]]
+		if nearby_glass and in_reach(nearby_glass) and nearby_glass.shop not in stolen:
+			return [["rob","Ограбить магазин"]]
 		return []
 	var v=p.position-ORIGIN
 	if v.z>2.32 and absf(v.x)<1.22:return [["exit","На улицу"]]
@@ -208,6 +263,39 @@ func use(cmd):
 		if item[0]==cmd:valid=true
 	if not valid:return
 	match cmd:
+		"call","dispatch":
+			if job<0:job=0 if p.position.z<0. else 1
+			latch.play()
+			show_note("Диспетчер • Доставьте пакет на АЗС. Оплата $2")
+		"deliver":
+			job=-1
+			earnings+=200
+			wallet+=200
+			show_note("Заказ доставлен  •  +$2")
+		"fill":
+			if scene.driving.fuel>35.:
+				show_note("В бак не войдут ещё 5 л")
+				return
+			if wallet<25:
+				show_note("Не хватает денег")
+				return
+			wallet-=25
+			scene.driving.fuel+=5.
+			latch.play()
+			show_note("В баке %.1f л   •   Осталось $%.2f"%[scene.driving.fuel,wallet*.01])
+		"station":
+			show_note("Припаркуйтесь у колонки  •  5 л за 25¢")
+		"rob":
+			robbery=nearby_glass
+			timer=2.4
+			scene.fight.panic(robbery.position,19.)
+			if scene.driving.car.position.distance_to(p.position)<8.:scene.driving.car.sound(preload("res://audio/honk.wav"),-13.)
+			else:latch.play()
+			return
+		"cancel":
+			robbery=null
+			show_note("Вы отошли от кассы")
+			return
 		"home","shop","exit","sleep":
 			wait=.64
 			target={"home":HOME,"shop":BAKERY,"exit":0,"sleep":-2}[cmd]
@@ -236,7 +324,7 @@ func use(cmd):
 			radio=not radio
 			sync_radio()
 		"empty":
-			show_note("За свежим хлебом загляните в Bakery")
+			show_note("За свежим хлебом загляните в пекарню")
 			return
 		"save":show_note("Игра сохранена")
 	if not checkpoint_file():show_note("Ошибка записи сохранения")
@@ -290,15 +378,43 @@ func _physics_process(dt):
 			if seller.hp==0:scene.city.settle(seller,dt)
 			elif seller.hp<100:scene.city.injury(seller,dt)
 		sync_radio()
+	check_time-=dt
+	if not inside and check_time<=0.:
+		check_time=.17
+		scan_glass()
+	if robbery:
+		if inside or not in_reach(robbery) or scene.driving.mode!=scene.driving.WALK or scene.fight.active:
+			robbery=null
+			show_note("Ограбление прервано")
+		else:
+			timer-=dt
+			show_note("Остаться у кассы   %.1f с"%maxf(0.,timer))
+			if timer<=0.:
+				stolen.append(robbery.shop)
+				robbery=null
+				nearby_glass=null
+				earnings+=125
+				wallet+=125
+				show_note("Касса опустела  •  +$1.25")
+				if not checkpoint_file():show_note("Ошибка записи сохранения")
+	navigator.visible=not inside and not scene.pad.clean and (job>=0 or scene.driving.fuel<5.)
+	if navigator.visible:
+		var goal=scene.street.pumps[job] if job>=0 else (scene.street.pumps[0] if p.position.z>0 else scene.street.pumps[1])
+		var camera=get_viewport().get_camera_3d()
+		if camera:
+			var v=camera.global_basis.inverse()*(goal-p.global_position)
+			var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(v.x,-v.z)*4./PI),8)]
+			navigator.text="%s   %s   •   %d м"%[arrow,"Доставка на АЗС" if job>=0 else "Заправка",roundi(goal.distance_to(p.position))]
+			if goal.distance_to(p.position)<5. and scene.driving.mode==scene.driving.DRIVE:navigator.text="Остановитесь и выйдите у колонки"
 	commands=nearby()
 	var shown=not scene.fight.active and not scene.pad.clean and scene.driving.mode==scene.driving.WALK
 	for i in 2:
 		buttons[i].visible=shown and i<commands.size()
 		if i<commands.size():buttons[i].text=commands[i][1]
-	info.visible=shown and inside!=0
+	info.visible=shown and (inside!=0 or not commands.is_empty())
 	if info.visible:info.text="%s   •   $%d.%02d   •   Хлеб %d   •   Булочки %d"%[scene.winter.calendar.label().left(5),wallet/100,wallet%100,bag[0],bag[1]]
 	hints.visible=shown and (time_left>0. or (age<10. and not inside))
-	if time_left<=0. and hints.visible:hints.text="Квартира над BLUE NOTE   •   Пекарня за TAILOR"
+	if time_left<=0. and hints.visible:hints.text="Будка → заказ   •   АЗС → доставка и бензин"
 	if time_left<=0. and shown and inside and commands.size()>0 and commands[0][0]=="save":
 		hints.visible=true
 		hints.text="Кровать  •  Шкаф  •  Радио  •  Стол  •  Выход у двери"

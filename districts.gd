@@ -144,6 +144,7 @@ func windows(p,n,width,h,floors,kind):
 			s.block(bay-across*pitch*.5+n*.12+UP*h*.5,Vector3(.32,h,.31),STONE if not factory else s.BRICK[1],false,"box",rot)
 
 func building(p,n,w,d,floors,kind,title):
+	s.storefront=title
 	var h=3.55+3.1*(floors-1)
 	var wall=s.BRICK[(id*3+floors)%5]
 	var paint=["2a4e42","762e29","273e53","984a2b","463540","285055","784032"][id%7]

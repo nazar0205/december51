@@ -409,7 +409,7 @@ func assist():
 	if weapon and not world.life.inside:
 		var eye0=cam.project_ray_origin(get_viewport().get_visible_rect().size*.5)
 		var prop=bullet_wall(eye0,eye0-cam.global_basis.z*36.)
-		if prop and prop.collider.has_method("burst"):return
+		if prop and (prop.collider.has_method("burst") or prop.collider.has_method("shatter")):return
 		var aimed=world.street.garage.trace(eye0,eye0-cam.global_basis.z*36.)
 		if aimed and (aimed.pane>=0 or aimed.wheel>=0):return
 	var best=.978 if weapon else .49
@@ -434,7 +434,7 @@ func focus(w):
 
 func bullet_wall(a,b):
 	if world.life.inside:return ray(a,b)
-	var q=PhysicsRayQueryParameters3D.create(a,b,13)
+	var q=PhysicsRayQueryParameters3D.create(a,b,13|128)
 	q.hit_from_inside=true
 	q.exclude=world.street.garage.exclude
 	return get_world_3d().direct_space_state.intersect_ray(q)
@@ -496,6 +496,16 @@ func fire():
 			reticle=.17
 	if not vehicle and target==null and not world.life.inside:
 		var hit=barrier if barrier else wall
+		if hit and hit.collider.has_method("shatter") and hit.position.distance_to(end)<.04:
+			hit.collider.shatter()
+			shards.global_position=hit.position
+			shards.direction=-line+W*.2
+			shards.restart()
+			shards.emitting=true
+			sound(4,hit.position)
+			tell("Витрина разбита")
+			reticle=.17
+			panic(hit.position,14.)
 		if hit and hit.collider.has_method("burst") and hit.position.distance_to(end)<.04:
 			if hit.collider.burst(line):
 				tell("Гидрант пробит" if hit.collider.water else "Почтовый ящик пробит")

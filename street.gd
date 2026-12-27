@@ -15,6 +15,10 @@ var trees=[]
 var sedan
 var fixtures=[]
 var parking=[]
+var windows=[]
+var phones=[]
+var pumps=[Vector3(5.66,0,69.),Vector3(-5.66,0,-74.)]
+var storefront=""
 var garage=preload("res://glazing92.gd").new()
 var grain=preload("res://grit.png")
 var detail=false
@@ -129,6 +133,14 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 		batches[key]=[mesh,[],0 if large else (40 if detail else 112),family in ["masonry",STONE,WOOD,"6b5150"]]
 	var tint=Color(color) if plain or color in BRICK or color in GLASS else Color.WHITE
 	batches[key][1].append([Transform3D(rot.scaled_local(s),p),Color.BLACK if dark_pane else tint])
+	if color=="window_pane":
+		var glass=preload("res://shopglass.gd").new()
+		glass.prepare(s,storefront)
+		glass.transform=Transform3D(rot,p)
+		glass.index=batches[key][1].size()-1
+		batches[key][1].back().append(glass)
+		windows.append(glass)
+		add_child(glass)
 	if solid:solid_box(p,s)
 
 func rod(a,b,r,c):
@@ -147,6 +159,7 @@ func flush():
 		for i in m.instance_count:
 			m.set_instance_transform(i,group[1][i][0])
 			m.set_instance_color(i,group[1][i][1])
+			if group[1][i].size()==3:group[1][i][2].batch=m
 		inst.multimesh=m
 		inst.visibility_range_end=group[2]
 		if group[2]:
@@ -229,6 +242,7 @@ func _ready():
 	newsstand(Vector3(-5.46,0,19.5),-1)
 	newsstand(Vector3(5.46,0,-17.1),1)
 	district.build(self)
+	for pump in pumps:filling_station(pump)
 	civic_square()
 	row_houses()
 	for side in [-1,1]:
@@ -325,6 +339,7 @@ func label(p,side,title,size):
 
 func front(side,z,j):
 	var index=(j+(3 if side<0 else 0))%10
+	storefront="центр %d %d"%[side,j]
 	var cinema=index==3
 	var bank=index==0
 	var h=[10,16,13,10,7,10,13,10,7,13][index]
@@ -529,6 +544,7 @@ func prop(p,i):
 				block(p+Vector3(j*.12-.18,.49,0),Vector3(.11,.06,1.97),WOOD)
 				block(p+Vector3(-sign(p.x)*.24,.55+j*.12,0),Vector3(.073,.111,1.97),WOOD)
 		2:
+			phones.append(p)
 			block(p+up*1.17,Vector3(.94,2.34,.97),"283844",true)
 			for k in [-1,1]:
 				for j in range(4):
@@ -852,3 +868,30 @@ func illumination(night):
 			mat.emission_energy_multiplier=night*1.28
 	surface("halo").set_shader_parameter("night",night)
 	beads.set_shader_parameter("night",night)
+
+func filling_station(p):
+	var face=-signf(p.x)
+	var out=Vector3.RIGHT*face
+	var up=Vector3.UP
+	var along=Vector3.BACK
+	for side in [-1,1]:
+		var post=p+along*side*1.86
+		block(post+up*1.72,Vector3(.13,3.44,.13),IRON,true)
+		var unit=p+along*side*.87
+		block(unit+up*.58,Vector3(.69,1.16,.65),"9d2922",true)
+		block(unit+up*1.32,Vector3(.74,.59,.68),"e7d5ab")
+		block(unit+up*1.33+out*.378,Vector3(.04,.28,.53),IRON)
+		label(unit+up*1.32+out*.411,-face,"5 л",.125)
+		block(unit+up*1.76,Vector3.ONE*.34,"fff0ac",false,"oval")
+		for i in 9:
+			var a=i*PI/9.
+			var b=(i+1)*PI/9.
+			var start=unit+out*.24+along*side*.33
+			rod(start+along*side*sin(a)*.33+up*(.88+.52*cos(a)),start+along*side*sin(b)*.33+up*(.88+.52*cos(b)),.052,IRON)
+	block(p+up*3.41+out*.42,Vector3(2.59,.48,4.52),"96291f")
+	block(p+up*3.69+out*.42,Vector3(2.67,.09,4.58),SNOW)
+	block(p+up*3.12+out*.68,Vector3(.26,.08,3.41),"fff0ac")
+	label(p+up*3.39+out*1.74,-face,"БЕНЗИН   •   25¢",.29)
+	for side in [-1,1]:
+		var tag=label(p+up*3.4+out*.45+along*2.28*side,0,"АЗС",.34)
+		tag.rotation.y=0. if side==1 else PI

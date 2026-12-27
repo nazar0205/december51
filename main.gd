@@ -101,7 +101,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     ЖИВЫЕ УЛИЦЫ     •     009.6"
+	sub.text="ЭШФОРД     /     НА ЧУЖИХ КОЛЁСАХ     •     009.7"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)

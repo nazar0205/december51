@@ -100,6 +100,8 @@ func notify(text):
 
 # Keep a single high-detail rig; parked cars use the shared low-cost mesh.
 var current_plate=406
+var handover
+var fuel=32.
 const PANELS=["front","rear","flank_l","flank_r"]
 func nearest():
 	if mode!=WALK or scene.life.inside or scene.life.wait>0.:return null
@@ -111,7 +113,42 @@ func nearest():
 		if d<distance and d<3.65*3.65:
 			choice=slot
 			distance=d
+	for c in scene.city.traffic.cars:
+		if not c.body.visible or c.speed>.15 or c.stage or c.passing or c.entry:continue
+		var relative=c.body.to_local(p.position)
+		if relative.x> -1.02 or absf(relative.z) > 1.65:continue
+		var d=relative.length_squared()
+		if d<distance and d<8.41:
+			choice={"state":{"node":c.body},"driver":c,"owned":false}
+			distance=d
 	return choice
+
+func claim(c):
+	var traffic=scene.city.traffic
+	var street=scene.street
+	var garage=street.garage
+	var old_state=garage.fleet.filter(func(v):return v.lane==c)[0]
+	var origin=c.body.transform
+	traffic.cars.erase(c)
+	c.lead=null
+	traffic.relink()
+	c.motor.stop()
+	c.body.collision_layer=0
+	c.body.hide()
+	garage.exclude.erase(c.body.get_rid())
+	garage.fleet.erase(old_state)
+	old_state.lane=null
+	street.car(origin.origin,false)
+	var slot=street.parking.back()
+	slot.state.node.transform=origin
+	slot.state.coating.set_shader_parameter("paint",c.material.get_shader_parameter("paint"))
+	slot.state.holes=old_state.holes
+	slot.state.flats=old_state.flats
+	c.body.queue_free()
+	take(slot)
+	handover=preload("res://handover.gd").new()
+	add_child(handover)
+	handover.setup(self,c.index)
 
 func can_enter():
 	return nearest()!=null
@@ -126,6 +163,9 @@ func take(slot):
 	car.transform=state.node.transform
 	state.node.transform=old
 	slot.hull.transform=old.translated(Vector3.UP*.61)
+	var old_fuel=fuel
+	fuel=slot.get("fuel",float(14+slot.plate%23))
+	slot.fuel=old_fuel
 	var prev=current_plate
 	current_plate=slot.plate
 	slot.plate=prev
@@ -172,7 +212,7 @@ func refresh():
 	var riding=mode==DRIVE
 	var choice=nearest()
 	var theft=choice!=null and not choice.is_empty() and not choice.owned
-	widgets.enter.text="Угнать" if theft else "Сесть"
+	widgets.enter.text=("Высадить" if choice.has("driver") else "Угнать") if theft else "Сесть"
 	scene.sound.radio.volume_db=-6. if music_allowed and not (riding and car.radio_on) else -80.
 	hud.driving=mode!=WALK
 	scene.run.visible=mode==WALK
@@ -187,8 +227,10 @@ func refresh():
 		var d=car.dynamics
 		var ground="Лёд" if d.mu<.27 else ("Снег" if d.mu<.52 else "Дорога")
 		message="%d км/ч   •   %s   •   %s   •   Износ %d%%"%[roundi(car.velocity.length()*3.6),"R" if d.gear<0 else str(d.gear),ground,roundi(d.damage*100.)]
-	elif mode==ENTER:message="Посадка"
+		message+="   •   %.1f л"%fuel
+	elif mode==ENTER:message="Угон" if handover!=null else "Посадка"
 	elif mode==EXIT:message="Выход"
+	elif choice!=null and choice.has("driver"):message="Высадить водителя"
 	elif choice!=null:message="Угнать припаркованный седан" if theft else "Сесть в седан"
 	info.text=message
 	info.visible=not hud.clean and message!=""
@@ -290,6 +332,7 @@ func safe_exit(which,vehicle=null):
 	for c in scene.city.traffic.cars:
 		var offset=spot-c.body.position
 		var along=offset.dot(c.dir)
+		if c.body==vehicle:continue
 		if absf(offset.dot(c.lateral))<1.6 and along> -3. and along<3.+c.speed*(.68 if mode==WALK else 1.45):return false
 	destination=spot
 	return true
@@ -307,7 +350,14 @@ func use():
 		if path.length()>.12 and not car.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			notify("Подойдите к передней двери")
 			return
-		if not slot.is_empty():take(slot)
+		if slot.has("driver"):
+			var clear=PhysicsRayQueryParameters3D.create(destination+Vector3.UP*.8,candidate.to_global(Vector3(-2.26,.8,1.92)),13)
+			if not car.get_world_3d().direct_space_state.intersect_ray(clear).is_empty():
+				notify("Недостаточно места у двери")
+				return
+			claim(slot.driver)
+			scene.fight.panic(car.position,9.)
+		elif not slot.is_empty():take(slot)
 		start_pos=p.position
 		start_heading=p.model.rotation.y
 		saved_pitch=p.pivot.rotation.x
@@ -399,8 +449,14 @@ func seat(blend,dip=0.):
 func transition(dt):
 	var entering=mode==ENTER
 	var walk_duration=clampf(start_pos.distance_to(destination)/3.2,.25,1.23) if entering else 0.
+	var stealing=entering and handover!=null
+	if stealing and clock>=walk_duration and not handover.released:
+		handover.play(self,clock-walk_duration,dt)
+		return
 	var before=p.position
 	var t=clampf((clock-walk_duration)/chair_time,0.,1.)
+	if stealing and handover.released:
+		t=clampf(.27+(clock-walk_duration-handover.DURATION)/chair_time,.27,1.)
 	var u=t if entering else 1.-t
 	var sit=smoothstep(.255,.755,u)
 	var dip=sin(PI*sit)
@@ -416,7 +472,7 @@ func transition(dt):
 	var step=p.motion.tick(dt,Vector2(0,travel/dt),0.,travel)
 	if step:p.footfall.emit(p.position,p.model.rotation.y)
 	seat(sit,dip)
-	var opening=smoothstep(.083,.32,u)*(1.-smoothstep(.733,.963,u))
+	var opening=(1. if stealing else smoothstep(.083,.32,u))*(1.-smoothstep(.733,.963,u))
 	var door=car.shell.get_node("DoorL" if side<0 else "DoorR")
 	door.rotation.y=side*opening*1.13
 	car.glazing.tint.set_shader_parameter("doors",Vector2(car.shell.get_node("DoorL").rotation.y,car.shell.get_node("DoorR").rotation.y))
@@ -431,7 +487,7 @@ func transition(dt):
 				var handle_inside=door.to_global(Vector3(-side*.076,.968,.45))
 				goal=handle_inside.lerp(goal,smoothstep(.887,.997,u))
 			reach(i,goal,smoothstep(.57,.84,u))
-	if clock>=walk_duration and clock-dt<walk_duration:car.sound(preload("res://audio/latch.wav"),-10)
+	if not stealing and clock>=walk_duration and clock-dt<walk_duration:car.sound(preload("res://audio/latch.wav"),-10)
 	var track=target+side*(1.19-1.08*smoothstep(.76,1.,u))
 	if not entering and u<.35:
 		p.pivot.rotation.y=lerp_angle(target-side*.24,target+side*1.19,smoothstep(0.,.35,u))
@@ -445,6 +501,7 @@ func transition(dt):
 	car.boarding=null
 	car.sound(preload("res://audio/latch.wav"),-9)
 	if entering:
+		handover=null
 		mode=DRIVE
 		orbit=0.
 		orbit_delay=0.
@@ -500,10 +557,15 @@ func _physics_process(dt):
 	var gas=float("gas" in buttons or Input.is_key_pressed(KEY_W))
 	var brake=float("brake" in buttons or Input.is_key_pressed(KEY_S))
 	var hand="hand" in buttons or Input.is_key_pressed(KEY_SPACE)
+	if fuel<=0.:
+		gas=0.
+		brake=0.
+		hand=true
 	var last=car.position
 	car.drive(dt,turn,gas,brake,hand)
 	contacts+=scene.city.car_contacts(last,car)
 	distance+=last.distance_to(car.position)
+	fuel=maxf(0.,fuel-last.distance_to(car.position)*.012)
 	drive_time+=dt
 	p.position=car.position
 	p.velocity=car.velocity

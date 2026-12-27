@@ -3,6 +3,9 @@ var pivot=Node3D.new()
 var arm=SpringArm3D.new()
 var model=Node3D.new()
 var move=Vector2.ZERO
+var angular=0.
+var moving_age=0.
+var braking_age=0.
 var sprint=false
 var dash=false
 var stance=false
@@ -59,7 +62,7 @@ func _ready():
 	pivot.rotation.x=-.14
 	pivot.add_child(arm)
 	arm.spring_length=4.2
-	arm.collision_mask=13
+	arm.collision_mask=29
 	arm.margin=.16
 	var camera=Camera3D.new()
 	camera.near=.08
@@ -86,19 +89,32 @@ func _physics_process(dt):
 	# The camera only defines the input frame. Releasing the stick locks heading.
 	var heading=model.rotation.y
 	var wanted_speed=0.0
-	if stance:
-		model.rotation.y=rotate_toward(heading,pivot.rotation.y,dt*13.)
-	elif axis.length()>.065:
-		var target=atan2(-dir.x,-dir.z)
+	if stance or axis.length()>.065:
+		var target=pivot.rotation.y if stance else atan2(-dir.x,-dir.z)
 		var gap=angle_difference(heading,target)
-		var limit=minf(11.0,absf(gap)*18.0)*dt
-		model.rotation.y=rotate_toward(heading,target,limit)
-		var remaining=absf(angle_difference(model.rotation.y,target))
+		# Commit to one shoulder through the ambiguous half-turn.
+		if absf(gap)>3.04 and absf(angular)>.1:gap=absf(gap)*signf(angular)
+		var rate=minf(12. if stance else 10.8,minf(18.*absf(gap),sqrt(2.*89.*absf(gap))))
+		angular=move_toward(angular,signf(gap)*rate,dt*102.)
+		var step_angle=clampf(angular*dt,-absf(gap),absf(gap))
+		model.rotation.y=heading+step_angle
+		if absf(gap-step_angle)<.001:angular=0.
+	else:angular=0.
+	if not stance and axis.length()>.065:
+		var remaining=absf(angle_difference(model.rotation.y,atan2(-dir.x,-dir.z)))
 		var pace=7.4 if dash or Input.is_key_pressed(KEY_CTRL) else (6.0 if sprint or Input.is_key_pressed(KEY_SHIFT) else 3.0)
 		wanted_speed=pace*axis.length()*(1.-smoothstep(.10,.99,remaining))
 	var forward=-model.basis.z
 	var speed=maxf(velocity.dot(forward),0.)
-	speed=move_toward(speed,wanted_speed,dt*(38. if speed>wanted_speed else 31.))
+	moving_age=moving_age+dt if wanted_speed>.05 else 0.
+	braking_age=braking_age+dt if wanted_speed<speed else 0.
+	var stopping=braking_age>0.
+	var ramp=smoothstep(0.,.079,braking_age if stopping else moving_age)
+	var limit=(40. if stopping else 34.)*(.25+.75*ramp)
+	# Ease the last part of the stop without a long low-speed slide.
+	var error=absf(wanted_speed-speed)
+	var brake_end=sqrt(2.*370.*error) if stopping else limit
+	speed=move_toward(speed,wanted_speed,dt*minf(limit,brake_end))
 	velocity=forward*speed+Vector3.UP*(velocity.y-20*dt)
 	if stance:
 		var step=dir*(6. if sprint else 3.)+slip
@@ -116,7 +132,7 @@ func _physics_process(dt):
 	var distance=arm.get_hit_length()
 	camera_distance=minf(distance,lerpf(camera_distance,distance,1.-exp(-9.*dt)))
 	camera.position.z=camera_distance
-	camera.h_offset=.32*smoothstep(.32,1.82,camera_distance)
+	camera.h_offset=.32*smoothstep(.15,.83,camera_distance)
 	camera.fov=lerpf(camera.fov,44.+smoothstep(3.,7.4,travel/dt)*5.,1.-exp(-5.*dt))
 
 func dress():

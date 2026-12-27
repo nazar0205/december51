@@ -12,6 +12,7 @@ var materials={}
 var rng=RandomNumberGenerator.new()
 var trees=[]
 var sedan
+var garage=preload("res://glazing92.gd").new()
 var grain=preload("res://grit.png")
 var detail=false
 var detail_groups=[]
@@ -31,12 +32,17 @@ func surface(color):
 	elif color==IRON:kind=6
 	elif color in [STONE,"858896","6b5150"]:kind=7
 	var mat
-	if color=="halo":
+	if color=="shelves":
+		mat=ShaderMaterial.new()
+		mat.shader=preload("res://display92.gdshader")
+		mat.set_shader_parameter("shelves",preload("res://shop92.jpg"))
+	elif color=="halo":
 		mat=ShaderMaterial.new()
 		mat.shader=preload("res://corona.gdshader")
 	elif color=="window_pane":
 		mat=ShaderMaterial.new()
 		mat.shader=preload("res://glazing.gdshader")
+		mat.set_shader_parameter("city",preload("res://avenue.png"))
 		mat.set_shader_parameter("grain",grain)
 	elif kind==4:
 		mat=ShaderMaterial.new()
@@ -45,6 +51,7 @@ func surface(color):
 	elif kind:
 		mat=ShaderMaterial.new()
 		mat.shader=preload("res://surface.gdshader")
+		mat.set_shader_parameter("flecks",preload("res://road_grain.png"))
 		mat.set_shader_parameter("tint",Color(color))
 		mat.set_shader_parameter("grain",grain)
 		mat.set_shader_parameter("spill",preload("res://dusk.png"))
@@ -73,6 +80,7 @@ func solid_box(p,s,layer=1):
 	body.add_child(col)
 	add_child(body)
 	body.position=p
+	return body
 
 func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 	# Keep all sash quads in one batch. Black marks an unlit room.
@@ -182,7 +190,8 @@ func _ready():
 	contact.shader=preload("res://contact.gdshader")
 	for i in 3:trees.append(preload("res://grove.gd").new().build(i))
 	var asset=preload("res://sedan.glb").instantiate()
-	sedan=asset.find_children("*","MeshInstance3D",true,false)[0].mesh
+	garage.prepare(asset.find_children("*","MeshInstance3D",true,false)[0].mesh)
+	sedan=garage.opaque
 	asset.free()
 	block(Vector3(0,-.51,0),Vector3(300,1,300),SNOW,true)
 	for axis in [-106,-52,0,52,106]:
@@ -259,23 +268,19 @@ func car(p,reverse):
 	contact_patch(p+Vector3.UP*.021,2.94,6.18)
 	var instance=MeshInstance3D.new()
 	instance.mesh=sedan
+	instance.lod_bias=.59
 	instance.position=p
 	if reverse:
 		instance.rotation.y=PI
-	for i in sedan.get_surface_count():
-		var key=sedan.surface_get_material(i).resource_name
-		if key=="Oxide":
-			var paint=polished(preload("res://bodywork.gdshader"))
-			paint.set_shader_parameter("paint",Color(["193841","59232b","354450","705839"][posmod(roundi(p.z),4)]))
-			instance.set_surface_override_material(i,paint)
-		elif key in ["Nickel","Snow"]:
-			var m=polished(preload("res://coachfinish.gdshader"))
-			m.set_shader_parameter("snow",key=="Snow")
-			instance.set_surface_override_material(i,m)
+	var paint=polished(preload("res://coach.gdshader"))
+	paint.set_shader_parameter("paint",Color(["193841","59232b","354450","705839"][posmod(roundi(p.z),4)]))
+	paint.set_shader_parameter("lamps",0.)
+	instance.material_override=paint
 	instance.visibility_range_end=69
 	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
-	solid_box(p+Vector3.UP*.61,Vector3(1.86,.94,4.72))
+	var hull=solid_box(p+Vector3.UP*.61,Vector3(1.86,.94,4.72))
+	garage.register(instance,hull,paint)
 	var caster=MeshInstance3D.new()
 	caster.mesh=BoxMesh.new()
 	caster.mesh.size=Vector3(1.77,1.02,4.43)
@@ -424,7 +429,7 @@ func front(side,z,j):
 				var a=deck+out*.69+along*(i*.25-1.88)
 				rod(a,a+up,.037,IRON)
 				if y<h-3:block(deck+up*i*.1875+along*(i*.17-1.3),Vector3(.78,.059,.19),IRON)
-	solid_box(base+up*2.99+out*.59,Vector3(1.6,1.65,8.85),16)
+	solid_box(base+up*3.18+out*.59,Vector3(1.6,1.56,8.85),16)
 	var sign_depth=1.58 if cinema else .32
 	block(base+up*3.54+out*sign_depth*.5,Vector3(sign_depth,1,8.04),paint)
 	label(base+out*(sign_depth+.025)+up*3.55,side,SHOPS[index],.74 if cinema else .49)
@@ -443,7 +448,15 @@ func front(side,z,j):
 		block(shop+up*1.72+out*.019,Vector3(3.01,2.29,1),"window_pane",false,"pane",Basis(up,-side*PI/2))
 		detail=false
 		block(shop-out*.51+up*.29,Vector3(1.39,.58,3.14),paint,true)
-		block(shop-out*1.184+up*1.79,Vector3(.12,2.46,3.06),"eabe83")
+		block(shop-out*1.11+up*1.79,Vector3(3.09,2.46,1.),"shelves",false,"pane",Basis(up,-side*PI/2))
+		detail=true
+		for edge in [-1,1]:
+			var casing=shop+along*edge*1.41
+			block(casing+out*.05+up*1.66,Vector3(.13,2.32,.052),"cb9e60")
+			block(casing-out*.56+up*1.71,Vector3(1.02,2.27,.048),WOOD)
+		block(shop+out*.072+up*.601,Vector3(.35,.069,3.02),trim)
+		block(shop+out*.121+up*.649,Vector3(.25,.037,2.98),SNOW)
+		detail=false
 		block(shop-out*.55+up*2.94,Vector3(1.42,.15,3.21),trim)
 		for i in [-1,0,1]:
 			var post=shop+along*i*1.511
@@ -623,14 +636,7 @@ func cross_street():
 				var hood=corner+Vector3.UP*(2.822+.3*i)
 				block(hood+Vector3(0,0,-k*.246),Vector3(.29,.036,.242),IRON)
 				block(hood+Vector3(-side*.246,0,0),Vector3(.242,.036,.29),IRON)
-			# Paired crossing boundaries and stop bars.
-			for offset in [5.47,7.53]:
-				block(Vector3(side*2.18,.014,k*offset),Vector3(4.36,.006,.105),"c0beb0")
-				block(Vector3(side*offset,.014,k*2.18),Vector3(.105,.006,4.36),"c0beb0")
-			if side==k:
-				block(Vector3(side*1.31,.014,k*8.46),Vector3(2.6,.006,.25),"c0beb0")
-			else:
-				block(Vector3(side*8.46,.014,k*1.31),Vector3(.25,.006,2.6),"c0beb0")
+			# The road shader paints the worn crossing and stop lines.
 			for j in 17:
 				var x=side*(8+j*2.35)
 				block(Vector3(x,.041,k*4.62),Vector3(2.33,.16,.28),"858896")
@@ -862,7 +868,7 @@ func illumination(night):
 		light.visible=night>.015
 		light.light_energy=3.36*night
 	for mat in materials.values():
-		if mat is ShaderMaterial and mat.shader in [preload("res://surface.gdshader"),preload("res://apartment.gdshader")]:
+		if mat is ShaderMaterial and mat.shader in [preload("res://surface.gdshader"),preload("res://apartment.gdshader"),preload("res://display92.gdshader")]:
 			mat.set_shader_parameter("night",night)
 		elif mat is StandardMaterial3D and mat.emission_enabled:
 			mat.emission_energy_multiplier=night*1.28

@@ -19,7 +19,7 @@ func run():
 		if body.shape.size==Vector3(300,1,300):bounds=true
 	verify(bounds,"300m floor")
 	var cars=street.find_children("*","MeshInstance3D",true,false).filter(func(node):return node.mesh==street.sedan)
-	verify(cars.size()==10 and street.sedan.get_surface_count()==7,"ten shared seven-material saloons")
+	verify(cars.size()==10 and street.sedan.get_surface_count()==1 and street.garage.fleet.size()==10 and street.garage.fleet.all(func(c):return c.glass.mesh==street.garage.glass_mesh),"ten shared batched saloons with separate glazing")
 	verify(street.trees.size()==3 and street.trees[0].get_surface_count()==1,"three species")
 	var finite=true
 	for batch in street.find_children("*","MultiMeshInstance3D",true,false):

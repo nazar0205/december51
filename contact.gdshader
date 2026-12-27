@@ -4,5 +4,7 @@ void fragment(){
  vec2 p=abs(UV*2.-1.);
  float d=length(p*p);
  ALBEDO=vec3(.012,.017,.031);
- ALPHA=.62*(1.-smoothstep(.06,1.,d));
+ float core=1.-smoothstep(.19,.86,d);
+ float feather=1.-smoothstep(.17,1.1,d);
+ ALPHA=.55*core+.28*feather;
 }

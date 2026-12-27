@@ -19,10 +19,10 @@ void fragment(){
  NORMAL_MAP=vec3(.5+xy,1.);
  NORMAL_MAP_DEPTH=.79;
  ALBEDO=pigment*(.49+.71*thread.a);
- ALBEDO*=.91+.25*ridge;
+ ALBEDO*=.926+.22*ridge+.115*edge*edge*(1.-leather);
  ALBEDO+=vec3(.064,.087,.113)*dust*smoothstep(.73,.96,thread.a);
  ROUGHNESS=mix(thread.b,.27+.16*thread.a,leather);
- AO=thread.a;
+ AO=clamp(thread.a+.095*ridge,.21,1.);
  RIM=.34*(1.-leather);
  RIM_TINT=.55;
  EMISSION=pigment*(.046+.115*edge*edge);

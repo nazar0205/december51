@@ -9,5 +9,5 @@ void fragment(){
  ALBEDO=snow?vec3(.67,.745,.87)*(.37+.62*dirt):vec3(.34,.36,.38);
  ROUGHNESS=snow?.76:.19;
  METALLIC=snow?0.:.84;
- EMISSION=snow?vec3(0.):spec*.61;
+ EMISSION=snow?vec3(0.):spec*.43;
 }

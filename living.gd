@@ -326,13 +326,18 @@ func injury(w,dt):
 	w.wound=maxf(0.,w.wound-dt)
 	var root=w.visual
 	if not root.visible:return
-	var jerk=sin(PI*w.wound/.55)
-	var limp=sin(root.phase*TAU)
-	root.pose("Chest",.19+.078*limp-.34*jerk,.25*jerk*w.push,.094*w.push)
-	root.pose("Head",.05-.29*jerk)
+	# The shoulders take the impact first. The head follows as the arm
+	# closes over the injured side. Keep the live gait on the lower body.
+	var t=1.-w.wound/.55
+	var jerk=smoothstep(.0,.18,t)*(1.-smoothstep(.18,.69,t))
+	var brace=smoothstep(.18,.77,t)
+	var limp=sin(root.phase*TAU)*root.weight
+	var bend=.095+.0013*(100-w.hp)
+	root.pose("Chest",bend+.078*limp-.39*jerk,.28*jerk*w.push,(.056+.056*brace)*w.push)
+	root.pose("Head",.065-.32*jerk,.128*w.push*jerk,-.091*w.push*brace)
 	var side="R" if w.push>0 else "L"
-	root.pose("Arm"+side,-.51-.25*jerk,.45*w.push)
-	root.pose("Elbow"+side,-1.47)
+	root.pose("Arm"+side,-.31-.23*brace-.17*jerk,.45*w.push*brace)
+	root.pose("Elbow"+side,-.75-.76*brace)
 
 func walk(w:Walker,dt:float):
 	if w.hp==0:

@@ -55,7 +55,7 @@ func pose(bone,x,y=0.,z=0.):
 func animate(dt,speed,look,clock,distance):
 	var sprint=smoothstep(1.7,3.8,speed)
 	phase=fposmod(phase+dt*speed/((1.37+.68*sprint)*height),1.)
-	weight=move_toward(weight,minf(1.,speed),dt*6.)
+	weight=lerpf(weight,minf(1.,speed),1.-exp(-12.*dt))
 	gaze=lerpf(gaze,look,1.-exp(-7.*dt))
 	if not visible or clock<next_pose:return
 	next_pose=clock+(.16 if distance>31 else (.10 if distance>19 else (.04 if distance>9 else 0.)))
@@ -63,11 +63,11 @@ func animate(dt,speed,look,clock,distance):
 	var talk=clampf(speaking,0.,1.)*(1.-fear)
 	var shiver=cold*(.025+.015*sin(clock*16.))
 	var gesture=sin(clock*4.5+variant)
-	var rise=.955-weight*(.047+.027*cos(2.*TAU*phase))
+	var rise=.955-weight*(.045+.019*cos(2.*TAU*phase))
 	sk.set_bone_pose_position(bones.Hips,Vector3(.019*sin(TAU*phase)*weight,rise,0))
-	pose("Hips",0,-wave*.09)
+	pose("Hips",0,-wave*.09,.03*weight*sin(TAU*phase))
 	pose("Chest",.045+.023*weight+.21*sprint+shiver,.19*wave+.2*gaze+.08*talk*gesture,.025*wave)
-	pose("Head",-.04+.034*sin(2.*clock+phase)+.074*talk*sin(clock*5.)+.08*cold,gaze-.09*wave+.06*talk*gesture)
+	pose("Head",-.04+.034*sin(2.*clock+TAU*phase)+.074*talk*sin(clock*5.)+.08*cold,gaze-.09*wave+.06*talk*gesture)
 	for side in ["L","R"]:
 		var d=1. if side=="L" else -1.
 		var u=fposmod(phase+(.5 if d<0 else 0.),1.)

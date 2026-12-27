@@ -59,7 +59,7 @@ func sample_pose(tag,vel,t):
 	var forward=signf(vel.y)
 	var lateral=-signf(vel.x)
 	var a=TAU*t
-	var wave=cos(a)
+	var wave=cos(a-.105)
 	var bend=.015*sin(a) if idle else .042+.13*float(run)
 	var bounce=0.0 if idle else (.026 if run else .012)*cos(2*a)
 	var drop=0.0 if idle else (.062 if run else .038)*strength+bounce
@@ -84,12 +84,12 @@ func sample_pose(tag,vel,t):
 		var knee=PI-acos(clampf((.444*.444+.419*.419-length3*length3)/(.888*.419),-1,1))
 		var thigh=-atan2(dz,height)-knee*.485
 		var roll=atan2(dx,height)
-		var arm_swing=forward*reach*strength
+		var arm_swing=forward*strength*(.475*cos(TAU*u-.22)+.025*cos(3.*TAU*u))
 		result["Thigh"+side]=Vector3(0,0,0) if idle else Vector3(thigh,0,roll)
 		result["Shin"+side]=Vector3(0 if idle else knee,0,0)
 		result["Foot"+side]=Vector3(0 if idle else -thigh-knee+.32*lift,0,-roll)
 		result["Arm"+side]=Vector3(arm_swing*(1.46 if run else .92)+(.3 if run else .073)+.025*sin(a)*d,0,d*(.045+strength*.09))
-		result["Elbow"+side]=Vector3(-.72 if run else -.12-.18*strength-.06*lift,0,0)
+		result["Elbow"+side]=Vector3(-.72 if run else -.14-.2*strength-.09*lift-.11*maxf(0.,-arm_swing),0,0)
 		result["Hand"+side]=Vector3(.05*sin(a)*d,.1*d,0)
 		result["Tail"+side]=Vector3(0 if idle else thigh*.58+knee*.21+.047*sin(a-.55)*d,d*.04*lift,roll*.52)
 	return result
@@ -99,7 +99,7 @@ func tick(dt,local_speed,turn_rate,travel):
 	var target=local_speed.limit_length(6.)
 	var pivoting=speed<.12 and absf(turn_rate)>.53
 	if pivoting: target=Vector2(clampf(turn_rate*.34,-.65,.65),0)
-	blend=blend.lerp(target,1-exp(-32*dt))
+	blend=blend.lerp(target,1-exp(-21*dt))
 	tree.set("parameters/blend_position",blend)
 	stride=lerpf(.52,.86,clampf((speed-1.35)/1.65,0,1))
 	stride=lerpf(stride,1.32,clampf((speed-3)/3,0,1))

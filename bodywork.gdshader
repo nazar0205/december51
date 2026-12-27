@@ -19,14 +19,15 @@ void vertex(){
 }
 void fragment(){
  ALBEDO=mix(paint,vec3(.105,.079,.065),scuff*.9);
- ROUGHNESS=.28+.53*scuff;
+ ROUGHNESS=.236+.53*scuff;
  METALLIC=.47;
  float fresnel=1.-clamp(dot(NORMAL,VIEW),0.,1.);
- vec3 city=reflect_city(NORMAL,VIEW,mat3(INV_VIEW_MATRIX),1.12);
+ vec3 city=reflect_city(NORMAL,VIEW,mat3(INV_VIEW_MATRIX),1.91);
  vec2 panel=vec2(local.x+local.z,local.y);
  float dust=texture(salt,panel*vec2(.36,.97)).b;
  float filth=(1.-smoothstep(.26,.64,local.y+.23*(dust-.55)))*smoothstep(.28,.76,dust);
  ALBEDO=mix(ALBEDO,vec3(.13,.105,.086),filth*.78);
+ ALBEDO*=.62+.38*smoothstep(.24,1.07,local.y);
  ROUGHNESS+=filth*.26;
- EMISSION=city*(.091+.38*fresnel*fresnel)*(1.-filth)*(1.-scuff*.77);
+ EMISSION=city*(.115+.355*fresnel*fresnel)*(1.-filth)*(1.-scuff*.77);
 }

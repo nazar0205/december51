@@ -99,3 +99,14 @@ func fall_pose(amount,fall,direction):
 		pose("Thigh"+suffix,-amount*(.57+d*.25))
 		pose("Shin"+suffix,amount*(.88+.34*d))
 		pose("Tail"+suffix,-.38*amount)
+
+# Add a spring-driven balance correction on top of the freshly sampled gait.
+func balance(tilt:Vector3):
+	for joint in ["Chest","Head","ArmL","ArmR","ThighL","ThighR"]:
+		var id=bones[joint]
+		var side=1. if joint.ends_with("L") else -1.
+		var rot=Vector3(tilt.z,tilt.x*.33,-tilt.x)
+		if joint=="Head":rot*=-.58
+		elif joint.begins_with("Arm"):rot=Vector3(-tilt.z,side*tilt.x,side*tilt.length()*1.7)
+		elif joint.begins_with("Thigh"):rot*=(-.82 if side*tilt.x>0. else .27)
+		sk.set_bone_pose_rotation(id,sk.get_bone_pose_rotation(id)*Quaternion.from_euler(rot))

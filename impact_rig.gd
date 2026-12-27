@@ -13,11 +13,14 @@ var limit=PackedFloat32Array()
 var pairs=[]
 var query=PhysicsRayQueryParameters3D.new()
 var age=0.
+var stance=PackedVector3Array()
+var active=false
 var actor
 var ids=[]
 var scale_factor=1.
 
-func start(root,impulse):
+func start(root,impulse,brace=false):
+	active=brace
 	actor=root
 	var sk=root.sk
 	age=0.
@@ -35,6 +38,7 @@ func start(root,impulse):
 		var carry=clampf(points[i].y,.14,1.3)
 		velocity.append(impulse*carry+Vector3.UP*.92*carry)
 	before=points.duplicate()
+	if active:stance=points.duplicate()
 	query.collision_mask=1
 	pairs.clear()
 	lengths.clear()
@@ -61,6 +65,14 @@ func advance(dt):
 	for i in points.size():
 		before[i]=points[i]
 		var v=velocity[i]*exp(-dt*.86)+Vector3.DOWN*dt*9.81
+		# Compliant pose motors briefly resist collapse, then yield to the
+		# distance constraints. Anchor the feet until support is lost.
+		if active and age<.42:
+			var target=stance[i]
+			if i!=11 and i!=14:
+				target+=before[0]-stance[0]
+			var strength=(1.-smoothstep(.085,.42,age))
+			v+=((target-points[i])*84.-v*3.1).limit_length(24.)*strength*dt
 		points[i]+=v*dt
 		if v.length_squared()>1. and age<1.1:
 			query.from=before[i]

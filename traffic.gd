@@ -29,6 +29,12 @@ var passages=0
 var horns=0
 var audio_on=DisplayServer.get_name()!="headless"
 var cycle_tick=0
+var reversals=0
+var escapes=0
+var manoeuvres:Array[Vehicle]=[]
+var pedestrians:Array[Vector3]=[]
+const RADIUS=3.8
+const LOCK=acos((1.+LANE/RADIUS)*.5)
 
 class Vehicle:
 	var body:AnimatableBody3D
@@ -61,6 +67,14 @@ class Vehicle:
 	var shift:=0.
 	var indicator:=0
 	var blink_time:=0.
+	var stage:=0
+	var anchor:=0.
+	var angle:=0.
+	var backing:=0.
+	var retry:=0.
+	var clearance_query:PhysicsShapeQueryParameters3D
+	var caution:=0.
+	var blocked_time:=0.
 
 
 func setup(street,p,junction):
@@ -93,6 +107,7 @@ func setup(street,p,junction):
 			c.body.sync_to_physics=false
 			c.body.collision_layer=4
 			c.body.collision_mask=0
+			c.body.set_meta("driver_index",c.index)
 			add_child(c.body)
 			var col=CollisionShape3D.new()
 			col.shape=BoxShape3D.new()
@@ -169,7 +184,25 @@ func obstructed(lane):
 func reroute(c:Vehicle):
 	# A turning service may select the other branch or carry straight on
 	# before committing. Never change destinations while inside the lights.
-	if c.turn==0 or not obstructed(c.planned):return
+	if c.planned<0:return
+	if c.turn==0:
+		if not obstructed(c.planned) and c.blocked_time<4.:return
+		var best=-INF
+		for option in [1,2]:
+			var lane=EXITS[c.lane][option]
+			if obstructed(lane):continue
+			var score=1. if option==1 else .78
+			for v in cars:
+				if v!=c and v.lane==lane and v.s>0. and v.s<42.:score-=1.-v.s/42.
+			if score>best:
+				best=score
+				c.planned=lane
+				c.turn=1 if option==1 else -1
+		if best>-INF:
+			indicate(c,c.turn)
+			detours+=1
+		return
+	if not obstructed(c.planned):return
 	var alternate=EXITS[c.lane][2 if c.turn==1 else 1]
 	if not obstructed(alternate):
 		c.planned=alternate
@@ -253,6 +286,85 @@ func occupied():
 		if c.entry:return true
 	return false
 
+func crash(body,severity):
+	if not body or not body.has_meta("driver_index"):return
+	var driver=cars[body.get_meta("driver_index")]
+	driver.alarm=maxf(driver.alarm,minf(2.4,.4+severity*.14))
+	driver.cruise=maxf(1.6,driver.cruise*(1.-minf(.42,.025*severity)))
+	for v in cars:
+		if v.body.position.distance_squared_to(body.position)<225.:v.caution=4.
+
+# A reserved three-point turn on clear stretches. At full lock the two
+# outside arcs and the reverse arc give exactly two lane widths of offset.
+func reserve(c:Vehicle):
+	if c.entry or c.passing or absf(c.s)<23. or absf(c.s)>124.:return
+	if private_car!=null and private_car.boarding!=null:return
+	for v in cars:
+		if v==c:continue
+		var gap=(v.body.position-c.body.position).dot(c.dir)
+		if v.dir==c.dir and gap> -12. and gap<6.:return
+		if v.dir==-c.dir and gap> -12. and gap<26.:return
+	var center=c.dir*(c.s-2.8)
+	var query=PhysicsShapeQueryParameters3D.new()
+	query.shape=BoxShape3D.new()
+	query.shape.size=Vector3(7.7,1.15,11.8)
+	query.transform=Transform3D(c.body.basis,center+Vector3.UP*.78)
+	query.collision_mask=1|8|2|64
+	if get_world_3d().direct_space_state.intersect_shape(query,1):return
+	c.stage=1
+	c.angle=0.
+	c.anchor=c.s
+	c.backing=0.
+	c.speed=0.
+	c.stop_light=true
+	c.material.set_shader_parameter("braking",1.)
+	indicate(c,-1)
+	manoeuvres.append(c)
+	reversals+=1
+
+func turn_step(c:Vehicle,dt):
+	if c.alarm>0.:
+		c.alarm=maxf(0.,c.alarm-dt)
+		return
+	var angle=c.angle
+	var pos=c.body.position
+	var back=c.backing
+	if c.stage==1:
+		back=minf(2.8,back+dt*1.6)
+		pos-=c.dir*(back-c.backing)
+	else:
+		var end=[0.,0.,LOCK,PI-LOCK,PI][c.stage]
+		angle=minf(end,c.angle+dt*.51)
+		var arc=RADIUS*(-1. if c.stage==3 else 1.)
+		pos+=arc*(c.dir*(sin(angle)-sin(c.angle))+c.lateral*(cos(angle)-cos(c.angle)))
+	var axis=c.dir.rotated(Vector3.UP,angle)
+	var basis=Basis(Vector3.UP,atan2(-axis.x,-axis.z))
+	if c.clearance_query==null:
+		c.clearance_query=PhysicsShapeQueryParameters3D.new()
+		c.clearance_query.shape=c.body.get_child(0).shape
+		c.clearance_query.collision_mask=1|2|4|8|64
+		c.clearance_query.exclude=[c.body.get_rid()]
+	var q=c.clearance_query
+	q.transform=Transform3D(basis,pos+Vector3.UP*.745)
+	if get_world_3d().direct_space_state.intersect_shape(q,1):return
+	c.body.transform=Transform3D(basis,pos)
+	c.angle=angle
+	c.backing=back
+	c.s=pos.dot(c.dir)
+	if c.stage==1 and back>=2.8 or c.stage==2 and angle>=LOCK or c.stage==3 and angle>=PI-LOCK:
+		c.stage+=1
+	elif c.stage==4 and angle>=PI:
+		c.stage=0
+		manoeuvres.erase(c)
+		c.s=-c.s
+		c.turn=0
+		c.planned=-1
+		c.delay=0.
+		c.retry=12.
+		change_lane(c,c.lane^1)
+		indicate(c,0)
+		escapes+=1
+
 func drive(dt:float):
 	cooldown=maxf(0.,cooldown-dt)
 	cycle_tick+=1
@@ -263,8 +375,12 @@ func drive(dt:float):
 		night=lights
 		for v in cars:v.material.set_shader_parameter("lamps",float(night))
 	for c in cars:
+		if c.stage:
+			turn_step(c,dt)
+			continue
+		c.retry=maxf(0.,c.retry-dt)
 		if c.planned<0 and c.s> -28. and c.s<=STOP:plan(c)
-		if not c.entry and c.turn!=0 and c.s<=STOP and cycle_tick%30==c.index%30:reroute(c)
+		if not c.entry and c.planned>=0 and c.s<=STOP and cycle_tick%30==c.index%30:reroute(c)
 		if c.indicator!=0:
 			c.blink_time+=dt
 			if c.blink_time>=.35:
@@ -274,6 +390,11 @@ func drive(dt:float):
 		if c.passing:pass_step(c)
 		var ahead=fposmod(c.lead.s-c.s,2.*LIMIT)-GAP if c.lead!=c else INF
 		var room=ahead
+		if c.lead!=c and c.lead.blocked and ahead>0.:room=maxf(0.,ahead-6.2)
+		for v in manoeuvres:
+			if c.axis!=v.axis:continue
+			var distance=v.anchor*v.dir.dot(c.dir)-c.s
+			if distance>0.:room=minf(room,distance-11.)
 		# Queue offstage until the far end of this lane is free.
 		if c.s>130.:
 			var start=HEADINGS[c.origin]
@@ -296,11 +417,17 @@ func drive(dt:float):
 		# Do not enter with a blocked exit. Keep the centre available to the other street.
 		if not c.entry and c.s<=STOP and c.s> -26.:
 			var exit_s=hero.dot(c.dir)
-			if (danger and exit_s>STOP and exit_s<14.8) or ahead+c.s<10.95:
+			if (danger and exit_s>STOP and (exit_s<ARC or (c.turn==0 and exit_s<14.8))) or ahead+c.s<10.95:
 				room=minf(room,STOP-c.s)
 		var person=longitudinal>0 and longitudinal<17 and danger and (private_car==null or not private_car.occupied)
 		var obstacle=person
 		var obstruction=longitudinal if person else INF
+		for pos in pedestrians:
+			var along=pos.dot(c.dir)-c.s
+			if along>0. and along<20. and absf(pos.dot(c.lateral)-lane_offset)<1.56:
+				obstacle=true
+				obstruction=minf(obstruction,along)
+				room=minf(room,along-3.85)
 		# Project the private sedan onto the approaching lane, including sideways slides.
 		if private_car!=null and absf(private_car.position.dot(c.dir)-c.s)<34.:
 			var relative=private_car.position-c.body.position
@@ -310,7 +437,10 @@ func drive(dt:float):
 			var half_width=2.44*absf(body_axis.dot(c.lateral))+.99*absf(body_axis.dot(c.dir))
 			var road_pos=private_car.position.dot(c.dir)
 			var transverse=private_car.position.dot(c.lateral)
-			var reserved=absf(relative.dot(c.lateral))<1.09+half_width
+			var horizon=clampf((projected-half_length-2.4)/maxf(1.,c.speed-private_car.velocity.dot(c.dir)),0.,1.15)
+			var side_now=relative.dot(c.lateral)
+			var side_next=side_now+private_car.velocity.dot(c.lateral)*horizon
+			var reserved=minf(absf(side_now),absf(side_next))<1.09+half_width or side_now*side_next<0.
 			if not c.passing and c.axis==0 and projected>0. and projected<23.:
 				# Reserve the full curved swept path before the lead bumper reaches the tree.
 				for delta in [-4.,0.,4.]:
@@ -326,7 +456,7 @@ func drive(dt:float):
 				room=minf(room,projected-3.54-half_length)
 				obstacle=true
 				obstruction=minf(obstruction,projected)
-				if not c.entry and c.s<=STOP and projected+c.s<14.+half_length:
+				if not c.entry and c.s<=STOP and projected+c.s<(14. if c.turn==0 else ARC)+half_length:
 					room=minf(room,STOP-c.s)
 		if obstacle:
 			if person:room=minf(room,longitudinal-3.85)
@@ -339,10 +469,19 @@ func drive(dt:float):
 				cooldown=7.
 		else:c.delay=0.
 		c.blocked=obstacle
+		c.blocked_time=c.blocked_time+dt if room<.3 and c.speed<.2 and signal_box.open(c.axis) else 0.
+		if c.delay>3.5+.24*(c.index%4) and c.speed<.1 and c.retry<=0. and c.alarm<=0.:
+			c.retry=1.
+			reserve(c)
+			if c.stage:continue
 		var cruise=c.cruise*(1.-.33*storm)*(.94+.06*daylight)
+		if c.caution>0.:
+			c.caution=maxf(0.,c.caution-dt)
+			cruise*=.64
 		if c.turn!=0 and absf(c.s)<8.:cruise=minf(cruise,5.6)
 		var target=minf(cruise,sqrt(2.*4.2*maxf(0.,room)))
 		if c.alarm>0.:
+			c.caution=2.8
 			c.alarm=maxf(0.,c.alarm-dt)
 			target=0.
 		if c.speed<.2 and room<1.:queued+=1

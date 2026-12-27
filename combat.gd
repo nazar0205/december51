@@ -66,6 +66,7 @@ func setup(scene):
 	world=scene
 	p=scene.player
 	city=scene.city
+	city.provoked.connect(retaliate)
 	cam=p.arm.get_child(0)
 	# Prepare the wrist mesh once while the initial menu loads.
 	grip.close(p.skeleton)
@@ -388,6 +389,8 @@ func cover():
 func panic(pos,radius):
 	for w in city.walkers:
 		if w.hp==0 or w.engaged or w.recovery>0. or w.visual.position.distance_squared_to(pos)>radius*radius:continue
+		w.danger=pos
+		w.alert_until=city.time+5.
 		city.frighten(w,4.)
 		if not w.in_road and absf(w.s)>8.:
 			var away=signf((w.visual.position-pos).dot(w.axis))
@@ -573,6 +576,17 @@ func damage(w,amount,shot=false):
 		city.busy_rigs+=1
 	refresh()
 
+func retaliate(w):
+	if not allowed() or down>0. or foes.size()>=2 or w.engaged or w.hp<45:return
+	if ray(w.visual.position+W,p.position+W):return
+	if not active:
+		active=true
+		grip.close(p.skeleton)
+		blend=0.
+	idle=2.1
+	enlist(w,0)
+	tell("Эй, полегче!")
+
 func enlist(w,i):
 	city.leave_chat(w)
 	w.engaged=true
@@ -624,7 +638,12 @@ func tactics(f):
 		f.goal=pos-dir*3.
 	elif not f.ranged:
 		f.state="approach"
-		if gap>1.14:f.goal=p.position-dir*1.03
+		if gap>1.14:
+			var lead=p.velocity.slide(W).limit_length(4.)*clampf((gap-1.14)*.17,0.,.42)
+			f.goal=p.position+lead-dir*1.03
+		if gap<2.6 and (f.energy<.28 or (block and f.clock>.43)):
+			f.state="circle"
+			f.goal=pos+dir.cross(W)*(1. if (f.swings+f.w.index)%2 else -1.)-dir*.24
 	elif f.linger>0.:
 		f.state="hide"
 		f.goal=f.shelter
@@ -670,7 +689,7 @@ func enemy(f,dt):
 	var step=(f.goal-pos).slide(W).limit_length(dt*(3.52 if f.state=="retreat" else 2.64))
 	if f.stun>0. or (not f.ranged and gap<1.12 and f.state!="retreat"):step=Vector3.ZERO
 	if step.length_squared()>.00001 and not ray(pos+W*.74,pos+W*.74+step.normalized()*.38):
-		actor.position+=step
+		city.sweep(w,step)
 	var dir=(p.position-pos).slide(W).normalized()
 	var heading=dir if step.length()<.001 else step.normalized()
 	actor.rotation.y=rotate_toward(actor.rotation.y,atan2(-heading.x,-heading.z),dt*8.)

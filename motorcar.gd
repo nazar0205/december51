@@ -1,4 +1,5 @@
 extends CharacterBody3D
+signal collision_alert(body,severity)
 var dynamics=preload("res://chassis.gd").new()
 var shell=preload("res://Ashford48.glb").instantiate()
 var wheels=[]
@@ -238,6 +239,7 @@ func drive(dt,turn,gas,brake,hand):
 		var severity=maxf(0.,-velocity.dot(n))
 		if severity>2.7 and crash_delay<=0.:
 			impacts+=1
+			collision_alert.emit(hit.get_collider(),severity)
 			crash_delay=.43
 			var key="front" if n.dot(basis.z)>0. else "rear"
 			if absf(n.dot(basis.x))>.71:key="flank_l" if n.dot(basis.x)>0. else "flank_r"

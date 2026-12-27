@@ -40,6 +40,7 @@ func setup(owner_scene):
 	car.position=Vector3(3.55,0,10.97)
 	car.setup(scene.street)
 	scene.city.traffic.private_car=car
+	car.collision_alert.connect(scene.city.traffic.crash)
 	scene.city.private_car=car
 	hud=scene.pad
 	add_button("enter","Сесть",Vector2(-150,-206))

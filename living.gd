@@ -43,6 +43,10 @@ class Walker:
 	var spin:=Vector3.ZERO
 	var drift:=Vector3.ZERO
 	var stalled:=0.
+	var yield_car:=false
+	var stride:=0.
+	var bypass_until:=0.
+	var bypass:=0.
 	var avoid_until:=0.
 	var escape_side:=1.
 	var danger:=Vector3.ZERO
@@ -109,7 +113,7 @@ func setup(street,p):
 		w.index=i
 		w.random.seed=195107+i*119
 		w.style=(i/4+i)%4
-		w.probe.collision_mask=1
+		w.probe.collision_mask=13
 		w.goal=w.random.randf_range(32.,END)
 		w.line=i%4
 		w.axis=Vector3.BACK if w.line<2 else Vector3.RIGHT
@@ -132,7 +136,7 @@ func setup(street,p):
 		w.visual.rotation.y=atan2(-heading.x,-heading.z)
 		w.body=CharacterBody3D.new()
 		w.body.collision_layer=64
-		w.body.collision_mask=9
+		w.body.collision_mask=13
 		w.body.motion_mode=CharacterBody3D.MOTION_MODE_FLOATING
 		var shape=CollisionShape3D.new()
 		shape.shape=CapsuleShape3D.new()
@@ -207,23 +211,38 @@ func choose_route(w:Walker):
 	w.blocked_corner=false
 	turns+=1
 
-func avoid_obstacle(w:Walker,direction):
-	w.obstacle=0.
+# Sample both shoulders, including the near edge of a parked bumper.
+func clear_strip(w:Walker,base,direction,length):
 	var space=get_world_3d().direct_space_state
-	var base=w.visual.position+Vector3.UP*.75
-	w.probe.from=base
-	w.probe.to=base+direction*1.35
-	if space.intersect_ray(w.probe).is_empty():return
-	for side in [1.,-1.]:
-		var move=w.lateral*(side*.66*w.sign_dir-w.shift)
-		w.probe.from=base+move
-		w.probe.to=base+move+direction*1.65
-		if space.intersect_ray(w.probe).is_empty():
-			w.obstacle=side*.66*w.sign_dir
+	for offset in [0.,-.31,.31]:
+		w.probe.from=base+w.lateral*offset
+		w.probe.to=w.probe.from+direction*length
+		if not space.intersect_ray(w.probe).is_empty():return false
+	return true
+
+func avoid_obstacle(w:Walker,direction):
+	w.yield_car=false
+	w.obstacle=w.bypass if time<w.bypass_until else 0.
+	var base=w.visual.position+Vector3.UP*.78
+	var center=base-w.lateral*w.shift
+	var reach=clampf(.96+.52*w.speed,1.42,2.72)
+	if clear_strip(w,center,direction,reach) and clear_strip(w,base,direction,reach):return
+	# Keep one side until clear. Never sidestep into the traffic lane.
+	var first=signf(w.bypass) if time<w.bypass_until else signf(w.lane)
+	for side in [first,-first]:
+		for width in [.68,1.08]:
+			var offset=side*width
+			var edge=center+w.lateral*offset
+			if absf(edge.dot(w.lateral))<5.14:continue
+			if not clear_strip(w,edge,direction,reach+.35):continue
+			w.bypass=offset
+			w.obstacle=offset
+			w.bypass_until=time+.85
+			w.yield_car=absf(w.shift-offset)>.22
 			detours+=1
 			return
+	w.yield_car=true
 	w.clearance=0.
-	if w.s*w.sign_dir>11.:w.goal=absf(w.s)
 
 # Priority selector: immediate danger, failed plan, social response, normal itinerary.
 # The same observation may lead to flight or confrontation depending on temperament.
@@ -292,8 +311,10 @@ func think(w:Walker):
 	w.clearance=100.
 	w.leader=-1
 	w.blocked_corner=false
-	if absf(w.s)>9. and w.visual.visible:avoid_obstacle(w,direction)
-	else:w.obstacle=0.
+	if w.visual.visible:avoid_obstacle(w,direction)
+	else:
+		w.obstacle=0.
+		w.yield_car=false
 	for other in walkers:
 		if other==w or other.hp==0 or other.engaged or other.recovery>0.:continue
 		if other.line==w.line:
@@ -499,7 +520,7 @@ func walk(w:Walker,dt:float):
 		elif not w.in_road and forward>0. and forward<1.22 and absf(side)<.63:
 			target=0.
 	var urgency=1.65
-	if private_car!=null and private_car.occupied and dist<13.:
+	if private_car!=null and private_car.occupied and private_car.velocity.length_squared()>.16 and dist<13.:
 		var rel=w.visual.position-private_car.position
 		var forward=-private_car.basis.z
 		if private_car.velocity.dot(forward)<0:forward=-forward
@@ -518,6 +539,13 @@ func walk(w:Walker,dt:float):
 	if w.hp<100:
 		target*=.69+.14*cos(TAU*w.visual.phase)
 		if w.wound>.25:target=0.
+	if time<w.bypass_until:
+		shift=w.bypass
+		urgency=maxf(urgency,2.3)
+	if w.yield_car:
+		if time>=w.bypass_until:shift=w.shift
+		target=0.
+		w.speed=0.
 	w.shift=move_toward(w.shift,shift,dt*urgency)
 	w.speed=move_toward(w.speed,target,dt*4.3)
 	var travel=w.speed*dt
@@ -527,7 +555,7 @@ func walk(w:Walker,dt:float):
 		if ahead.hp>0 and ahead.line==w.line and ahead.sign_dir==w.sign_dir and ahead.recovery<=0.:
 			var gap=(ahead.s-w.s)*w.sign_dir
 			if gap>0.:travel=minf(travel,maxf(0.,gap-.61))
-	if not w.in_road and progress<=-CURB and progress+travel> -CURB:
+	if not w.in_road and progress<0. and progress+travel> -CURB:
 		if junction.stage==junction.WALK:w.in_road=true
 		else:
 			travel=maxf(0.,-CURB-progress)
@@ -542,19 +570,24 @@ func walk(w:Walker,dt:float):
 	if not wish.is_equal_approx(from):
 		sweep(w,wish-from)
 		if w.s*w.sign_dir< -CURB-.01:w.in_road=false
-	if not w.in_road and absf(w.s)>9. and w.wait<=0. and w.partner<0 and (w.visual.position-from).dot(w.axis)*w.sign_dir<dt*.11:
+	var actual=(w.visual.position-from).slide(Vector3.UP)
+	travel=minf(actual.length(),dt*3.5) if not stepping else 0.
+	w.stride=travel/maxf(dt,.00001)
+	if not w.in_road and (absf(w.s)>9. or w.yield_car) and w.wait<=0. and w.partner<0 and (w.visual.position-from).dot(w.axis)*w.sign_dir<dt*.11:
 		w.stalled+=dt
 		if w.stalled>1.1 and w.avoid_until<=time:
 			w.escape_side=-w.escape_side
 			w.avoid_until=time+1.15
 			replans+=1
-			if w.stalled>3.4:
+			if w.stalled>3.4 or w.yield_car and w.stalled>1.8:
 				reverse_route(w)
+				w.bypass_until=0.
+				w.yield_car=false
 				w.stalled=0.
 	else:w.stalled=0.
 	if w.visual.visible!=(dist<radius):w.visual.visible=dist<radius
 	if not w.visual.visible:return
-	var heading=w.axis*w.sign_dir
+	var heading=actual.normalized() if w.stride>.24 else w.axis*w.sign_dir
 	var angle=atan2(-heading.x,-heading.z)
 	if w.wait>.2 and absf(w.s)<END:angle+=w.look*.74
 	if w.intent=="protest":
@@ -573,9 +606,9 @@ func walk(w:Walker,dt:float):
 			w.visual.next_pose=0.
 			w.spin-=dt*(w.lean*96.+w.spin*12.)
 			w.lean=(w.lean+w.spin*dt).limit_length(.46)
-			w.visual.animate(dt,w.speed,w.look,time,dist)
+			w.visual.animate(dt,w.stride,w.look,time,dist)
 			w.visual.balance(w.visual.basis.inverse()*w.lean)
-		else:w.visual.animate(dt,w.speed,w.look,time,dist)
+		else:w.visual.animate(dt,w.stride,w.look,time,dist)
 		if w.hp<100 and (w.wound>0. or dist<14. or frame%4==w.index%4):injury(w,dt)
 	w.next_step-=travel
 	if w.next_step<=0.:

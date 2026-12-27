@@ -6,7 +6,7 @@ const WOOD="614334"
 const BRICK=["854f41","70463e","916052","67504a","826958"]
 const GLASS=["eabe83","ffce8c","ba8053","394151","263345"]
 const BULBS=["ffc379","ff654c","fff0ac"]
-const SHOPS=["ASHFORD BANK","PINE HOTEL","MILLER & CO.","RIALTO","CAFE","DRUGS","BLUE NOTE","TAILOR","BAKERY","BOOKS"]
+const SHOPS=["БАНК ЭШФОРДА","ОТЕЛЬ СОСНЫ","МИЛЛЕР И К°","РИАЛЬТО","КАФЕ","АПТЕКА","БЛЮЗ","АТЕЛЬЕ","ПЕКАРНЯ","КНИГИ"]
 var district=preload("res://districts.gd").new()
 var batches={}
 var materials={}
@@ -400,7 +400,7 @@ func front(side,z,j):
 		block(base+up*y+out*sign_depth,Vector3(.095,.059,8.1),"cb9e60")
 		if cinema:
 			for i in 32:block(base+up*y+out*1.65+along*(i*.25-3.875),Vector3.ONE*.083,"fff0ac",false,"oval")
-	if cinema:label(base+out*1.61+up*2.83,side,"TONIGHT     •     WESTBOUND",.188)
+	if cinema:label(base+out*1.61+up*2.83,side,"СЕГОДНЯ     •     НА ЗАПАД",.188)
 	block(base+up*1.5-out*.49,Vector3(.16,3,1.73),WOOD,true)
 	for k in [-1,1]:
 		var door=base-out*.38+along*k*.382
@@ -436,8 +436,8 @@ func front(side,z,j):
 					var height=.19+.41*abs(sin(tower*4.12))
 					var b=poster+out*.13+along*(tower-3)*.131
 					block(b+up*(height*.5-.48),Vector3(.03,height,.138),IRON)
-				label(poster+out*.16+up*.53,side,"WESTBOUND",.118)
-				label(poster+out*.16-up*.6,side,"NOW SHOWING",.105)
+				label(poster+out*.16+up*.53,side,"НА ЗАПАД",.118)
+				label(poster+out*.16-up*.6,side,"В ПРОКАТЕ",.105)
 		for i in (0 if cinema else 6):
 			var display=shop-out*rng.randf_range(.27,.75)+up*.59+along*(i*.436-1.08)
 			if index==8:
@@ -527,7 +527,7 @@ func prop(p,i):
 				for a in [-.32,0,.32]:
 					block(p+Vector3(a,1.26,k*.516),Vector3(.035,1.53,.036),WOOD)
 					block(p+Vector3(k*.506,1.26,a),Vector3(.032,1.53,.04),WOOD)
-			label(p+up*2.18-Vector3.RIGHT*sign(p.x)*.485,sign(p.x),"TELEPHONE",.118)
+			label(p+up*2.18-Vector3.RIGHT*sign(p.x)*.485,sign(p.x),"ТЕЛЕФОН",.118)
 		3:
 			block(p+up*.56,Vector3(.56,1.12,.62),"26384b",true)
 			block(p+up*1.11,Vector3(.56,.47,.62),"26384b",false,"oval")
@@ -550,7 +550,7 @@ func prop(p,i):
 		7:
 			rod(p,p+up*2.78,.084,IRON)
 			block(p+up*2.46,Vector3(.95,.83,.079),red)
-			label(p+up*2.46+Vector3.BACK*.056,0,"STOP",.306)
+			label(p+up*2.46+Vector3.BACK*.056,0,"СТОП",.306)
 
 func contact_patch(p,w,d):
 	var key="contact"+str(Vector2i(floor(p.x/52),floor(p.z/52)))
@@ -612,7 +612,7 @@ func newsstand(p,side):
 	block(p+up*.48,Vector3(1.02,.96,2.1),WOOD,true)
 	block(p+up*2.15,Vector3(1.44,.32,2.42),"204139")
 	block(p+up*2.36,Vector3(1.53,.13,2.5),SNOW)
-	label(p+up*2.15+out*.735,side,"THE ASHFORD POST",.171)
+	label(p+up*2.15+out*.735,side,"ВЕСТНИК ЭШФОРДА",.171)
 	for k in [-1,1]:
 		block(p+along*k*.96+up*1.41,Vector3(.92,1.22,.095),WOOD)
 	block(p-out*.41+up*1.44,Vector3(.12,1.12,2.06),IRON)
@@ -623,7 +623,7 @@ func newsstand(p,side):
 			block(paper+out*.061+up*(.157-j*.078),Vector3(.016,.034 if j==0 else .015,.255),IRON)
 	for i in 3:
 		block(p+up*1.73+along*(i*.54-.54),Vector3(.16,.42,.394),["834635","c9a268","455b69"][i])
-		label(p+up*1.76+out*.091+along*(i*.54-.54),side,["JAZZ","CITY","SKI"][i],.11)
+		label(p+up*1.76+out*.091+along*(i*.54-.54),side,["ДЖАЗ","ГОРОД","ЛЫЖИ"][i],.11)
 
 func utilities():
 	for side in [-1,1]:
@@ -675,7 +675,7 @@ func civic_square():
 	block(origin+up*1.74+Vector3.BACK*2.79,Vector3(2.64,3.5,.32),WOOD)
 	for j in [-1,1]:
 		block(origin+Vector3(.62*j,2.23,3),Vector3(1.05,1.81,.12),"ba8053")
-	label(origin+Vector3(0,3.5,3.05),0,"ASHFORD   •   1894",.24)
+	label(origin+Vector3(0,3.5,3.05),0,"ЭШФОРД   •   1894",.24)
 	block(origin+up*13.53,Vector3(7,3.14,7),copper,false,"cap")
 	block(origin+up*15.25,Vector3(2.48,.31,2.48),SNOW,false,"round")
 	block(origin+up*15.92,Vector3(1.5,1.15,1.5),"ffce8c",false,"round")
@@ -811,7 +811,7 @@ func facade(base,side,h,index,trim,paint):
 			rod(p,p+up,.041,IRON)
 		detail=false
 	if index in [1,3,5,6]:
-		var word={1:"HOTEL",3:"RIALTO",5:"DRUGS",6:"JAZZ"}[index]
+		var word={1:"ОТЕЛЬ",3:"РИАЛЬТО",5:"АПТЕКА",6:"ДЖАЗ"}[index]
 		var mount=base+out*1.24+along*(-3.27 if index in [1,5] else -3.27*side)+up*6.66
 		var length=word.length()*.68+.51
 		for k in [-1,1]:

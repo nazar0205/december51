@@ -56,8 +56,8 @@ func setup(scene,shop):
 		merchant.position=Vector3(.57,0,-1.98)
 		merchant.rotation.y=PI
 		lamp(Vector3(0,2.1,-.38),3.92,.98)
-		letter("ASHFORD   •   BAKERY",Vector3(0,2.63,-3.),.19)
-		letter("BREAD    15¢                 ROLLS    10¢",Vector3(0,.57,-.104),.14)
+		letter("ПЕКАРНЯ ЭШФОРДА",Vector3(0,2.63,-3.),.19)
+		letter("ХЛЕБ    15¢           БУЛОЧКИ    10¢",Vector3(0,.57,-.104),.14)
 	else:
 		for item in [[-.09,2.29,1.3,.848],[-1.22,2.05,.48,.68],[1.24,2.38,.67,.52]]:
 			var art=MeshInstance3D.new()

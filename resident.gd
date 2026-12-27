@@ -15,6 +15,10 @@ var cold=0.
 var fear=0.
 var sk:Skeleton3D
 var bones={}
+var hem=0.
+var swing=0.
+var last_speed=0.
+var fabric
 var phase=0.
 var weight=0.
 var gaze=0.
@@ -42,8 +46,9 @@ func outfit(i,street):
 	mat.set_shader_parameter("soften",.44 if female else .0)
 	mat.set_shader_parameter("scarf",Color(SCARVES[(i/2)%4]))
 	mat.set_shader_parameter("skin",Color(["c18768","b17b62","dfa781","8d5c43","bb8368"][(i*3+i/5)%5]))
+	fabric=mat
 	mesh.material_override=mat
-	mesh.lod_bias=.57
+	mesh.lod_bias=.86
 	mesh.cast_shadow=0
 	var shadow=street.shade(Vector3.UP*.021,.91,.72)
 	shadow.reparent(self,false)
@@ -52,13 +57,23 @@ func outfit(i,street):
 func pose(bone,x,y=0.,z=0.):
 	sk.set_bone_pose_rotation(bones[bone],Quaternion.from_euler(Vector3(x,y,z)))
 
+func talk_amount(clock):
+	return speaking*(.5+.5*sin(clock*19.+variant))*(1.-fear)
+
 func animate(dt,speed,look,clock,distance):
+	# Damped coat response to starting, stopping and changes of direction.
+	swing+=clampf(speed-last_speed,-2.,2.)*.48
+	last_speed=speed
+	swing-=minf(dt,.032)*(65.*hem+9.*swing)
+	hem=clampf(hem+minf(dt,.032)*swing,-.19,.19)
 	var sprint=smoothstep(1.7,3.8,speed)
 	phase=fposmod(phase+dt*speed/((1.37+.68*sprint)*height),1.)
 	weight=lerpf(weight,minf(1.,speed),1.-exp(-12.*dt))
 	gaze=lerpf(gaze,look,1.-exp(-7.*dt))
 	if not visible or clock<next_pose:return
 	next_pose=clock+(.16 if distance>31 else (.10 if distance>19 else (.04 if distance>9 else 0.)))
+	if distance<13.:
+		fabric.set_shader_parameter("expression",Vector2(talk_amount(clock),fear))
 	var wave=cos(TAU*phase)*weight
 	var talk=clampf(speaking,0.,1.)*(1.-fear)
 	var shiver=cold*(.025+.015*sin(clock*16.))
@@ -83,7 +98,7 @@ func animate(dt,speed,look,clock,distance):
 		var signal_strength=talk*(.5+.5*gesture*d)
 		pose("Arm"+side,.11+(.35+.42*sprint)*wave*d-.31*signal_strength-.46*fear,0,(.082+.17*signal_strength+.26*fear)*d)
 		pose("Elbow"+side,-.23-.13*weight-.74*signal_strength-.57*fear-.42*sprint-.21*cold)
-		pose("Tail"+side,thigh*.56+knee*.21,0,.025*d)
+		pose("Tail"+side,thigh*.52+knee*.21+hem,hem*gaze,.025*d+.15*hem*d)
 
 func fall_pose(amount,fall,direction):
 	# Lower the pelvis as the torso rolls; keep the contact shadow on the street.

@@ -12,7 +12,9 @@ void vertex(){
  local=VERTEX; local.y+=step(.5,MODEL_MATRIX[3].y)*.81;
  float dent=front*smoothstep(1.43,2.4,-VERTEX.z)+rear*smoothstep(1.43,2.4,VERTEX.z);
  float flank=(VERTEX.x<0.?flank_l:flank_r)*smoothstep(.64,.89,abs(VERTEX.x))*(1.-smoothstep(.4,1.8,abs(VERTEX.z)));
- VERTEX.x-=sign(VERTEX.x)*flank*.156;
+ float crease=sin(VERTEX.y*32.+VERTEX.z*6.)*sin(VERTEX.z*17.);
+ VERTEX.x-=sign(VERTEX.x)*flank*(.156+.026*crease);
+ NORMAL=normalize(NORMAL+vec3(dent*.24*crease,flank*.26*crease,dent*.08));
  scuff=max(dent,flank);
  VERTEX.z-=sign(VERTEX.z)*dent*.34;
  VERTEX.y+=dent*.072*sin(15.*VERTEX.x+10.*VERTEX.y);
@@ -30,6 +32,8 @@ void fragment(){
  ALBEDO*=.62+.38*smoothstep(.24,1.07,local.y);
  float salt_line=smoothstep(.54,.74,dust)*(1.-smoothstep(.34,.84,local.y));
  ALBEDO=mix(ALBEDO,vec3(.39,.364,.31),salt_line*.34);
+ float scrape=scuff*smoothstep(.57,.74,texture(salt,panel*vec2(.47,6.4)).r);
+ ALBEDO=mix(ALBEDO,vec3(.39,.36,.33),scrape);
  ROUGHNESS+=filth*.26+salt_line*.14;
  CLEARCOAT=.44*(1.-scuff)*(1.-filth);
  CLEARCOAT_ROUGHNESS=.26;

@@ -26,7 +26,7 @@ func run():
 	scene.cfg.set_value("video","Масштаб",3)
 	scene.apply()
 	for i in 420:scene.adapt_resolution(.04)
-	verify(is_equal_approx(root.scaling_3d_scale,.6),"adaptive lower bound")
+	verify(is_equal_approx(root.scaling_3d_scale,.8),"adaptive lower bound")
 	for i in 3200:scene.adapt_resolution(1./60)
 	verify(is_equal_approx(root.scaling_3d_scale,1.),"adaptive recovery")
 	for x in [0,6]:

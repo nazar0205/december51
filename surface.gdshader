@@ -7,8 +7,8 @@ uniform sampler2D district_light : repeat_disable,filter_linear;
 uniform sampler2D spill : repeat_disable,filter_linear;
 
 uniform sampler2D relief : repeat_enable,filter_linear_mipmap_anisotropic;
-uniform sampler2D flecks : repeat_enable,filter_linear_mipmap;
-uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
+uniform sampler2D flecks : repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D grain : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform vec3 tint : source_color;
 varying vec3 pos;
 varying vec3 norm;
@@ -45,7 +45,8 @@ void fragment(){
  vec3 bump=vec3(detail.rg-.5,0.);
  if(wall)bump=east?bump.zyx:bump;
  else bump=bump.xzy;
- NORMAL=normalize(NORMAL+(mat3(VIEW_MATRIX)*bump)*(kind==1?.89:.36));
+ grit=mix(grit,.5,.18+.31*smoothstep(8.,32.,length(VERTEX)));
+ NORMAL=normalize(NORMAL+(mat3(VIEW_MATRIX)*bump)*(kind==1?.68:.24));
  vec3 base_color=tint;
  if(kind==1){
   base_color=COLOR.rgb;

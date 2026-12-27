@@ -4,6 +4,7 @@ var life=preload("res://household.gd").new()
 var street=preload("res://street.gd").new()
 var driving=preload("res://drive.gd").new()
 var city=preload("res://living.gd").new()
+var quarters=preload("res://quarters.gd").new()
 var player=preload("res://player.gd").new()
 var foot_shadow:MeshInstance3D
 var winter=preload("res://winter.gd").new()
@@ -23,7 +24,7 @@ var held_time=0.
 var holding=false
 var run_finger=-1
 var sound=preload("res://ambience.gd").new()
-var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["60%","80%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"],"Время":["Рассвет","Авто","День","Закат","Ночь"],"Погода":preload("res://almanac.gd").SKY}
+var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["70%","90%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"],"Время":["Рассвет","Авто","День","Закат","Ночь"],"Погода":preload("res://almanac.gd").SKY}
 var adaptive=false
 var sample_time=0.0
 var sample_frames=0
@@ -51,6 +52,9 @@ func _ready():
 	player.footfall.connect(sound.step)
 	add_child(city)
 	city.setup(street,player)
+	quarters.process_mode=Node.PROCESS_MODE_PAUSABLE
+	add_child(quarters)
+	quarters.setup(self)
 	var ui=CanvasLayer.new()
 	add_child(ui)
 	ui.add_child(pad)
@@ -97,7 +101,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     HANDCRAFTED WORLD     •     009.4"
+	sub.text="ЭШФОРД     /     ЗИМНИЙ ГОРОД     •     009.5"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -132,7 +136,7 @@ func setting(key):
 func apply():
 	var scale_mode=setting("Масштаб")
 	adaptive=scale_mode==3
-	get_viewport().scaling_3d_scale=[.6,.8,1.0,.8][scale_mode]
+	get_viewport().scaling_3d_scale=[.7,.9,1.0,1.0][scale_mode]
 	sample_time=0.
 	sample_frames=0
 	fast_windows=0
@@ -142,7 +146,7 @@ func apply():
 	winter.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality==3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	winter.sun.directional_shadow_max_distance=[12,15,18,23][quality]
 	get_viewport().mesh_lod_threshold=[3.,2.5,2.,1.4][quality]
-	get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if quality>=2 and RenderingServer.get_current_rendering_method()!="gl_compatibility" else Viewport.SCREEN_SPACE_AA_DISABLED
+	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
 	var env=winter.get_child(0).environment
 	env.glow_enabled=quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
 	env.glow_intensity=.32
@@ -256,7 +260,7 @@ func road_budget(active):
 	winter.get_child(0).environment.glow_enabled=not active and quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
 	winter.snow.amount=[300,510,720,980][level] if setting("Снег")==2 else [180,300,410,510][level]
 	if adaptive:
-		get_viewport().scaling_3d_scale=minf(.7,get_viewport().scaling_3d_scale) if active else .8
+		get_viewport().scaling_3d_scale=minf(.95,get_viewport().scaling_3d_scale) if active else 1.
 		sample_time=0.
 		sample_frames=0
 		fast_windows=0
@@ -274,14 +278,14 @@ func adapt_resolution(dt):
 	# Only trim distant geometry after repeated pressure at the automatic scale floor.
 	if driving.mode==driving.WALK:
 		var base=[3.,2.5,2.,1.4][setting("Качество")]
-		if rate<52. and current<=.66:
+		if rate<52. and current<=.81:
 			get_viewport().mesh_lod_threshold=base+1.15
 			winter.sun.directional_shadow_max_distance=[10,12,14,17][setting("Качество")]
 		elif fast_windows>=3:
 			get_viewport().mesh_lod_threshold=base
 			winter.sun.directional_shadow_max_distance=[12,15,18,23][setting("Качество")]
 	if rate<55.:
-		get_viewport().scaling_3d_scale=maxf(.6,current-(.1 if rate<45. else .05))
+		get_viewport().scaling_3d_scale=maxf(.8,current-(.1 if rate<45. else .05))
 	elif fast_windows>=3:
 		get_viewport().scaling_3d_scale=minf(1.,current+.05)
 		fast_windows=0

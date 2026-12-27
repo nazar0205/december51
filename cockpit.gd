@@ -6,6 +6,7 @@ var pitch=-.126
 var enabled=false
 var trim
 var dash
+var controls=Node3D.new()
 
 func setup(car):
 	view.position=Vector3(-.355,1.347,.029)
@@ -40,10 +41,33 @@ func setup(car):
 	hand.position.y=.034
 	hand.cast_shadow=0
 	needle.add_child(hand)
+	add_child(controls)
+	var nickel=StandardMaterial3D.new()
+	nickel.albedo_color=Color("c4b498")
+	nickel.metallic=.77
+	nickel.roughness=.32
+	var inset=StandardMaterial3D.new()
+	inset.albedo_color=Color("2a1c17")
+	for i in 12:
+		var part=MeshInstance3D.new()
+		part.mesh=BoxMesh.new()
+		part.cast_shadow=0
+		if i<5:
+			part.mesh.size=Vector3(.32,.008,.019)
+			part.position=Vector3(.22,1.05+i*.016,-.586)
+		elif i<10:
+			part.mesh.size=Vector3(.048,.026,.043)
+			part.position=Vector3(.10+.06*(i-5),1.01,-.577)
+		else:
+			part.mesh.size=Vector3(.042,.05,.058)
+			part.position=Vector3(-.004+.45*(i-10),1.076,-.572)
+		part.material_override=inset if i>=10 else nickel
+		controls.add_child(part)
 	instruments(false)
 
 func instruments(on):
 	trim.visible=on
+	controls.visible=on
 	dash.visible=true
 	dash.visibility_range_end=9.
 	needle.visible=on

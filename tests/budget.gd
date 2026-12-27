@@ -22,13 +22,13 @@ func run():
 	verify(scene.winter.sun.directional_shadow_mode==DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,"Ultra two cascades")
 	verify(scene.street.tree_groups.all(func(g):return g.cast_shadow==1),"Ultra tree shadows")
 	for i in 81:scene.adapt_resolution(.025)
-	verify(is_equal_approx(root.scaling_3d_scale,.7),"40 FPS correction")
+	verify(is_equal_approx(root.scaling_3d_scale,.9),"40 FPS correction")
 	for i in 115:scene.adapt_resolution(1./57)
-	verify(is_equal_approx(root.scaling_3d_scale,.7),"57 FPS hysteresis")
+	verify(is_equal_approx(root.scaling_3d_scale,.9),"57 FPS hysteresis")
 	for i in 3:
 		scene.cfg.set_value("video","Масштаб",i)
 		scene.apply()
-		verify(not scene.adaptive and is_equal_approx(root.scaling_3d_scale,[.6,.8,1.][i]),"manual scale "+str(i))
+		verify(not scene.adaptive and is_equal_approx(root.scaling_3d_scale,[.7,.9,1.][i]),"manual scale "+str(i))
 	var banks=0
 	var upright=true
 	for n in scene.street.find_children("*","MeshInstance3D",true,false):

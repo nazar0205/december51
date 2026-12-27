@@ -5,12 +5,12 @@ extends RefCounted
 const X=[-129,-79,-27,27,79,129]
 const Z=[-129,-79,-27,27,79,129]
 const PLAN=[
- ["mill 28 13 3 -2 ASHFORD PAPER","dock 24 11 1 4 FREIGHT No. 7","kiln 32 14 2 0 IRON WORKS","mill 25 12 4 -4 FOREST TEXTILES","depot 31 12 2 -1 UNION TRANSFER","diner 18 10 1 5 THE NIGHT OWL","flats 23 13 4 -4 BREWER COURT","shop 31 11 2 1 WILSON RADIO","chapel 17 14 2 -5 ST LUKE","villa 24 12 2 3 ELM TERRACE","villa 18 11 2 4 CEDAR HOUSE","inn 25 13 3 -2 NORTH LODGE"],
- ["dock 21 14 2 3 COLD STORAGE","kiln 29 12 2 -1 COAL AND COKE","depot 29 12 1 -3 EASTERN RAIL","yard 33 11 2 1 OLSON MOTORS","mill 27 14 3 2 HARBOR PRESS","shop 32 13 2 1 HARDWARE","inn 23 12 5 4 HOTEL WINDSOR","cinema 32 14 3 -1 ORPHEUM","flats 26 11 4 3 LAKE VIEW","villa 20 14 2 -6 MAPLE HOUSE","shop 27 13 2 1 OAK GROCERY","villa 19 12 3 5 PINE RIDGE"],
- ["yard 30 12 1 1 ATLAS TIRES","mill 27 11 2 -3 MARLOW SOAP","flats 28 12 5 -3 UNION COURT","diner 21 13 1 6 BLUE PLATE","shop 23 11 3 4 HARTWELL","-","inn 24 12 4 -4 THE CARLTON","store 23 13 3 5 GRAND ARCADE","store 30 14 4 2 EVERETT AND SONS","cinema 27 12 2 -5 STARLIGHT","chapel 16 13 2 2 FIRST CHURCH","shop 28 12 2 0 BELL FLOWERS"],
- ["depot 25 13 2 -2 POSTAL DEPOT","shop 30 14 3 1 DOYLE AND CO","inn 28 13 4 3 MERCHANTS INN","chapel 20 14 2 -6 TRINITY","shop 21 12 2 -4 LENNY'S BAR","flats 24 13 4 -4 KINGSTON","-","villa 21 12 2 4 ROSE GARDEN","shop 35 14 2 0 PARK PHARMACY","store 28 13 3 4 WINTER MARKET","diner 22 11 1 -3 SUNRISE CAFE","villa 17 14 2 2 OAK VILLA"],
- ["chapel 19 14 2 3 ST MARY","flats 26 12 3 -3 BRIDGE COURT","shop 31 13 3 -2 BOOK EXCHANGE","inn 27 12 5 5 HOTEL MARION","store 34 12 3 1 FIVE AND TEN","shop 30 14 2 -2 FINCH SHOES","diner 23 11 1 3 MILLIE'S","flats 26 12 5 4 WESTFIELD","villa 23 13 2 -5 CHESTNUT","chapel 18 12 2 4 HOLY CROSS","villa 22 14 3 2 FERN HOUSE","yard 28 11 1 -2 HILL GARAGE"],
- ["inn 26 11 3 2 UNION ARMS","dock 30 13 2 -1 HUDSON ICE","villa 19 13 2 4 SYCAMORE","shop 29 12 2 -1 GREEN DRUGS","cinema 29 14 3 -2 CAPITOL","depot 26 12 1 4 SOUTH TERMINAL","shop 33 12 3 0 RIVERSIDE BAR","yard 24 14 1 -4 FLETCHER AUTO","flats 30 11 4 -3 BROOKLYN COURT","villa 22 13 2 6 HAWTHORN","villa 20 12 2 -4 MEADOW HOUSE","inn 27 14 4 1 LAKESIDE HOTEL"]
+ ["mill 28 13 3 -2 БУМАГА ЭШФОРДА","dock 24 11 1 4 СКЛАД № 7","kiln 32 14 2 0 ЛИТЕЙНЫЙ ЗАВОД","mill 25 12 4 -4 ЛЕСНАЯ ФАБРИКА","depot 31 12 2 -1 СОЮЗТРАНС","diner 18 10 1 5 НОЧНАЯ СОВА","flats 23 13 4 -4 ДВОР ПИВОВАРА","shop 31 11 2 1 РАДИО УИЛСОНА","chapel 17 14 2 -5 СВЯТОЙ ЛУКА","villa 24 12 2 3 ТЕРРАСА ВЯЗОВ","villa 18 11 2 4 КЕДРОВЫЙ ДОМ","inn 25 13 3 -2 СЕВЕРНЫЙ ПРИЮТ"],
+ ["dock 21 14 2 3 ХЛАДОКОМБИНАТ","kiln 29 12 2 -1 УГОЛЬ И КОКС","depot 29 12 1 -3 ВОСТОЧНАЯ Ж. Д.","yard 33 11 2 1 МОТОРЫ ОЛСОНА","mill 27 14 3 2 ПОРТОВАЯ ПЕЧАТЬ","shop 32 13 2 1 СКОБЯНАЯ ЛАВКА","inn 23 12 5 4 ОТЕЛЬ ВИНДЗОР","cinema 32 14 3 -1 ОРФЕЙ","flats 26 11 4 3 ОЗЁРНЫЙ ДОМ","villa 20 14 2 -6 КЛЕНОВЫЙ ДОМ","shop 27 13 2 1 БАКАЛЕЯ У ДУБА","villa 19 12 3 5 СОСНОВЫЙ ХОЛМ"],
+ ["yard 30 12 1 1 ШИНЫ АТЛАС","mill 27 11 2 -3 МЫЛО МАРЛОУ","flats 28 12 5 -3 СОЮЗНЫЙ ДВОР","diner 21 13 1 6 СИНЯЯ ТАРЕЛКА","shop 23 11 3 4 ХАРТВЕЛЛ","-","inn 24 12 4 -4 КАРЛТОН","store 23 13 3 5 БОЛЬШОЙ ПАССАЖ","store 30 14 4 2 ЭВЕРЕТТ И СЫНОВЬЯ","cinema 27 12 2 -5 ЗВЕЗДА","chapel 16 13 2 2 ПЕРВАЯ ЦЕРКОВЬ","shop 28 12 2 0 ЦВЕТЫ БЕЛЛА"],
+ ["depot 25 13 2 -2 ПОЧТАМТ","shop 30 14 3 1 ДОЙЛ И К°","inn 28 13 4 3 КУПЕЧЕСКИЙ ДВОР","chapel 20 14 2 -6 ТРОИЦА","shop 21 12 2 -4 БАР ЛЕННИ","flats 24 13 4 -4 КИНГСТОН","-","villa 21 12 2 4 РОЗОВЫЙ САД","shop 35 14 2 0 АПТЕКА У ПАРКА","store 28 13 3 4 ЗИМНИЙ РЫНОК","diner 22 11 1 -3 КАФЕ РАССВЕТ","villa 17 14 2 2 ДУБОВАЯ ВИЛЛА"],
+ ["chapel 19 14 2 3 СВЯТАЯ МАРИЯ","flats 26 12 3 -3 ДВОР У МОСТА","shop 31 13 3 -2 БУКИНИСТ","inn 27 12 5 5 ОТЕЛЬ МАРИОН","store 34 12 3 1 ПЯТЬ И ДЕСЯТЬ","shop 30 14 2 -2 ОБУВЬ ФИНЧА","diner 23 11 1 3 У МИЛЛИ","flats 26 12 5 4 ВЕСТФИЛД","villa 23 13 2 -5 КАШТАН","chapel 18 12 2 4 СВЯТОЙ КРЕСТ","villa 22 14 3 2 ПАПОРОТНИК","yard 28 11 1 -2 ГАРАЖ НА ХОЛМЕ"],
+ ["inn 26 11 3 2 ОТЕЛЬ СОЮЗ","dock 30 13 2 -1 ЛЁД ГУДЗОНА","villa 19 13 2 4 ПЛАТАН","shop 29 12 2 -1 АПТЕКА ГРИНА","cinema 29 14 3 -2 КАПИТОЛИЙ","depot 26 12 1 4 ЮЖНЫЙ ВОКЗАЛ","shop 33 12 3 0 БАР У РЕКИ","yard 24 14 1 -4 АВТО ФЛЕТЧЕРА","flats 30 11 4 -3 БРУКЛИНСКИЙ ДВОР","villa 22 13 2 6 БОЯРЫШНИК","villa 20 12 2 -4 ЛУГОВОЙ ДОМ","inn 27 14 4 1 ОТЕЛЬ У ОЗЕРА"]
 ]
 const METAL="243041"
 const SNOW="dae5ee"
@@ -25,10 +25,12 @@ var plots=[]
 var pools=[]
 var names=[]
 var paths=[]
+var doors=[]
 var terraces=[]
 
 func build(street):
 	s=street
+	decorate()
 	cut_throughs()
 	for row in 6:
 		for col in 6:
@@ -149,6 +151,11 @@ func building(p,n,w,d,floors,kind,title):
 	var roof=p+UP*h
 	var factory=kind in ["mill","dock","yard","kiln","depot"]
 	var home=kind in ["villa","chapel","flats"]
+	if kind in ["shop","store","inn","cinema","diner","yard"]:
+		var door=front+n*.46
+		var mid=front+n*1.47
+		var side=R*minf(8.,w*.38)*(1. if id%2 else -1.)
+		doors.append({"door":door,"path":[mid-side,mid,door,mid,mid+side],"guest":null,"opens":6 if kind=="diner" else 9,"closes":23 if kind in ["inn","cinema","diner"] else 19})
 	var width=minf(w*.74,13.4)
 	shell(p,w,h,d,STONE if kind=="store" else wall)
 	s.block(roof+UP*.11,Vector3(w+.43,.23,d+.45),SNOW)
@@ -240,7 +247,7 @@ func building(p,n,w,d,floors,kind,title):
 					s.rod(base,base+UP*7.,4.11,STONE)
 					s.block(base+UP*7.61,Vector3(4.36,1.33,4.36),SNOW,false,"cap")
 			elif kind=="depot":roof_pitch(roof,w,d,.27)
-			else:signboard(roof+UP*1.18+n*d*.39,n,"SERVICE",8.,1.72,"aa3527")
+			else:signboard(roof+UP*1.18+n*d*.39,n,"СЕРВИС",8.,1.72,"aa3527")
 		"cinema","inn","store":
 			var rise=4.+id%3
 			s.block(roof+UP*rise*.5,Vector3(w*.55,rise,d*.73),wall)
@@ -249,7 +256,7 @@ func building(p,n,w,d,floors,kind,title):
 			if kind=="cinema":
 				var blade=front-R*w*.31+n*.61
 				s.block(blade+UP*7.36,Vector3(2.27,7.8,1.45),paint)
-				for j in title.length():
+				for j in mini(9,title.length()):
 					var letter=s.label(blade+UP*(10.5-j*.76)+n*.76,0,title[j],.64)
 					letter.rotation.y=atan2(n.x,n.z)
 				for k in [-1,1]:s.rod(blade+UP*3.63+R*k+n*.74,blade+UP*11.14+R*k+n*.74,.084,"ff654c")
@@ -264,7 +271,7 @@ func building(p,n,w,d,floors,kind,title):
 			if kind=="diner":
 				for k in [-1,1]:s.block(p+R*w*.5*k+UP*1.8,Vector3(1.76,3.6,d*.78),"c0c7ca",true,"round")
 				for y in [3.58,3.83]:s.block(front+UP*y+n*.17,Vector3(w,.11,.31),"ff654c")
-				signboard(roof+UP*1.54+n*d*.32,n,"E A T",5.5,1.78,paint)
+				signboard(roof+UP*1.54+n*d*.32,n,"ОБЕДЫ",5.5,1.78,paint)
 		"flats":
 			tank(roof+R*w*.22,1.45)
 			var a=front-R*w*.34+n*.91
@@ -486,3 +493,66 @@ func skyline(roof,n,w,d,kind):
 		for k in [-1,0,1]:
 			s.block(a+UP*height*.51+R*k*1.18+n*2.,Vector3(.73,height*.68,.18),METAL)
 		for j in 3:s.block(a+UP*(height+.44*j),Vector3(4.6-.77*j,.55,4.27-.77*j),SNOW if j==2 else METAL)
+
+const AVENUES=["Литейная","Вокзальная","Центральная","Кленовый проспект","Сосновая",
+	"Портовая","Театральная","Ратушная","Торговая","Озёрная"]
+const INKS=["9c422f","315372","883747","956238","225249","2a585f","652e49","354862","993e33","426674"]
+
+# Elevated decorations leave the road and both pavement lanes unobstructed.
+func decorate():
+	for i in 10:
+		var along=B if i<5 else R
+		var across=R if i<5 else B
+		var center=across*preload("res://chassis.gd").SPINES[i%5]
+		var ink=INKS[i]
+		var rot=Basis(UP,0. if i<5 else PI*.5)
+		for j in 6:
+			var p=center+along*(X[j]+(i*5+j*3)%9-4)+UP*(5.6+.15*(j%3))
+			var hook=p+UP*.83
+			for side in [-1,1]:
+				var foot=p+across*side*5.77
+				if i!=2 and i!=7:
+					s.rod(foot.slide(UP),foot+UP*1.1,.087,METAL)
+					s.block(foot+UP*1.12,Vector3.ONE*.15,s.BULBS[i%3],false,"oval")
+				s.rod(foot+UP*1.04,hook,.035,METAL)
+			var board=p+UP*.56
+			s.block(board,Vector3(3.24,.49,.09),ink,false,"box",rot)
+			for side in [-1,1]:
+				var tag=s.label(board+along*.06*side,0,AVENUES[i].to_upper(),.267)
+				tag.rotation.y=atan2(along.x*side,along.z*side)
+				tag.visibility_range_end=32.
+			for side in [-1,1]:
+				var at=p+across*side*2.85
+				s.rod(at+UP*.94,at+UP*.21,.034,METAL)
+				match i:
+					0: # factory chevrons
+						for k in 3:
+							s.block(at+across*(k-1)*.32,Vector3(.17,.61,.09),ink if k!=1 else STONE,false,"box",rot*Basis(B,.43))
+					1: # station clock
+						s.block(at,Vector3(.96,.96,.15),STONE,false,"oval",rot)
+						for d in [-1,1]:
+							var c=at+along*d*.09
+							s.rod(c,c+UP*.36,.055,METAL)
+							s.rod(c,c+across*.23-UP*.12,.063,METAL)
+					2:wreath(at,.54)
+					3: # copper leaves
+						for k in [-1,0,1]:
+							s.block(at+across*k*.24,Vector3(.31,.67,.1),ink,false,"oval",rot*Basis(B,-k*.68))
+					4:
+						for k in 3:s.block(at+UP*(k*.22-.24),Vector3(.85-k*.19,.48,.85-k*.19),ink,false,"cap")
+					5: # anchor
+						s.rod(at+UP*.34,at-UP*.4,.086,ink)
+						for d in [-1,1]:s.rod(at-UP*.4,at+across*.4*d,.083,ink)
+					6:
+						for k in 4:s.rod(at,at+rot*Basis(B,PI*.5*k)*UP*.49,.083,s.BULBS[0])
+						s.block(at,Vector3(.44,.44,.12),ink,false,"box",rot*Basis(B,.78))
+					7:
+						s.block(at,Vector3(.56,.94,.13),ink,false,"box",rot)
+						s.block(at,Vector3(.38,.38,.16),STONE,false,"box",rot*Basis(B,.78))
+					8:
+						for k in 5:s.block(at+across*(k-2)*.21,Vector3(.2,.48,.16),ink if k%2 else SNOW,false,"box",rot)
+					9:
+						for k in 3:
+							var c=at+UP*(k-1)*.2
+							s.rod(c-across*.47,c+UP*.1,.058,ink)
+							s.rod(c+UP*.1,c+across*.47,.058,ink)

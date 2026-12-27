@@ -92,6 +92,7 @@ func district_stop():
 			query.transform=Transform3D(Basis.IDENTITY,start.lerp(end,i/3.)+Vector3.UP*.9)
 			if not space.intersect_shape(query,1).is_empty():clear=false
 		if not clear:continue
+		if v.ai.mode!="drive":continue
 		district_van=v
 		roadside_start=start
 		roadside_end=end

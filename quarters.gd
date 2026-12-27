@@ -3,6 +3,8 @@ extends Node3D
 # shopfront, so the turn into a doorway is independent of the street grid.
 var shops=[]
 var locals=[]
+var drivers=[]
+var debris=[]
 var vans=[]
 var town
 var clock
@@ -12,6 +14,7 @@ var tick=0
 var routes=[]
 var previous_zone=Vector3.INF
 var walkers=[]
+var brain=preload("res://city_ai.gd").new()
 var visits=0
 var leisure_count=0
 var activity_clock=0.
@@ -26,9 +29,19 @@ func setup(scene):
 	build_routes()
 	clock=scene.winter.calendar
 	shops=town.district.doors
+	brain.setup(routes,shops)
+	city.calendar=clock
+	for prop in town.breakables:
+		if prop.has_signal("shattered"):prop.shattered.connect(report.bind("debris",9.))
 	city.traffic.district_cars=vans
 	for i in 6:trims.append(coachwork(i))
 	for c in city.traffic.cars:fit(c.mesh,c.index%6,c.material)
+	for i in 3:
+		var driver=preload("res://resident.gd").new()
+		add_child(driver)
+		driver.outfit(50+i,town)
+		driver.hide()
+		drivers.append(driver)
 	for i in 12:
 		var actor=preload("res://resident.gd").new()
 		add_child(actor)
@@ -77,7 +90,7 @@ func setup(scene):
 			town.shade(UP*.021,2.95,6.12).reparent(body,false)
 			var start=fposmod(i*67.+side*49.,258.)-129.
 			body.position=base+dir*start
-			vans.append({"state":state,"incident":0.,"body":body,"base":base,"dir":dir,"s":start,"speed":0.,"mat":mat})
+			vans.append({"ai":preload("res://motorist.gd").new(vans.size()),"alert":0.,"state":state,"incident":0.,"body":body,"base":base,"dir":dir,"s":start,"speed":0.,"mat":mat})
 
 func fit(parent,k,mat):
 	var trim=MeshInstance3D.new()
@@ -188,7 +201,7 @@ func visit(a,dt):
 		else:
 			var dir=gap.normalized()
 			actor.rotation.y=rotate_toward(actor.rotation.y,atan2(-dir.x,-dir.z),dt*4.4)
-			var step=dir*dt*(1.07+.08*(a.id%5)+city.storm*.21)
+			var step=dir*dt*(actor.fear*1.54+1.07+.08*(a.id%5)+city.storm*.21)
 			var before=body.position
 			if before.distance_squared_to(city.player.position)>.84 or dir.dot(city.player.position-before)<0.:
 				body.move_and_collide(step)
@@ -201,6 +214,7 @@ func visit(a,dt):
 			actor.position=body.position
 	if actor.visible:
 		actor.cold=city.storm
+		actor.fear=maxf(0.,actor.fear-dt*.42)
 		actor.animate(dt,speed,0.,city.time,actor.position.distance_to(city.player.position))
 
 func roll(v,dt):
@@ -218,11 +232,11 @@ func roll(v,dt):
 		for obstacle in [city.player,city.private_car]:
 			if obstacle==null:continue
 			var gap=obstacle.position-pos
-			if gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<3.6:
+			if gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<(1.58 if obstacle==city.player else 2.19+1.4*absf(obstacle.basis.z.dot(v.dir.cross(UP)))):
 				limit=minf(limit,gap.dot(v.dir)-5.9)
 		for parked in city.traffic.left_cars:
 			var gap=parked.position-pos
-			if gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<3.6:
+			if gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<2.19+1.4*absf(parked.basis.z.dot(v.dir.cross(UP))):
 				limit=minf(limit,gap.dot(v.dir)-5.9)
 		if v.s>=-23. and v.s<=-5.65:
 			for c in city.traffic.cars:
@@ -240,26 +254,34 @@ func roll(v,dt):
 		if tick%12==0:
 			v.mat.set_shader_parameter("braking",float(limit<6.))
 			v.mat.set_shader_parameter("lamps",float(city.traffic.night))
-	v.speed=move_toward(v.speed,minf(pace,maxf(0.,limit)*1.25),dt*4.5)
-	v.s+=minf(maxf(0.,limit),dt*v.speed)
-	if v.s>143. and not near and (v.base-v.dir*143.).distance_to(city.player.position)>city.traffic.distance_limit:v.s=-143.
-	v.body.position=v.base+v.dir*v.s
+	v.ai.update(self,v,dt,limit,pace)
 
 func _physics_process(dt):
 	tick+=1
 	activity_clock+=dt
+	brain.background(activity_clock,clock.hour)
+	if tick%24==2:debris=get_tree().get_nodes_in_group("world_debris")
 	if tick%15==1:
 		assign()
 		distribute()
 	for w in walkers:
-		if w.route>=0:patrol(w,dt)
+		if w.route<0:continue
+		var rate=1
+		if not w.in_road and not w.engaged and w.hp==100 and w.fear<=0. and w.recovery<=0.:
+			var d=w.visual.position.distance_squared_to(city.player.position)
+			rate=4 if d>784. else (2 if d>196. else 1)
+		if (w.index+tick)%rate==0:patrol(w,dt*rate)
 	for state in town.garage.district+town.garage.fleet:
 		if state.engine_fx and state.engine_fx.tick(dt,state.wear,state.node.is_visible_in_tree() and state.node.global_position.distance_squared_to(city.player.position)<900.):
 			state.coating.set_shader_parameter("paint",Color("292725"))
-			get_parent().fight.panic(state.node.global_position,14.)
+			get_parent().fight.panic(state.node.global_position,14.,"fire")
 	for a in locals:
 		if a.id>=0:visit(a,dt)
-	for v in vans:roll(v,dt)
+	for v in vans:
+		if v.body.visible or v.ai.actor or v.body.position.distance_squared_to(city.player.position)<(city.traffic.distance_limit+4.)**2:
+			roll(v,dt)
+		elif (tick+v.ai.index)%6==0:
+			roll(v,dt*6.)
 	incidents(dt)
 
 func _exit_tree():
@@ -306,59 +328,66 @@ func build_routes():
 	city.extras=walkers
 
 func distribute():
-	if city.player.position.distance_squared_to(previous_zone)<9.:return
+	if tick%120!=1 and city.player.position.distance_squared_to(previous_zone)<9.:return
 	previous_zone=city.player.position
 	var here=city.player.position
-	var taken={}
 	for w in walkers:
 		if w.route<0:continue
 		if w.visual.position.distance_squared_to(here)>(city.radius+14.)**2 and not w.engaged and not w.rig:
 			w.visual.hide()
+			var record=brain.population[w.route]
+			record.active=false
+			record.hp=w.hp
+			record.last_seen=w.memory_until
+			record.pos=w.visual.position
 			w.route=-1
-		else:taken[w.route]=true
+	if walkers.all(func(w):return w.route>=0):return
 	var near=[]
-	for i in routes.size():
-		var pair=routes[i]
-		var distance=Geometry3D.get_closest_point_to_segment(here,pair[0],pair[1]).distance_squared_to(here)
-		if distance<city.radius**2:near.append([distance,i])
+	for record in brain.population:
+		if record.active or record.hp<=0:continue
+		var distance=record.pos.distance_squared_to(here)
+		if distance<city.radius**2 and distance>=3.:near.append([distance,record.id])
 	near.sort_custom(func(a,b):return a[0]<b[0])
 	for n in near:
-		for slot in 3:
-			var id=n[1]*3+slot
-			if taken.has(id):continue
-			var pair=routes[n[1]]
-			var pos=pair[0].lerp(pair[1],[.18,.52,.84][slot])
-			if pos.distance_squared_to(here)>city.radius**2 or pos.distance_squared_to(here)<3.:continue
-			var q=PhysicsShapeQueryParameters3D.new()
-			q.shape=walkers[0].body.get_child(0).shape
-			q.collision_mask=13
-			q.transform=Transform3D(Basis.IDENTITY,pos+UP*.9)
-			if not get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():continue
-			var w=null
-			for candidate in walkers:
-				if candidate.route<0:
-					w=candidate
-					break
-			if not w:return
-			w.route=id
-			w.axis=(pair[1]-pair[0]).normalized()
-			w.lateral=w.axis.cross(UP)
-			w.sign_dir=1. if slot%2==0 else -1.
-			w.hp=100
-			w.death=0.
-			w.recovery=0.
-			w.wound=0.
-			w.fear=0.
-			w.memory_until=0.
-			w.stalled=0.
-			w.leisure_until=0.
-			w.leisure_next=activity_clock+8.+float(id%11)
-			w.visual.reading(false)
-			w.visual.leisure=0
-			w.visual.speaking=0.
-			w.visual.position=pos
-			w.body.position=pos
-			w.visual.show()
+		var id=n[1]
+		var record=brain.population[id]
+		var pos=record.pos
+		var q=PhysicsShapeQueryParameters3D.new()
+		q.shape=walkers[0].body.get_child(0).shape
+		q.collision_mask=13
+		q.transform=Transform3D(Basis.IDENTITY,pos+UP*.9)
+		if not get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():continue
+		var w=null
+		for candidate in walkers:
+			if candidate.route<0:
+				w=candidate
+				break
+		if not w:return
+		w.route=id
+		record.active=true
+		w.style=record.style
+		w.in_road=false
+		w.axis=(brain.graph.get_point_position(record.next)-pos).normalized()
+		w.lateral=w.axis.cross(UP)
+		w.sign_dir=1.
+		w.hp=record.hp
+		w.death=0.
+		w.recovery=0.
+		w.wound=0.
+		w.fear=0.
+		w.anger=0.
+		w.drift=Vector3.ZERO
+		w.danger=record.threat
+		w.memory_until=record.last_seen
+		w.stalled=0.
+		w.leisure_until=0.
+		w.leisure_next=activity_clock+8.+float(id%11)
+		w.visual.reading(false)
+		w.visual.leisure=0
+		w.visual.speaking=0.
+		w.visual.position=pos
+		w.body.position=pos
+		w.visual.show()
 
 func patrol(w,dt):
 	if w.hp<=0:
@@ -372,15 +401,20 @@ func patrol(w,dt):
 	if w.engaged:
 		clear_leisure(w)
 		return
-	var pair=routes[w.route/3]
+	var mind=brain.population[w.route]
 	var pos=w.visual.position
 	var dist=pos.distance_to(city.player.position)
 	w.fear=maxf(0.,w.fear-dt)
-	if dist<3. and city.time<w.memory_until:w.fear=1.
+	if dist<3. and city.time<w.memory_until:
+		w.fear=1.
+		w.danger=city.player.position
 	if w.fear>0.:
 		clear_leisure(w)
-		if dist<6.:w.sign_dir=1. if (pos-city.player.position).dot(w.axis)>0 else -1.
-	elif dist<24. and w.leisure_next<=activity_clock and w.leisure_until<=0.:
+		if not w.in_road and (brain.graph.get_point_position(mind.next)-pos).dot(pos-w.danger)<0. and mind.prev!=mind.next:
+			mind.next=mind.prev
+			mind.plan.clear()
+			mind.target=-1
+	elif not w.in_road and dist<24. and w.leisure_next<=activity_clock and w.leisure_until<=0.:
 		w.leisure_kind=1+w.route%3
 		w.leisure_until=activity_clock+4.+float(w.route%4)
 		w.visual.leisure=w.leisure_kind
@@ -390,6 +424,9 @@ func patrol(w,dt):
 			if other==w or other.route<0 or other.engaged or other.hp<100 or other.fear>0. or other.recovery>0. or other.leisure_until>0.:continue
 			var gap=other.visual.position-pos
 			if gap.length_squared()<.65 or gap.length_squared()>4.:continue
+			mind.social=0.
+			brain.population[other.route].social=0.
+			city.conversation.emit(pos)
 			w.leisure_kind=4
 			other.leisure_kind=4
 			other.leisure_until=w.leisure_until
@@ -408,12 +445,11 @@ func patrol(w,dt):
 			w.visual.fear=0.
 			w.visual.animate(dt,0.,0.,city.time,dist)
 			return
-	var goal=pair[1 if w.sign_dir>0 else 0]
-	if pos.distance_squared_to(goal)<.25 or w.stalled>1.:
-		w.sign_dir=-w.sign_dir
-		w.stalled=0.
+	var dir=brain.guide(w,mind,dt,activity_clock,clock.hour,city,vans)
+	if dir.is_zero_approx():
+		w.stride=0.
+		w.visual.animate(dt,0.,0.,city.time,dist)
 		return
-	var dir=(goal-pos).normalized()
 	var pace=2.95 if w.fear>0 else 1.06+.11*w.style
 	if dist<.94 and dir.dot(city.player.position-pos)>0.:pace=0.
 	for other in walkers:
@@ -436,7 +472,31 @@ func clear_leisure(w):
 	w.visual.reading(false)
 	w.visual.speaking=0.
 
+func report(pos,kind,radius):
+	brain.remember(pos,kind,activity_clock,radius)
+	for v in vans:
+		if v.body.position.distance_squared_to(pos)<radius*radius:
+			v.alert=4. if kind=="shot" else 1.4
+	for a in locals:
+		if a.id>=0 and a.actor.position.distance_squared_to(pos)<radius*radius:
+			a.actor.fear=1.
+			a.stage=2 if a.stage in [1,2] else 4
+	for w in city.walkers+walkers:
+		if w.hp<=0 or w.engaged or w.visual.position.distance_squared_to(pos)>radius*radius:continue
+		if kind=="crash" and w.style in [2,3] and not w.in_road and w.visual.position.distance_squared_to(pos)>16.:
+			w.fear=0.
+			w.memory_until=0.
+			w.wait=2.3
+			if w.route>=0:
+				clear_leisure(w)
+				brain.population[w.route].stop=activity_clock+2.3
+				w.visual.look_at(Vector3(pos.x,w.visual.position.y,pos.z))
+		elif kind in ["debris","crash"]:
+			w.danger=pos
+			city.frighten(w,2.4)
+
 func crash(body,severity):
+	if body and severity>2.:report(body.global_position,"crash",14.)
 	for v in vans:
 		if v.body==body:
 			v.incident=3.
@@ -468,7 +528,7 @@ func incidents(dt):
 				town.garage.dent(v.state,.37,v.state.node.to_local((a.body.position+b.body.position)*.5))
 				v.incident=4.
 				v.speed=0.
-			get_parent().fight.panic(a.body.position,12.)
+			report(a.body.position,"crash",16.)
 			collisions99+=1
 			cooldown99=9.
 			return

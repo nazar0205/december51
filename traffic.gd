@@ -65,6 +65,8 @@ class Vehicle:
 	var turn:=0
 	var journeys:=0
 	var passing:=false
+	var passed_body:Node3D
+	var flee=0.
 	var start_pass:=0.
 	var end_pass:=0.
 	var shift:=0.
@@ -228,26 +230,35 @@ func exit_clear(c:Vehicle):
 
 # A rolling pass of the player's parked or slow sedan uses the opposite lane.
 # Reserve enough clear asphalt for both lane changes. Never pass at the square.
-func try_pass(c:Vehicle,projected,transverse):
-	if c.passing or c.entry or private_car.boarding!=null:return
+func try_pass(c:Vehicle,projected,transverse,car=null,leader=false):
+	if car==null:car=private_car
+	if car==null:return
+	if c.passing or c.entry or (private_car and private_car.boarding!=null):return
 	if (c.s<54. and c.s> -90.) or c.s>94.:return
 	if projected<13. or projected>21. or transverse<1. or transverse>2.42:return
-	if absf(private_car.basis.z.dot(c.dir))<.96:return
-	var pace=private_car.velocity.dot(c.dir)
+	if absf(car.basis.z.dot(c.dir))<.96:return
+	var pace=car.velocity.dot(c.dir) if car is CharacterBody3D else 0.
 	if pace<-.1 or pace>2. or c.speed<4. or storm>.65:return
-	if c.lead.s>c.s and c.lead.s-c.s<44.:return
+	if leader:
+		if c.lead.speed>1.85 or c.lead.passing or c.lead.stage or c.lead.blocked:return
+		if c.lead.lead!=c and fposmod(c.lead.lead.s-c.s,LIMIT*2.)<48.:return
+		if absf(c.s)<61. or absf(c.s)>85. or c.lead.cruise>2.2 and c.lead.incident<=3.:return
+		for v in district_cars:
+			if v.body.position.distance_squared_to(c.body.position)<24.*24.:return
+	elif c.lead.s>c.s and c.lead.s-c.s<44.:return
 	for other in cars:
 		if other==c:continue
 		var longitudinal=(other.body.position-c.body.position).dot(c.dir)
 		if other.dir==-c.dir:longitudinal=fposmod(longitudinal+9.,LIMIT*2.)-9.
 		if longitudinal> -9. and longitudinal<90. and (other.dir==-c.dir or other.passing):return
+	c.passed_body=car
 	c.passing=true
 	c.start_pass=c.s
 	c.end_pass=c.s+projected+7.
 	indicate(c,-1)
 
 func pass_step(c:Vehicle):
-	var projected=private_car.position.dot(c.dir)
+	var projected=c.passed_body.position.dot(c.dir) if is_instance_valid(c.passed_body) else c.end_pass-7.
 	if absf(projected-c.s)<24.:c.end_pass=maxf(c.end_pass,projected+7.)
 	var amount=smoothstep(c.start_pass,c.start_pass+9.,c.s)
 	if c.s>=c.end_pass:
@@ -394,7 +405,20 @@ func drive(dt:float):
 				c.material.set_shader_parameter("signal_side",float(c.indicator) if previous==0. else 0.)
 		if c.passing:pass_step(c)
 		var ahead=fposmod(c.lead.s-c.s,2.*LIMIT)-GAP if c.lead!=c else INF
+		if c.lead!=c and not c.passing and ahead>6. and ahead<15. and cycle_tick%5==c.index%5:
+			try_pass(c,ahead+GAP,offset(c.lead),c.lead.body,true)
+		if c.passing and c.lead.body==c.passed_body:
+			if c.lead.s<c.s:
+				relink()
+				ahead=fposmod(c.lead.s-c.s,2.*LIMIT)-GAP
+			elif c.lead.s-c.s>7. or absf(c.shift)>2.24:
+				ahead=INF
 		var room=ahead
+		var profile=c.index%4
+		if ahead<23. and ahead>0. and c.lead!=c:
+			var closing=maxf(0.,c.speed-c.lead.speed)
+			var buffer=closing*[.53,.32,.71,.83][profile]+.12*closing*closing
+			room=maxf(0.,ahead-buffer)
 		if c.lead!=c and c.lead.blocked and ahead>0.:room=maxf(0.,ahead-6.2)
 		for v in manoeuvres:
 			if c.axis!=v.axis:continue
@@ -448,6 +472,8 @@ func drive(dt:float):
 			if ahead_static<=0. or ahead_static>23.:continue
 			var width=absf(parked.basis.z.dot(c.lateral))*2.4+absf(parked.basis.x.dot(c.lateral))
 			if absf(gap.dot(c.lateral))<1.12+width:
+				if not c.passing and cycle_tick%5==c.index%5:try_pass(c,ahead_static,parked.position.dot(c.lateral),parked)
+				if c.passing and c.passed_body==parked and ahead_static>7.:continue
 				room=minf(room,ahead_static-6.)
 				obstacle=true
 				obstruction=minf(obstruction,ahead_static)
@@ -474,7 +500,7 @@ func drive(dt:float):
 				reserved=reserved or absf(doorstep.dot(c.lateral))<1.56
 			if reserved and projected>0. and projected<23.:
 				if not c.passing and cycle_tick%5==c.index%5:try_pass(c,projected,transverse)
-				if c.passing and projected>7.:reserved=false
+				if c.passing and c.passed_body==private_car and projected>7.:reserved=false
 			if reserved and projected>0. and projected<23.:
 				room=minf(room,projected-3.54-half_length)
 				obstacle=true
@@ -493,12 +519,15 @@ func drive(dt:float):
 		else:c.delay=0.
 		c.blocked=obstacle
 		c.blocked_time=c.blocked_time+dt if room<.3 and c.speed<.2 and signal_box.open(c.axis) else 0.
-		if c.incident<=0. and c.delay>3.5+.24*(c.index%4) and c.speed<.1 and c.retry<=0. and c.alarm<=0.:
+		if c.incident<=0. and (c.delay>3.5+.24*(c.index%4) or (c.blocked_time>7.5 and c.lead!=c and c.lead.blocked)) and c.speed<.1 and c.retry<=0. and c.alarm<=0.:
 			c.retry=1.
 			reserve(c)
 			if c.stage:continue
 		var cruise=c.cruise*(1.-.33*storm)*(.94+.06*daylight)
-		if c.caution>0.:
+		if c.flee>0.:
+			c.flee=maxf(0.,c.flee-dt)
+			if c.alarm<=0.:cruise*=1.14
+		elif c.caution>0.:
 			c.caution=maxf(0.,c.caution-dt)
 			cruise*=.64
 		if c.turn!=0 and absf(c.s)<8.:cruise=minf(cruise,5.6)
@@ -515,7 +544,7 @@ func drive(dt:float):
 		if slow!=c.stop_light:
 			c.stop_light=slow
 			c.material.set_shader_parameter("braking",float(slow))
-		c.speed=move_toward(c.speed,target,dt*(6.7 if obstacle else 4.65 if slow else 2.85))
+		c.speed=move_toward(c.speed,target,dt*(6.7 if obstacle else 4.65 if slow else [2.85,3.2,2.52,2.7][profile]))
 		var delta=minf(c.speed*dt,maxf(0.,room))
 		if delta<c.speed*dt:c.speed=delta/dt
 		if c.s<=STOP and c.s+delta>STOP:c.entry=true

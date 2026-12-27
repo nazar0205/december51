@@ -23,6 +23,7 @@ var traffic=preload("res://traffic.gd").new()
 var extras=[]
 var walkers:Array[Walker]=[]
 var player:CharacterBody3D
+var calendar
 var time=0.
 var frame=0
 var crossings=0
@@ -89,6 +90,9 @@ class Walker:
 	var push:=0.
 	var hits:=0
 	var style=0 # commuter, shopper, neighbour, stroller
+	var destination="walk"
+	var hunger=0.
+	var fatigue=0.
 	var goal:=41.
 	var decision:=false
 	var partner=-1
@@ -196,6 +200,22 @@ func chat(w:Walker,other):
 
 # Each corner connects both sidewalks. Pick a shop on the adjacent street,
 # or stay in this lane and use the crosswalk at the next pedestrian phase.
+func destination(w):
+	var night=calendar and (calendar.hour<6. or calendar.hour>21.+w.style*.45)
+	var home=(1. if night else .14)+w.fatigue
+	var food=w.hunger+(.31 if w.style==1 else 0.)
+	var company=(.6 if w.style==2 else .26)+w.random.randf()*.36
+	if home>=maxf(food,company):
+		w.destination="home"
+		w.fatigue=0.
+		return 32.+w.index%10
+	if food>company:
+		w.destination="shop"
+		w.hunger=0.
+		return 20.+(w.index*7)%16
+	w.destination="walk"
+	return w.random.randf_range(23.+6.*daylight,END)
+
 func choose_route(w:Walker):
 	w.decision=true
 	if w.style==0 or (w.style!=2 and w.random.randf()>.42+.32*daylight):return
@@ -213,7 +233,7 @@ func choose_route(w:Walker):
 	w.shift=w.s-new_lane-new_dir*.29
 	w.s=new_s
 	w.sign_dir=new_dir
-	w.goal=w.random.randf_range(19.,END)
+	w.goal=destination(w)
 	w.clearance=100.
 	w.leader=-1
 	w.blocked_corner=false
@@ -484,6 +504,8 @@ func walk(w:Walker,dt:float):
 	if w.partner>=0 and (w.wait<=0. or storm>.76):leave_chat(w)
 	var interval=5 if dist<16. or absf(w.s)<10. else (10 if dist<radius else 17)
 	w.anger=maxf(0.,w.anger-dt*.42)
+	w.fatigue=minf(.9,w.fatigue+dt*.005)
+	w.hunger=minf(1.,w.hunger+dt*.011)
 	if frame%interval==w.index%interval or frame==1:
 		think(w)
 		if w.engaged:return
@@ -509,7 +531,7 @@ func walk(w:Walker,dt:float):
 		leave_chat(w)
 		w.wait=.62+w.style*.21
 		w.decision=false
-		w.goal=w.random.randf_range(23.+6.*daylight,END)
+		w.goal=destination(w)
 		w.clearance=100.
 		progress=-progress
 	elif progress< -CURB and progress> -CORNER:
@@ -742,6 +764,9 @@ func _physics_process(dt):
 		var pos=w.visual.position
 		if minf(absf(pos.x),absf(pos.z))<4.2 and not w.in_road:
 			traffic.pedestrians.append(pos)
+	for w in extras:
+		if w.route>=0 and w.hp>0 and w.in_road and minf(absf(w.visual.position.x),absf(w.visual.position.z))<5.4:
+			traffic.pedestrians.append(w.visual.position+w.axis*w.stride*.4)
 	traffic.drive(dt)
 	for w in walkers:walk(w,dt)
 	contacts()

@@ -419,7 +419,8 @@ func cover():
 	aim=false
 	refresh()
 
-func panic(pos,radius):
+func panic(pos,radius,kind="shot"):
+	if world.quarters and kind!="crash":world.quarters.report(pos,kind,radius)
 	for w in city.walkers+city.extras:
 		if w.hp==0 or w.engaged or w.recovery>0. or w.visual.position.distance_squared_to(pos)>radius*radius:continue
 		w.danger=pos
@@ -433,7 +434,11 @@ func panic(pos,radius):
 				w.shift+=.58*w.sign_dir
 				w.sign_dir=away
 	for c in city.traffic.cars:
-		if c.body.position.distance_squared_to(pos)<radius*radius*.6724:c.alarm=1.7
+		if c.body.position.distance_squared_to(pos)<radius*radius*.6724:
+			c.alarm=maxf(c.alarm,.52+.16*(c.index%4))
+			if kind=="shot":c.flee=5.
+
+	if kind=="crash" and world.quarters:world.quarters.report(pos,kind,radius)
 
 func targets():
 	if world.life.inside:return [world.life.seller]
@@ -601,7 +606,7 @@ func strike():
 		if diff.length()<best and diff.normalized().dot(-p.model.basis.z)>.47 and not ray(p.position+W,w.visual.global_position+W):
 			target=w
 			best=diff.length()
-	panic(p.position,9.)
+	panic(p.position,9.,"fight")
 	if target!=null:
 		if counter>0.:
 			for f in foes:

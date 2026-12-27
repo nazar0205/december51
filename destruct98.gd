@@ -1,4 +1,5 @@
 extends StaticBody3D
+signal shattered(at)
 var broken=false
 var water=false # compatible with fixture collision dispatch
 var pieces=[]
@@ -19,6 +20,7 @@ func configure(at,dims,type):
 func burst(dir):
 	if broken:return false
 	broken=true
+	shattered.emit(global_position)
 	set_deferred("collision_layer",0)
 	if light:
 		light.set_meta("broken",true)

@@ -1,5 +1,6 @@
 extends Node
 # All clips share a normalized phase. The controller advances it by ground travel.
+const Stride = preload("res://stride.gd")
 const CLIPS = {
 	"Idle":Vector2.ZERO, "Slow":Vector2(0,1.35), "Walk":Vector2(0,3),
 	"Run":Vector2(0,6), "Back":Vector2(0,-3),
@@ -41,13 +42,18 @@ func make_clip(tag,velocity):
 	for k in range(33):
 		var time=k/32.0
 		var pose=sample_pose(tag,velocity,time)
+		if tag in ["Slow","Walk","Run"]:
+			var frame=k%32+(32 if tag=="Run" else 0)
+			pose.Origin=Stride.origins[frame]
+			for i in Stride.Keys.JOINTS.size():
+				pose[Stride.Keys.JOINTS[i]]=Stride.rotations[frame*17+i]
 		for joint in pose:
 			var translation=joint=="Origin"
 			if k==0:
 				var index=animation.add_track(Animation.TYPE_POSITION_3D if translation else Animation.TYPE_ROTATION_3D)
 				animation.track_set_path(index,NodePath("Ashford/Skeleton3D:"+("Hips" if translation else joint)))
 				tracks[joint]=index
-			animation.track_insert_key(tracks[joint],time,pose[joint] if translation else Quaternion.from_euler(pose[joint]))
+			animation.track_insert_key(tracks[joint],time,pose[joint] if translation or pose[joint] is Quaternion else Quaternion.from_euler(pose[joint]))
 	return animation
 
 # Two-link planar IK at bake time. Horizontal position is linear in stance.
@@ -101,10 +107,10 @@ func tick(dt,local_speed,turn_rate,travel):
 	if pivoting: target=Vector2(clampf(turn_rate*.34,-.65,.65),0)
 	blend=blend.lerp(target,1-exp(-21*dt))
 	tree.set("parameters/blend_position",blend)
-	stride=lerpf(.52,.86,clampf((speed-1.35)/1.65,0,1))
-	stride=lerpf(stride,1.32,clampf((speed-3)/3,0,1))
+	stride=lerpf(.726,.91,clampf((speed-1.35)/1.65,0,1))
+	stride=lerpf(stride,1.375,clampf((speed-3)/3,0,1))
 	stride=lerpf(stride,1.55,clampf((speed-6)/1.4,0,1))
-	if speed<1.35:stride=.52*maxf(speed/1.35,.2)
+	if speed<1.35:stride=.726*maxf(speed/1.35,.2)
 	var advance=(dt*.89 if pivoting else dt*.235) if speed<.12 else travel/(2.*stride)
 	var previous=cycle
 	cycle=fposmod(cycle+advance,1.)

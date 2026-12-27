@@ -403,7 +403,7 @@ func use():
 				notify("Недостаточно места у двери")
 				return
 			claim(slot.driver)
-			scene.fight.panic(car.position,9.)
+			scene.fight.panic(car.position,9.,"crash")
 		elif not slot.is_empty():take(slot)
 		start_pos=p.position
 		start_heading=p.model.rotation.y
@@ -593,7 +593,7 @@ func _physics_process(dt):
 	if not scene.life.inside and car.fire.tick(dt,car.dynamics.damage,p.position.distance_squared_to(car.position)<900.):
 		car.dynamics.damage=1.
 		car.sound(preload("res://audio/crunch.wav"),1.)
-		scene.fight.panic(car.position,18.)
+		scene.fight.panic(car.position,18.,"crash")
 		car.paint.set_shader_parameter("paint",Color("292725"))
 		for i in 2:car.broken[i]=true
 		car.update_lights()

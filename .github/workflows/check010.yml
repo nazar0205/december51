@@ -1,4 +1,4 @@
-name: Android 010
+name: Android 010.1
 on:
   push:
     branches: ['build-010*']
@@ -32,11 +32,11 @@ jobs:
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: December51-010
+          name: December51-010.1
           if-no-files-found: error
           path: |
-            out/December51-010.apk
-            out/December51-010.apk.sha256
+            out/December51-010.1.apk
+            out/December51-010.1.apk.sha256
             out/*.log
   film:
     runs-on: ubuntu-24.04
@@ -53,16 +53,36 @@ jobs:
           sudo install /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
           mkdir -p out
           godot --headless --editor --import
-          timeout 540 xvfb-run -a godot --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method gl_compatibility -s tests/film010.gd 2>&1 | tee out/scene010.log
+          timeout 540 xvfb-run -a godot --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method gl_compatibility -s tests/film101.gd 2>&1 | tee out/scene010.log
           grep -q '^FILM COMPLETE' out/scene010.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/scene010.log; then exit 1; fi
-          ffmpeg -loglevel error -framerate 20 -i out/sandbox%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Ashford-010.mp4
-          ffmpeg -loglevel error -i out/Ashford-010.mp4 -t 4 -c copy out/Ashford-010-City.mp4
-          ffmpeg -loglevel error -i out/Ashford-010.mp4 -ss 2 -c:v libx264 -pix_fmt yuv420p -crf 17 out/Ashford-010-Destruction.mp4
+          ffmpeg -loglevel error -framerate 20 -i out/sandbox%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Ashford-010.1.mp4
+          cp out/sandbox014.png out/Arthur.png
+          cp out/sandbox075.png out/Residents.png
+          cp out/sandbox129.png out/Driver.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Scene010
+          name: Scene010.1
           path: |
-            out/Ashford-010*.mp4
+            out/Ashford-010.1*.mp4
             out/scene010.log
+            out/Arthur.png
+            out/Residents.png
+            out/Driver.png
+  release:
+    if: github.ref == 'refs/heads/build-010.1' && github.event_name == 'push'
+    needs: [build, film]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c December51-010.1.apk.sha256
+          gh release create v0.0.10.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "December '51 · 010.1 — Advanced City AI" --prerelease --notes "Android ARM64. Тестовая подпись. Городские маршруты, поведение водителей и обновлённый Артур. SHA $GITHUB_SHA" December51-010.1.apk December51-010.1.apk.sha256 Ashford-010.1.mp4 Arthur.png Residents.png Driver.png advanced.log bench101.log

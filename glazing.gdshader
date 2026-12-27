@@ -8,7 +8,8 @@ void fragment(){
  vec2 d=min(UV,vec2(1.)-UV);
  float n=texture(grain,UV*vec2(.73,.59)).b;
  float rim=1.-smoothstep(.0,.13,min(d.x,d.y)+.08*(n-.55));
- float frost=clamp(rim*(n+.18),0.,1.);
+ float streak=texture(grain,UV*vec2(3.2,.23)).b;
+ float frost=clamp(rim*(n+.18)+.21*smoothstep(.6,.81,streak),0.,1.);
  float grazing=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
  ALBEDO=mix(vec3(.095,.16,.24),vec3(.54,.65,.76),frost);
  ROUGHNESS=.085+.46*frost;

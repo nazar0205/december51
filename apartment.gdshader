@@ -21,5 +21,8 @@ void fragment(){
  float frame=max(rail,1.-smoothstep(.018,.042,min(min(UV.x,1.-UV.x),min(UV.y,1.-UV.y))));
  if(tint.r<.001){ALBEDO=vec3(.043,.079,.13)+value*.042;EMISSION=vec3(.041,.062,.1)*(.38+grazing);}
  EMISSION*=1.-frame; ALBEDO=mix(ALBEDO,vec3(.054,.034,.028),frame);
- ROUGHNESS=.18+.31*rim;
+ float condensed=smoothstep(.42,.91,rim+.17*value);
+ ALBEDO+=vec3(.06,.074,.09)*condensed*(1.-frame);
+ ROUGHNESS=.235+.38*rim;
+ SPECULAR=.35-.16*frame;
 }

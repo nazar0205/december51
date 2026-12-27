@@ -27,7 +27,7 @@ func _ready():
 	sun.light_energy=.38
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance=25
-	sun.shadow_blur=1.63
+	sun.shadow_blur=2.05
 	sun.shadow_normal_bias=.72
 	sun.shadow_bias=.039
 	snow.mesh=QuadMesh.new()
@@ -89,10 +89,13 @@ func sync_world(scene,dt):
 	var target=[.82,1.,1.24][scene.setting("Экспозиция")]*(1.09-.155*day+.064*twilight)
 	env.tonemap_exposure=lerpf(env.tonemap_exposure,target,1.-exp(-dt*11.))
 	env.adjustment_enabled=true
-	env.adjustment_contrast=1.095
-	env.adjustment_saturation=.81+.062*twilight
-	env.fog_density=.0067+.049*fog
-	env.fog_light_color=Color("172331").lerp(Color("a2b8c5"),day).lerp(Color("7d778a"),twilight*.43)
+	env.adjustment_contrast=1.07
+	env.adjustment_saturation=.865+.044*twilight
+	env.fog_density=.0072+.049*fog
+	env.fog_height=1.85
+	env.fog_height_density=.018+.027*fog
+	env.fog_sun_scatter=.13+.22*twilight
+	env.fog_light_color=Color("172331").lerp(Color("a2b8c5"),day).lerp(Color("a68477"),twilight*.42)
 	env.fog_sky_affect=.16+fog*.65
 	sky_mat.set_shader_parameter("phase",Vector3(day,twilight,c.weather.w))
 	sky_mat.set_shader_parameter("solar",sun.basis.z)

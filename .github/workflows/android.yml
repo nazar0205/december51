@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 56c461f959d2bf1377226719bdb530dcf0bd6d71
+          ref: 071c0272e252c13ff97b50ece8d29438b1c1c7e2
           path: .control
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -36,25 +36,28 @@ jobs:
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.8.tres
       - run: bash build.sh
-      - name: Compare with 009.2 and record interactions
+      - name: Record 009.4 and compare with 009.3
         run: |
           set -eo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers xvfb xauth
-          cp tests/interaction93.gd .control/tests/
-          (cd .control && godot --headless --editor --import && godot --headless --fixed-fps 60 -s tests/living.gd && godot --headless --fixed-fps 60 -s tests/traffic7.gd && godot --headless --fixed-fps 60 -s tests/interaction93.gd -- --control) 2>&1 | tee out/control9.log
-          grep -q '^INTERACTION FAILURES 0' out/control9.log
+          sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers xvfb xauth zip
+          cp tests/tour94.gd .control/tests/
           capture() {
             xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --audio-driver Dummy "$@"
           }
-          capture --rendering-method gl_compatibility -s tests/show93.gd -- --movie93 2>&1 | tee out/render9.log
-          grep -Eq '^TAKE shoves=[1-9][0-9]* reversals=1 escapes=1 stage=0' out/render9.log
-          test "$(find out -name 'frame*.png' | wc -l)" -eq 304
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Street-009.3.mp4
-          ffmpeg -xerror -v error -i out/Street-009.3.mp4 -f null -
-          capture --rendering-method mobile --rendering-driver vulkan -s tests/show93.gd 2>&1 | tee out/mobile9.log
+          (cd .control && mkdir -p out && godot --headless --editor --import && godot --headless -s tests/profile_world.gd && capture --rendering-method gl_compatibility -s tests/tour94.gd) 2>&1 | tee out/control9.log
+          for file in .control/out/View*.png; do cp "$file" "out/Before${file##*/}"; done
+          capture --rendering-method gl_compatibility -s tests/tour94.gd -- --full --movie 2>&1 | tee out/render9.log
+          test "$(find out -name 'frame*.png' | wc -l)" -eq 240
+          test "$(find out -name 'Block*.png' | wc -l)" -eq 36
+          test "$(find out -name 'BeforeView*.png' | wc -l)" -eq 12
+          test "$(find out -name 'View*.png' | wc -l)" -eq 12
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart out/Ashford-009.4.mp4
+          ffmpeg -xerror -v error -i out/Ashford-009.4.mp4 -f null -
+          (cd out && zip -q Districts-009.4.zip BeforeView*.png View*.png Block*.png control9.log render9.log)
+          capture --rendering-method mobile --rendering-driver vulkan -s tests/tour94.gd 2>&1 | tee out/mobile9.log
           grep -q Vulkan out/mobile9.log
-          grep -q 'escapes=1 stage=0' out/mobile9.log
+          test "$(grep -c '^SHOT View' out/mobile9.log)" -eq 12
           if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/render9.log out/mobile9.log out/control9.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
@@ -62,11 +65,12 @@ jobs:
           name: Foundation
           path: |
             out/*.log
-            out/Street*.png
-            out/Street-009.3.mp4
-            out/December51-009.3.apk*
+            out/View*.png
+            out/Districts-009.4.zip
+            out/Ashford-009.4.mp4
+            out/December51-009.4.apk*
   release:
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 009.3')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 009.4')
     needs: build
     permissions:
       contents: write
@@ -77,10 +81,10 @@ jobs:
           name: Foundation
       - name: Publish and verify release assets
         run: |
-          sha256sum -c December51-009.3.apk.sha256
-          assets=(December51-009.3.apk December51-009.3.apk.sha256 Street-009.3.mp4 interaction93.log Street*.png *9.log tests.log *7.log life8.log light81.log gait.log driving.log living.log turn92.log vehicles92.log profile.log)
-          gh release create v0.0.9.3 "${assets[@]}" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "009.3 Advanced Living World" --notes "Android ARM64 · Толчки, реакции прохожих и разворот при блокировке полосы. Видео без звука с постановочными действиями в Godot Compatibility. Кадры Street сняты на Vulkan Mobile в Linux. FPS на POCO не измерен. Тестовая подпись меняется. При удалении старой версии пропадут локальные сохранения."
-          gh release download v0.0.9.3 --repo "$GITHUB_REPOSITORY" -D verify
+          sha256sum -c December51-009.4.apk.sha256
+          assets=(December51-009.4.apk December51-009.4.apk.sha256 Ashford-009.4.mp4 Districts-009.4.zip interaction93.log district94.log View*.png *9.log tests.log *7.log life8.log light81.log gait.log driving.log living.log turn92.log vehicles92.log profile.log)
+          gh release create v0.0.9.4 "${assets[@]}" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "009.4 Handcrafted World" --notes "Android ARM64 · 70 адресов, 32 дворовых проезда, 9 ответвлений, 4 приподнятых двора. Без полиции и сюжета. Архив Districts содержит 36 кварталов и 12 пар кадров до и после в Godot Compatibility. Отдельные скриншоты сняты на Vulkan Mobile в Linux. Видео без звука с постановочными перемещениями игрока. Частота кадров на POCO не измерялась. Подпись тестовая и меняется при сборке. Удаление прежней версии стирает сохранения."
+          gh release download v0.0.9.4 --repo "$GITHUB_REPOSITORY" -D verify
           for asset in "${assets[@]}"; do cmp "$asset" "verify/$asset"; done
         env:
           GH_TOKEN: ${{ github.token }}

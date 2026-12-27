@@ -7,6 +7,7 @@ const BRICK=["854f41","70463e","916052","67504a","826958"]
 const GLASS=["eabe83","ffce8c","ba8053","394151","263345"]
 const BULBS=["ffc379","ff654c","fff0ac"]
 const SHOPS=["ASHFORD BANK","PINE HOTEL","MILLER & CO.","RIALTO","CAFE","DRUGS","BLUE NOTE","TAILOR","BAKERY","BOOKS"]
+var district=preload("res://districts.gd").new()
 var batches={}
 var materials={}
 var rng=RandomNumberGenerator.new()
@@ -16,6 +17,7 @@ var garage=preload("res://glazing92.gd").new()
 var grain=preload("res://grit.png")
 var detail=false
 var detail_groups=[]
+var street_groups=[]
 var lights=[]
 var tree_groups=[]
 var beads=ShaderMaterial.new()
@@ -55,6 +57,7 @@ func surface(color):
 		mat.set_shader_parameter("tint",Color(color))
 		mat.set_shader_parameter("grain",grain)
 		mat.set_shader_parameter("spill",preload("res://dusk.png"))
+		mat.set_shader_parameter("district_light",preload("res://spill94.png"))
 		mat.set_shader_parameter("relief",preload("res://brick.png") if kind==1 else (preload("res://aggregate.png") if kind in [2,3] else grain))
 		mat.set_shader_parameter("kind",kind)
 	else:
@@ -101,7 +104,7 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 		shape="pane"
 	if shape=="round" and s.x<.095:shape="wire"
 	var large=s.length()>80
-	var key=family+shape+str(Vector2i(floor(p.x/44),floor(p.z/44)))+str(detail)+str(large)
+	var key=family+shape+str(Vector2i(floor(p.x/52),floor(p.z/52)))+str(detail)+str(large)
 	if not batches.has(key):
 		var mesh
 		match shape:
@@ -147,6 +150,9 @@ func flush():
 		if group[2]:
 			inst.visibility_range_end_margin=4
 		if group[2]==40:detail_groups.append(inst)
+		if group[2]==112 and m.mesh is PrimitiveMesh and not group[3]:
+			street_groups.append(inst)
+			inst.visibility_range_end=74
 		if m.mesh is ArrayMesh:tree_groups.append(inst)
 		if group[2]==40 or (m.mesh is PrimitiveMesh and (not group[3] or not m.mesh is BoxMesh)):
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -154,7 +160,7 @@ func flush():
 	batches.clear()
 
 func fir(p,h,type=0):
-	var key="tree%d"%type+str(Vector2i(floor(p.x/44),floor(p.z/44)))
+	var key="tree%d"%type+str(Vector2i(floor(p.x/52),floor(p.z/52)))
 	if not batches.has(key):batches[key]=[trees[type],[],105]
 	var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*h)
 	batches[key][1].append([Transform3D(basis,p),Color.WHITE])
@@ -194,16 +200,14 @@ func _ready():
 	sedan=garage.opaque
 	asset.free()
 	block(Vector3(0,-.51,0),Vector3(300,1,300),SNOW,true)
-	for axis in [-106,-52,0,52,106]:
-		block(Vector3(axis,0,0),Vector3(9,.016,300),"66788c")
-		block(Vector3(0,.001,axis),Vector3(300,.018,9),"66788c")
+	var roads=preload("res://chassis.gd")
+	for i in 5:
+		var axis=roads.SPINES[i]
+		block(Vector3(axis,0,0),Vector3(roads.WIDTH_X[i],.016,300),"66788c")
+		block(Vector3(0,.001,axis),Vector3(300,.018,roads.WIDTH_Z[i]),"66788c")
 	for side in [-1,1]:
 		block(Vector3(149*side,1,0),Vector3(2,3,300),"6b5150",true)
 		block(Vector3(0,1,149*side),Vector3(300,3,2),"6b5150",true)
-		for j in range(-16,17):
-			var z=j*9+5
-			if abs(z)<=45 or abs(abs(z)-52)<9 or abs(abs(z)-106)<9:continue
-			outer(side*14,z)
 		for j in 10:
 			var z=j*9-40
 			if abs(z)<8:continue
@@ -222,17 +226,7 @@ func _ready():
 	utilities()
 	newsstand(Vector3(-5.46,0,19.5),-1)
 	newsstand(Vector3(5.46,0,-17.1),1)
-	for x in [-130,-79,-27,27,79,130]:
-		for z in [-130,-79,-27,27,79,130]:
-			for offset in [-10,10]:
-				if abs(x)==27 and z+offset==sign(x)*17:continue
-				if abs(x)==27:
-					outer(sign(x)*30,z+offset,24,16)
-				else:outer(x,z+offset,31,16)
-			for k in [-1,1]:
-				if abs(x)==27 and abs(z)==27 and abs(x+k*18)<11:continue
-				fir(Vector3(x+k*18,0,z+7),rng.randf_range(5,9),rng.randi_range(0,2))
-				block(Vector3(x+k*16, .6,z),Vector3(.1,1.2,4),"604536",true)
+	district.build(self)
 	civic_square()
 	row_houses()
 	for side in [-1,1]:
@@ -303,37 +297,6 @@ func reveal(p,normal,w,h,variant):
 	for j in [-1,1]:
 		block(p+normal*.08+along*w*.506*j,Vector3(.138,h,.138),WOOD)
 	detail=false
-
-func outer(x,z,w=11,d=8):
-	var h=rng.randi_range(2,4)*3
-	block(Vector3(x,h*.5,z),Vector3(w,h,d),BRICK[rng.randi()%5],true)
-	block(Vector3(x,h+.1,z),Vector3(w+.6,.3,d+.6),SNOW)
-	for side in [-1,1]:
-		var edge=Vector3(x,0,z+side*d*.5)
-		block(edge+Vector3.UP*3.12,Vector3(w,.23,.41),STONE)
-		block(edge+Vector3.UP*(h-.15),Vector3(w,.32,.49),IRON)
-		block(edge+Vector3.UP*1.23,Vector3(1.52,2.46,.31),WOOD)
-		for y in range(2,h,3):
-			for i in range(-int(w/2)+1,int(w/2),3):
-				if y==2 and abs(i)<1.5:continue
-				var p=Vector3(x+i,y,z+side*d*.5)
-				if abs(z+side*d*.5)<10:side_window(p,side)
-				else:
-					var pick=rng.randi()%5
-					if abs(z)<68 and abs(x)<55:reveal(p,Vector3.BACK*side,1.28,1.66,pick)
-					else:block(p,Vector3(1.3,1.5,.12),GLASS[pick])
-			for i in range(-int(d/2)+1,int(d/2),3):
-				var center=Vector3(x+side*w*.5,y,z+i)
-				if abs(x)<55 and abs(z)<68:reveal(center,Vector3.RIGHT*side,1.31,1.62,posmod(i*7+y+int(z),5))
-				else:block(center,Vector3(.12,1.5,1.3),IRON)
-		if abs(x)<55 and abs(z)<68:
-			var face=Vector3(x+side*w*.5,0,z)
-			for k in [-1,1]:
-				block(face+Vector3(0,h*.5,k*(d*.5-.21)),Vector3(.36,h,.41),STONE)
-			for height in [.33,3.09,h-.27]:
-				block(face+Vector3.UP*height,Vector3(.53,.237,d),STONE)
-				block(face+Vector3.UP*(height+.16),Vector3(.61,.091,d),SNOW)
-	occlude(Vector3(x,h*.5,z),Vector3(w,h,d))
 
 func occlude(center,size):
 	var occ=OccluderInstance3D.new()
@@ -590,7 +553,7 @@ func prop(p,i):
 			label(p+up*2.46+Vector3.BACK*.056,0,"STOP",.306)
 
 func contact_patch(p,w,d):
-	var key="contact"+str(Vector2i(floor(p.x/44),floor(p.z/44)))
+	var key="contact"+str(Vector2i(floor(p.x/52),floor(p.z/52)))
 	if not batches.has(key):
 		var plane=PlaneMesh.new()
 		plane.size=Vector2.ONE
@@ -798,6 +761,8 @@ func rail(a,b):
 
 func quality(level):
 	surface("66788c").set_shader_parameter("rich",level>=2)
+	for group in street_groups:
+		group.visibility_range_end=[49,58,68,84][level]
 	for group in detail_groups:
 		group.visibility_range_end=[19,23,29,36][level]
 	for tree in tree_groups:

@@ -26,10 +26,37 @@ var acceleration=0.
 var side_force=0.
 var reverse_delay=0.
 
+var road_cells={}
+const SPINES=[-106.,-52.,0.,52.,106.]
+const WIDTH_X=[10.4,8.1,9.,10.7,7.6]
+const WIDTH_Z=[8.2,10.6,9.,8.,9.9]
+
+# Hash short service lanes by 16 m cell. Suspension evaluates four wheels
+# and the chassis each tick, so never scan every parcel in grip().
+func index_lanes(paths):
+	road_cells.clear()
+	for strip in paths:
+		var a=Vector2(strip[0].x,strip[0].z)
+		var b=Vector2(strip[1].x,strip[1].z)
+		var lo=((a.min(b)-Vector2.ONE*3.)/16.).floor()
+		var hi=((a.max(b)+Vector2.ONE*3.)/16.).floor()
+		for x in range(int(lo.x),int(hi.x)+1):
+			for y in range(int(lo.y),int(hi.y)+1):
+				var key=Vector2i(x,y)
+				if not road_cells.has(key):road_cells[key]=[]
+				road_cells[key].append([a,b,9./strip[2]])
+
 func grip(p):
 	var road=200.
-	for x in [-106.,-52.,0.,52.,106.]:
-		road=minf(road,minf(absf(p.x-x),absf(p.z-x)))
+	for i in 5:
+		road=minf(road,minf(absf(p.x-SPINES[i])*9./WIDTH_X[i],absf(p.z-SPINES[i])*9./WIDTH_Z[i]))
+	if road>2.4 and not road_cells.is_empty():
+		var at=Vector2(p.x,p.z)
+		var key=Vector2i((at/16.).floor())
+		if road_cells.has(key):
+			for seg in road_cells[key]:
+				var foot=Geometry2D.get_closest_point_to_segment(at,seg[0],seg[1])
+				road=minf(road,foot.distance_to(at)*seg[2])
 	var ice=smoothstep(.58,.88,sin(.22*p.x+.074*p.z)*cos(.19*p.z-.09*p.x))
 	return lerpf(lerpf(.69,.33,smoothstep(2.4,4.6,road)),.155,ice)
 

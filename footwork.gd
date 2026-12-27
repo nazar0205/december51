@@ -131,9 +131,15 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 		if floor_hit and floor_hit.normal.y>.65:
 			target.y=clampf(floor_hit.position.y,xf.origin.y-.16,xf.origin.y+.16)
 			normal=floor_hit.normal
-		normals[i]=normals[i].slerp(normal,1.-exp(-30.*dt))
+		normals[i]=normals[i].lerp(normal,1.-exp(-30.*dt)).normalized()
 		var pitch=moving*arc*(.21+.41*run)*(.54+cos(PI*swing))
-		var basis=Basis(Quaternion(Vector3.UP,inv.basis*normals[i]))*Basis(Vector3.RIGHT,pitch)
+		# Use the cross product explicitly. At ramp seams the normal can
+		# be almost vertical, making the shortest-arc quaternion ill-conditioned.
+		var local_up=(inv.basis*normals[i]).normalized()
+		var hinge=Vector3.UP.cross(local_up)
+		var basis=Basis(Vector3.RIGHT,pitch)
+		if hinge.length_squared()>.00000001:
+			basis=Basis(hinge.normalized(),atan2(hinge.length(),local_up.y))*basis
 		# Rotate about the contact patch as the heel rolls forward.
 		var goal=inv*target+Vector3.UP*step_up+basis.y*.09
 		goal.z-=.001*sin(pitch)+.068*(cos(pitch)-1.)

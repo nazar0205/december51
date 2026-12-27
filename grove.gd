@@ -81,7 +81,7 @@ func build(species):
 					face(elbow+side*.002,elbow-side*.002,b,BARK,false)
 				var w=side*length*.46
 				var ridge=Vector3.UP*(.023+length*.16)
-				var tint=Color.WHITE.darkened(rng.randf_range(.04,.31))
+				var tint=Color("bccdd5").lerp(Color.WHITE,smoothstep(.17,.88,y)).darkened(rng.randf_range(.04,.31))
 				for k in [-1,1]:
 					var offset=w*k-ridge
 					var far_branch=i%2==0
@@ -108,6 +108,8 @@ func build(species):
 		m.albedo_texture=preload("res://spruce.png")
 		m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold=.43
+	m.roughness=.91
+	m.metallic_specular=.22
 	m.vertex_color_use_as_albedo=true
 	m.vertex_color_is_srgb=true
 	m.cull_mode=BaseMaterial3D.CULL_DISABLED

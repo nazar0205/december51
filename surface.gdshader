@@ -3,6 +3,7 @@ uniform bool rich=true;
 uniform float night=1.;
 uniform int kind;
 uniform vec4 sedan;
+uniform sampler2D district_light : repeat_disable,filter_linear;
 uniform sampler2D spill : repeat_disable,filter_linear;
 
 uniform sampler2D relief : repeat_enable,filter_linear_mipmap_anisotropic;
@@ -11,9 +12,14 @@ uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform vec3 tint : source_color;
 varying vec3 pos;
 varying vec3 norm;
+varying vec2 road_uv;
+varying flat float half_width;
 void vertex(){
  pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  norm=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+ vec2 extent=vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[2].xyz));
+ half_width=.5*min(extent.x,extent.y);
+ road_uv=extent.x>extent.y ? VERTEX.zx*extent.yx : VERTEX.xz*extent;
 }
 float axis(float a){
  a=abs(a);
@@ -25,6 +31,8 @@ void fragment(){
  bool east=abs(norm.x)>.5;
  if(wall)uv=vec2(east?pos.z:pos.x,pos.y);
  vec3 light_field=texture(spill,pos.xz/128.+.5).rgb;
+ vec3 local_field=texture(district_light,pos.xz/300.+.5).rgb;
+ light_field=min(vec3(1.),light_field+local_field);
  float n=texture(grain,uv*.08).b;
  float weather=texture(grain,uv*.029).b;
  float sky_angle=clamp(1.-dot(NORMAL,VIEW),0.,1.);
@@ -65,7 +73,10 @@ void fragment(){
   float dx=axis(pos.x),dz=axis(pos.z);
   float x=min(dx,dz);
   float along=dx<dz?pos.z:pos.x;
-  float track=abs(abs(x-2.03+.13*sin(along*.23)+.14*(n-.5))-.78);
+  bool alley=half_width<3.;
+  if(alley){x=abs(road_uv.x)*2.1;along=road_uv.y;}
+  else if(max(dx,dz)>5.6){x=abs(road_uv.x)*4.5/max(half_width,.1);}
+  float track=abs(abs(x-(alley?.02:2.03)+.13*sin(along*.23)+.14*(n-.5))-(alley?1.52:.78));
   float wet=1.-smoothstep(.04,.32,track+.15*(grit-.5));
   float tread=abs(fract(along*4.6+track*2.35)-.5);
   float groove=(1.-smoothstep(.045,.13,tread))*wet*(1.-smoothstep(8.,22.,length(VERTEX)));
@@ -114,6 +125,7 @@ void fragment(){
    delta.x+=(grain_line-.52)*spread;
    float lamp_strip=1./(1.+dot(delta*vec2(12.,2.6),delta)/(spread*spread));
    lamp_strip*=smoothstep(6.,12.,abs(source.y))*(1.-smoothstep(43.,48.,abs(source.y)));
+   float district=texture(district_light,clamp(source/300.+.5,vec2(0.),vec2(1.))).r;
    float puddle=smoothstep(.59,.68,.49*weather+.28*silt+.23*detail.b);
    ROUGHNESS=mix(ROUGHNESS,.115,puddle*(1.-slush));
    // Reflect the broken line of warm shop lights in damp wheel tracks.
@@ -124,6 +136,7 @@ void fragment(){
    float spill_band=1./(1.+gap*gap*3.1/(width*width));
    spill_band*=smoothstep(6.,10.,abs(glass.y))*(1.-smoothstep(42.,46.,abs(glass.y)));
    spill_band*=1.-smoothstep(1.,1.93,window_band);
+   EMISSION+=amber*(.4*district+.22*local_field.g)*(.09+grain_line)*(.29+melt)*(1.-slush);
    EMISSION+=amber*spill_band*(.18+.65*grain_line)*(.19+.71*melt)*(1.-slush);
    EMISSION+=(amber*lamp_strip*1.65+vec3(.149,.192,.265)*puddle*grazing)*(.42+grain_line)*(1.-slush);
   }
@@ -166,6 +179,9 @@ void fragment(){
    EMISSION=amber*(light_field.r*.19+light_field.g*.235)*(.48+detail.b*.7);
   }
   float crystals=smoothstep(.69,.86,grit);
+  float drift=smoothstep(.48,.73,weather*.58+n*.42);
+  ALBEDO=mix(ALBEDO,vec3(.69,.764,.86),.24*drift*(1.-path));
+  SPECULAR=.26+.21*crystals;
   ALBEDO*=.84+.32*grit;
   EMISSION+=vec3(.071,.083,.101)*crystals*grazing;
   ROUGHNESS=.89-.24*path-.165*crystals;
@@ -176,12 +192,21 @@ void fragment(){
   ALBEDO=mix(ALBEDO,vec3(.29,.215,.158),smoothstep(.61,.76,grit+.18*(weather-.5))*.35);
   ROUGHNESS=.64;
  }else if(kind==6){
-  METALLIC=.61;
-  ROUGHNESS=.29+.35*n;
+  METALLIC=.58;
+  ROUGHNESS=.23+.38*n+.16*grit;
   ALBEDO=mix(ALBEDO,vec3(.19,.071,.036),smoothstep(.68,.81,n+.13*grit));
  }else if(kind==7){
   float joint=abs(fract(uv.y*1.72)-.5);
   ALBEDO*=.72+.29*weather-.23*smoothstep(.456,.5,joint);
   ROUGHNESS=.78+.12*n;
+ }
+ if(kind==1 || kind==7 || kind==5){
+  float base=1.-smoothstep(.0,3.8,pos.y);
+  AO*=1.-.38*base*local_field.b;
+  EMISSION+=amber*(.088*local_field.r+.073*local_field.g)*base;
+  ALBEDO*=1.-.15*base*local_field.b;
+ }else if(kind==2){
+  AO*=1.-.49*local_field.b;
+  ALBEDO*=1.-.26*local_field.b;
  }
 }

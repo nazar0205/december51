@@ -34,6 +34,7 @@ var check=PhysicsShapeQueryParameters3D.new()
 var audible=DisplayServer.get_name()!="headless"
 
 func setup(street):
+	dynamics.index_lanes(street.district.paths)
 	collision_layer=8
 	collision_mask=5
 	motion_mode=MOTION_MODE_FLOATING

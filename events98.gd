@@ -30,7 +30,7 @@ func setup(world):
 	marker.hide()
 	scene.street.add_child(marker)
 	roadside_actor=preload("res://resident.gd").new()
-	scene.street.add_child(roadside_actor)
+	scene.add_child(roadside_actor)
 	roadside_actor.outfit(53,scene.street)
 	roadside_actor.hide()
 func start_event(kind):

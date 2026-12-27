@@ -22,7 +22,6 @@ func build(actor):
 	for tag in CLIPS:
 		var clip=make_clip(tag,CLIPS[tag])
 		library.add_animation(tag,clip)
-		if tag in ["Back","Left","Right"]: continue
 		var sample=AnimationNodeAnimation.new()
 		sample.animation=tag
 		space.add_blend_point(sample,CLIPS[tag],-1,tag)

@@ -5,6 +5,9 @@ var model=Node3D.new()
 var move=Vector2.ZERO
 var sprint=false
 var dash=false
+var stance=false
+var slip=Vector3.ZERO
+var immobilized=false
 var steam=CPUParticles3D.new()
 var feet
 var camera_distance=4.2
@@ -83,7 +86,9 @@ func _physics_process(dt):
 	# The camera only defines the input frame. Releasing the stick locks heading.
 	var heading=model.rotation.y
 	var wanted_speed=0.0
-	if axis.length()>.065:
+	if stance:
+		model.rotation.y=rotate_toward(heading,pivot.rotation.y,dt*13.)
+	elif axis.length()>.065:
 		var target=atan2(-dir.x,-dir.z)
 		var gap=angle_difference(heading,target)
 		var limit=minf(11.0,absf(gap)*18.0)*dt
@@ -95,11 +100,15 @@ func _physics_process(dt):
 	var speed=maxf(velocity.dot(forward),0.)
 	speed=move_toward(speed,wanted_speed,dt*(38. if speed>wanted_speed else 31.))
 	velocity=forward*speed+Vector3.UP*(velocity.y-20*dt)
+	if stance:
+		var step=dir*2.15+slip
+		velocity=velocity.y*Vector3.UP+step
+	if immobilized:velocity=Vector3.UP*velocity.y
 	var before=position
 	move_and_slide()
 	var travel=(position-before).slide(Vector3.UP).length()
 	var yaw_rate=angle_difference(heading,model.rotation.y)/dt
-	var impact=motion.tick(dt,Vector2(0,travel/dt),yaw_rate,travel)
+	var impact=motion.tick(dt,Vector2(velocity.dot(model.basis.x),velocity.dot(forward)).limit_length(travel/dt) if stance else Vector2(0,travel/dt),yaw_rate,travel)
 	feet.apply(dt,motion.cycle,travel/dt,motion.stride,yaw_rate,is_on_floor(),impact)
 	if feet.contact_side>=0:
 		footfall.emit(feet.contact_point,model.rotation.y)

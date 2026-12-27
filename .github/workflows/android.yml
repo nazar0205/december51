@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 7c81e1edd807a98ceb36bc451db213e130d0aada
+          ref: fbd3c92eca445e79dc03e899df859dc44815acf5
           path: .control
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -36,73 +36,46 @@ jobs:
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.8.tres
       - run: bash build.sh
-      - name: Capture actual game frames
+      - name: Record combat and compare to 008.1
         run: |
           set -o pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers
+          cp tests/show9.gd .control/tests/
           capture() {
-            xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd -- "$@"
+            xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --audio-driver Dummy "$@"
           }
-          cp tests/{profile_world,gait,controller_cost}.gd .control/tests/
-          (
-            cd .control
-            mkdir -p out
-            godot --headless --editor --import
-            godot --headless -s tests/profile_world.gd
-            godot --headless --fixed-fps 60 -s tests/gait.gd
-            godot --headless --fixed-fps 60 -s tests/controller_cost.gd
-            capture --stills
-          ) 2>&1 | tee out/control.log
-          grep -q '^VIEW 4 ' out/control.log
-          mkdir -p out/control
-          mv .control/out/street*.png out/control/
-          capture --hud 2>&1 | tee out/render.log
-          if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/render.log; then exit 1; fi
-          grep -q "^VIEW 7 " out/render.log
-          test "$(find out -name 'frame*.png' | wc -l)" -eq 400
-          python3 tools/step_track.py
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/steps.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/World-008.1.mp4
-          ffmpeg -xerror -v error -i out/World-008.1.mp4 -f null -
-          cp out/control/street4.png out/Before-008.png
-      - name: Vulkan Mobile stills
+          (cd .control && mkdir -p out && godot --headless --editor --import && capture --rendering-method gl_compatibility -s tests/show9.gd) 2>&1 | tee out/control9.log
+          cp .control/out/Opening.png out/Before.png
+          capture --rendering-method gl_compatibility -s tests/show9.gd -- --movie9 2>&1 | tee out/render9.log
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/render9.log; then exit 1; fi
+          grep -q '^TAKE ' out/render9.log
+          test "$(find out -name 'frame*.png' | wc -l)" -eq 224
+          python3 tools/combat_track.py
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/combat.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/Combat-009.mp4
+          ffmpeg -xerror -v error -i out/Combat-009.mp4 -f null -
+          cp out/Opening.png out/After.png
+      - name: Vulkan Mobile combat
         run: |
           set -o pipefail
-          mkdir -p out/mobile
-          cp out/street*.png /tmp/
-          ultra() {
-            xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy -s tests/render.gd -- --stills --ultra
-          }
-          (cd .control && ultra) 2>&1 | tee out/previous-ultra.log
-          grep -q '^VIEW 4 ' out/previous-ultra.log
-          cp .control/out/street4.png out/Ultra-008.png
-          for i in 0 4 9 10 11 15 17; do cp .control/out/street$i.png out/Old$i.png; done
-          ultra 2>&1 | tee out/mobile.log
-          grep -q Vulkan out/mobile.log
-          grep -q '^VIEW 7 ' out/mobile.log
-          if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/mobile.log; then exit 1; fi
-          for i in {0..19}; do mv out/street$i.png out/mobile/mobile$i.png; done
-          cp /tmp/street*.png out/
-          for i in 0 4 9 10 11 15 17; do
-            ffmpeg -loglevel error -i out/Old$i.png -i out/mobile/mobile$i.png -filter_complex vstack -frames:v 1 out/Pair$i.png
-          done
+          xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy -s tests/show9.gd 2>&1 | tee out/mobile9.log
+          grep -q Vulkan out/mobile9.log
+          grep -q '^TAKE ' out/mobile9.log
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/mobile9.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Foundation
           path: |
             out/*.log
-            out/HUD.png
-            out/street*.png
-            out/Before-008.png
-            out/Ultra-008.png
-            out/Pair*.png
-            out/mobile/*.png
-            out/control/*.png
-            out/World-008.1.mp4
-            out/December51-008.1.apk*
+            out/Before.png
+            out/After.png
+            out/Opening.png
+            out/Fight*.png
+            out/Combat-009.mp4
+            out/December51-009.apk*
   release:
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 008.1')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 009')
     needs: build
     permissions:
       contents: write
@@ -113,11 +86,10 @@ jobs:
           name: Foundation
       - name: Publish and verify release assets
         run: |
-          sha256sum -c December51-008.1.apk.sha256
-          gh release create v0.0.8.1 December51-008.1.apk December51-008.1.apk.sha256 World-008.1.mp4 Before-008.png Ultra-008.png Pair*.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log life8.log light81.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "008.1 Winter Light" --notes "Android ARM64 · Зимний свет, дорожные материалы, витрины, автомобили и интерьеры. Pair — прямое сравнение Vulkan Mobile с 008 сверху и 008.1 снизу. Кадры сняты на Linux. Видео Compatibility 16 кадров/с с постановочными переходами. На POCO не измерено. Тестовая подпись может отличаться. Удаление прежней версии стирает сохранения."
-          gh release download v0.0.8.1 --repo "$GITHUB_REPOSITORY" -D verify
-          for asset in December51-008.1.apk December51-008.1.apk.sha256 World-008.1.mp4 Before-008.png Ultra-008.png Pair*.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log life8.log light81.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log; do
-            cmp "$asset" "verify/${asset##*/}"
-          done
+          sha256sum -c December51-009.apk.sha256
+          assets=(December51-009.apk December51-009.apk.sha256 Combat-009.mp4 Before.png After.png Opening.png Fight*.png *9.log tests.log *7.log life8.log light81.log gait.log driving.log living.log)
+          gh release create v0.0.9 "${assets[@]}" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "009 Combat & Crime" --notes "Android ARM64 · На улице нажмите Бой → Схватка. Для серии нажимайте удар повторно. Блок удерживается. Кнопка с названием следующего оружия меняет режим. Укрытие работает рядом с машиной или стеной. В ролике постановочные бои в Godot на Linux, звук боевых эффектов, 16 кадров/с. Кадры Fight сняты на Vulkan Mobile. Тестовая подпись меняется. Удаление прежней версии стирает сохранения."
+          gh release download v0.0.9 --repo "$GITHUB_REPOSITORY" -D verify
+          for asset in "${assets[@]}"; do cmp "$asset" "verify/$asset"; done
         env:
           GH_TOKEN: ${{ github.token }}

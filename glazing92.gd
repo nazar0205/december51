@@ -29,6 +29,8 @@ class CarState:
 	var driver
 	var lane
 	var wear=0.
+	var damage_panels=Vector4.ZERO
+	var detached=0
 	var engine_fx
 	var holes=0
 	var flats=0
@@ -194,13 +196,17 @@ func impact(hit):
 			car.coating.set_shader_parameter("flats",car.flats)
 			if car.lane:car.lane.cruise=minf(car.lane.cruise,2.4)
 		return "tyre"
-	if not car.driver:dent(car,.19)
+	if not car.driver:dent(car,.19,car.node.to_local(hit.position))
 	return ""
 
-func dent(car,amount):
+func dent(car,amount,local=Vector3(0.,0.,-2.)):
 	if car.driver:return
 	car.wear=minf(1.,car.wear+amount)
+	var panel=0 if local.z< -1.35 else (1 if local.z>1.35 else (2 if local.x<0. else 3))
+	car.damage_panels[panel]=minf(1.,car.damage_panels[panel]+amount)
+	car.coating.set_shader_parameter("damage_panels",car.damage_panels)
 	car.coating.set_shader_parameter("wear",car.wear)
+	if panel<2 and car.damage_panels[panel]>=.68:detach_bumper(car,panel)
 	if car.wear>=.7 and not car.engine_fx:
 		car.engine_fx=preload("res://carfire98.gd").new()
 		car.node.add_child(car.engine_fx)
@@ -208,3 +214,40 @@ func dent(car,amount):
 	if car.lane:
 		car.lane.alarm=2.1
 		if car.wear>=.94:car.lane.cruise=0.
+
+func detach_bumper(car,panel):
+	if car.driver or panel>1 or car.detached & (1<<panel):return
+	car.detached|=1<<panel
+	car.coating.set_shader_parameter("detached",car.detached)
+	# Separate chrome bumper with a finite lifetime; no global simulator.
+	var parent=car.node.get_parent()
+	if not parent.is_inside_tree():return
+	var loose=RigidBody3D.new()
+	loose.mass=8.
+	loose.collision_layer=0
+	loose.collision_mask=1
+	loose.add_to_group("world_debris")
+	var mesh=MeshInstance3D.new()
+	mesh.mesh=BoxMesh.new()
+	mesh.mesh.size=Vector3(1.76,.14,.19)
+	var mat=StandardMaterial3D.new()
+	mat.albedo_color=Color("858b8e")
+	mat.metallic=.7
+	mat.roughness=.38
+	mesh.material_override=mat
+	loose.add_child(mesh)
+	var shape=CollisionShape3D.new()
+	shape.shape=BoxShape3D.new()
+	shape.shape.size=mesh.mesh.size
+	loose.add_child(shape)
+	var sign_end=-1. if panel==0 else 1.
+	var world_pos=car.node.to_global(Vector3(0.,.48,sign_end*2.35))
+	var world_basis=car.node.global_basis
+	var world=parent.get_parent()
+	while world is Node3D and world.name!="Main" and world.get_parent() is Node3D:world=world.get_parent()
+	world.add_child.call_deferred(loose)
+	loose.transform=world.global_transform.affine_inverse()*Transform3D(world_basis,world_pos) if world is Node3D else Transform3D(world_basis,world_pos)
+	loose.linear_velocity=world_basis.z*sign_end*2.+Vector3.UP*.8
+	loose.angular_velocity=Vector3(.4,2.,1.4)
+	parent.get_tree().create_timer(10.,false).timeout.connect(func():
+		if is_instance_valid(loose):loose.queue_free())

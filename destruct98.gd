@@ -29,6 +29,10 @@ func burst(dir):
 	var loose=RigidBody3D.new()
 	loose.name="Debris"
 	loose.mass=18. if kind=="bench" else 7.
+	loose.add_to_group("world_debris")
+	# Bound physics and draw cost even when every prop is destroyed.
+	var debris=get_tree().get_nodes_in_group("world_debris")
+	if debris.size()>=24:debris[0].queue_free()
 	loose.collision_layer=1
 	loose.collision_mask=1|4|8
 	loose.linear_damp=.65
@@ -60,4 +64,34 @@ func burst(dir):
 		visual_label.hide()
 	loose.linear_velocity=(dir.slide(Vector3.UP).normalized()*2.2+Vector3.UP*.8).limit_length(3.)
 	loose.angular_velocity=Vector3(1.7,.8,-1.2)
+	get_tree().create_timer(24.,false).timeout.connect(func():
+		if is_instance_valid(loose):loose.queue_free())
+	# Two small physical fragments; the main assembly retains its collision.
+	if kind in ["bench","crate","fence"] and debris.size()<18:
+		for j in 2:fragment(dir,j)
 	return true
+
+func fragment(dir,j):
+	var shard=RigidBody3D.new()
+	shard.add_to_group("world_debris")
+	shard.mass=.4
+	shard.collision_layer=0
+	shard.collision_mask=1
+	var dims=Vector3(.12,.08,.28+float(j)*.12)
+	var mesh=MeshInstance3D.new()
+	mesh.mesh=BoxMesh.new()
+	mesh.mesh.size=dims
+	var mat=StandardMaterial3D.new()
+	mat.albedo_color=Color("635344" if kind!="fence" else "424957")
+	mesh.material_override=mat
+	shard.add_child(mesh)
+	var col=CollisionShape3D.new()
+	col.shape=BoxShape3D.new()
+	col.shape.size=dims
+	shard.add_child(col)
+	get_parent().add_child.call_deferred(shard)
+	shard.position=position+Vector3.UP*.2+Vector3.RIGHT*(j-.5)*.24
+	shard.linear_velocity=dir.normalized()*1.8+Vector3(j-.5,1.8,.4)
+	shard.angular_velocity=Vector3(3.,-2.,4.)
+	get_tree().create_timer(12.,false).timeout.connect(func():
+		if is_instance_valid(shard):shard.queue_free())

@@ -264,7 +264,7 @@ func drive(dt,turn,gas,brake,hand):
 	update_lights()
 	winter_fx.update(self)
 	cockpit.follow(self,dt)
-	engine.pitch_scale=.73+dynamics.rpm/2110.
+	engine.pitch_scale=.73+dynamics.rpm/2110.-dynamics.damage*.075+sin(Time.get_ticks_msec()*.037)*dynamics.damage*.018
 	engine.volume_db=-17.+gas*4.+minf(4.,velocity.length()*.26)
 	skid.volume_db=lerpf(-33.,-10.,dynamics.slip)
 	if dynamics.slip>.075 and velocity.length()>1.4:

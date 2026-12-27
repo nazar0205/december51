@@ -312,6 +312,8 @@ func court(p,row,col):
 	var tree=edge+R*inside*.39+B*2.91
 	s.fir(tree,4.4+(row+col)%4,(row*3+col)%3)
 	s.prop(edge+B*1.58,(col+row)%3)
+	# Keep additional breakable items off the pedestrian route.
+	if (row+col)%2==0:s.prop(edge+R*inside*.65-B*1.6,5)
 	if abs(p.x)==79 and abs(p.z)==79:
 		# A raised pedestrian court with a continuous incline on both ends.
 		var mid=p+UP*.35

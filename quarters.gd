@@ -13,6 +13,8 @@ var routes=[]
 var previous_zone=Vector3.INF
 var walkers=[]
 var visits=0
+var leisure_count=0
+var activity_clock=0.
 const UP=Vector3.UP
 const R=Vector3.RIGHT
 const B=Vector3.BACK
@@ -245,6 +247,7 @@ func roll(v,dt):
 
 func _physics_process(dt):
 	tick+=1
+	activity_clock+=dt
 	if tick%15==1:
 		assign()
 		distribute()
@@ -348,25 +351,63 @@ func distribute():
 			w.fear=0.
 			w.memory_until=0.
 			w.stalled=0.
+			w.leisure_until=0.
+			w.leisure_next=activity_clock+8.+float(id%11)
+			w.visual.reading(false)
+			w.visual.leisure=0
+			w.visual.speaking=0.
 			w.visual.position=pos
 			w.body.position=pos
 			w.visual.show()
 
 func patrol(w,dt):
 	if w.hp<=0:
+		clear_leisure(w)
 		city.settle(w,dt)
 		return
 	if w.recovery>0.:
+		clear_leisure(w)
 		city.recover(w,dt)
 		return
-	if w.engaged:return
+	if w.engaged:
+		clear_leisure(w)
+		return
 	var pair=routes[w.route/3]
 	var pos=w.visual.position
 	var dist=pos.distance_to(city.player.position)
 	w.fear=maxf(0.,w.fear-dt)
 	if dist<3. and city.time<w.memory_until:w.fear=1.
-	if w.fear>0. and dist<6.:
-		w.sign_dir=1. if (pos-city.player.position).dot(w.axis)>0 else -1.
+	if w.fear>0.:
+		clear_leisure(w)
+		if dist<6.:w.sign_dir=1. if (pos-city.player.position).dot(w.axis)>0 else -1.
+	elif dist<24. and w.leisure_next<=activity_clock and w.leisure_until<=0.:
+		w.leisure_kind=1+w.route%3
+		w.leisure_until=activity_clock+4.+float(w.route%4)
+		w.visual.leisure=w.leisure_kind
+		w.visual.reading(w.leisure_kind==1)
+		# Two nearby free walkers can stop for a short conversation.
+		for other in walkers:
+			if other==w or other.route<0 or other.engaged or other.hp<100 or other.fear>0. or other.recovery>0. or other.leisure_until>0.:continue
+			var gap=other.visual.position-pos
+			if gap.length_squared()<.65 or gap.length_squared()>4.:continue
+			w.leisure_kind=4
+			other.leisure_kind=4
+			other.leisure_until=w.leisure_until
+			for member in [w,other]:
+				member.visual.leisure=0
+				member.visual.reading(false)
+				member.visual.speaking=.8
+			w.visual.rotation.y=atan2(-gap.x,-gap.z)
+			other.visual.rotation.y=atan2(gap.x,gap.z)
+			break
+		leisure_count+=1
+	if w.leisure_until>0.:
+		if activity_clock>=w.leisure_until or dist>28.:clear_leisure(w)
+		else:
+			w.stride=0.
+			w.visual.fear=0.
+			w.visual.animate(dt,0.,0.,city.time,dist)
+			return
 	var goal=pair[1 if w.sign_dir>0 else 0]
 	if pos.distance_squared_to(goal)<.25 or w.stalled>1.:
 		w.sign_dir=-w.sign_dir
@@ -387,19 +428,27 @@ func patrol(w,dt):
 	w.visual.animate(dt,w.stride,0.,city.time,dist)
 	if w.hp<100:city.injury(w,dt)
 
+func clear_leisure(w):
+	if w.leisure_until<=0. and w.visual.leisure==0:return
+	w.leisure_until=0.
+	w.leisure_next=activity_clock+13.+float(w.route%7)
+	w.visual.leisure=0
+	w.visual.reading(false)
+	w.visual.speaking=0.
+
 func crash(body,severity):
 	for v in vans:
 		if v.body==body:
 			v.incident=3.
-			town.garage.dent(v.state,severity*.085)
+			town.garage.dent(v.state,severity*.085,v.state.node.to_local(get_parent().driving.car.position))
 			return
 	for state in town.garage.fleet:
 		if state.lane and state.lane.body==body:
-			town.garage.dent(state,severity*.085)
+			town.garage.dent(state,severity*.085,state.node.to_local(get_parent().driving.car.position))
 			return
 	for slot in town.parking:
 		if slot.hull==body:
-			town.garage.dent(slot.state,severity*.085)
+			town.garage.dent(slot.state,severity*.085,slot.state.node.to_local(get_parent().driving.car.position))
 			return
 
 # A side impact requires physical contact, not just concurrent reservations.
@@ -416,7 +465,7 @@ func incidents(dt):
 			if absf(gap.x)>3.31 or absf(gap.z)>3.31:continue
 			if gap.dot(a.dir*a.speed-b.dir*b.speed)<=0.:continue
 			for v in [a,b]:
-				town.garage.dent(v.state,.37)
+				town.garage.dent(v.state,.37,v.state.node.to_local((a.body.position+b.body.position)*.5))
 				v.incident=4.
 				v.speed=0.
 			get_parent().fight.panic(a.body.position,12.)

@@ -194,3 +194,20 @@ player.gd управляет движением, походкой по прой�
 Тест tests/living.gd проводит 90 секунд симуляции с игроком на старте и ещё 120 секунд с перестановками игрока. Проверки включают разрешения светофора, очереди, дистанции, реакции, звуковые события, возобновление движения и паузу. Журнал living.log содержит среднюю стоимость вызова логики города на Linux без отрисовки и отдельного шага физического сервера. В headless аудиовыход новых источников отключён. Во время графического прогона tests/render.gd дополнительно сверяет цвета линз с данными MultiMesh.
 
 Прохожие собраны из hero/Arthur.glb, исходники и лицензии указаны в CHARACTER.md. Для повторной генерации моделей из корня выполните `blender -b -t 3 --python-exit-code 1 --python tools/residents.py`. Новые звуки синтезированы специально для проекта скриптом `python tools/street_audio.py` с NumPy и SciPy. Новых сторонних моделей и аудиозаписей нет.
+
+## Build 010 — Living World & Realism
+
+Branch based on 009.9. Adds district destructibles, bounded physical debris,
+district resident leisure (reading, warming hands, looking around and short
+conversations), a timed district roadside-stop event, four-panel traffic-car
+damage and separable bumpers, suspension wear, and distance-faded material
+microdetail. Existing terrain, map boundaries, shops, weapons, vehicle takeover,
+weather and menus remain. No police or story systems.
+
+Build with `bash build.sh`; export preset targets ARM64 only. Tests
+`tests/world010.gd` and `tests/bench010.gd` provide new deterministic checks and
+headless timing (not Android FPS). The scripted film demonstrates actual scene
+logic at fixed simulation time. Limitations: district stop is a timed roadside
+animation, not a fully simulated occupant/parking system; damage uses shader
+deformation plus simplified debris bodies; distant district lighting remains
+partially baked. No physical-device performance claims.

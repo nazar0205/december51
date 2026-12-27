@@ -2,6 +2,10 @@ shader_type spatial;
 #include "res://lacquer.gdshaderinc"
 uniform int flats=0;
 uniform float wear=0.;
+uniform vec4 damage_panels=vec4(0.);
+uniform int detached=0;
+varying float lost_bumper;
+varying float panel_damage;
 varying vec3 local;
 varying float snowcap;
 uniform vec3 paint:source_color;
@@ -26,8 +30,14 @@ void vertex(){
    if((flats & (1<<corner))!=0)VERTEX.y-=.04*smoothstep(.0,.73,abs(VERTEX.x))*smoothstep(.0,1.46,abs(VERTEX.z));
   }
  }
- VERTEX.z+=wear*.37*smoothstep(1.64,2.38,-VERTEX.z);
- VERTEX.y+=wear*.19*smoothstep(1.7,2.3,-VERTEX.z)*smoothstep(.42,.88,VERTEX.y);
+ float front=damage_panels.x*smoothstep(1.54,2.38,-VERTEX.z);
+ float rear=damage_panels.y*smoothstep(1.54,2.38,VERTEX.z);
+ float side=(VERTEX.x<0.?damage_panels.z:damage_panels.w)*smoothstep(.55,.89,abs(VERTEX.x))*(1.-smoothstep(.6,1.8,abs(VERTEX.z)));
+ panel_damage=max(max(front,rear),side);
+ lost_bumper=float(key==1 && VERTEX.y<.65 && abs(VERTEX.z)>2.12 && ((VERTEX.z<0. && (detached & 1)!=0)||(VERTEX.z>0. && (detached & 2)!=0)));
+ VERTEX.z+=.37*(front-rear);
+ VERTEX.x-=sign(VERTEX.x)*side*.16;
+ VERTEX.y+=.19*max(front,rear)*smoothstep(.42,.88,VERTEX.y);
  local=VERTEX;
  snowcap=float(key==6);
  tint=paint;
@@ -50,7 +60,8 @@ void vertex(){
  if(key==6){ tint=vec3(.55,.65,.76); metal=0.; gloss=.85; }
 }
 void fragment(){
- ALBEDO=tint*(1.-wear*.57*smoothstep(.55,2.2,-local.z));
+ if(lost_bumper>.99)discard;
+ ALBEDO=tint*(1.-panel_damage*.57);
  METALLIC=metal;
  ROUGHNESS=gloss;
  float fresnel=1.-clamp(dot(NORMAL,VIEW),0.,1.);

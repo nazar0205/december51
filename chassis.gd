@@ -135,7 +135,8 @@ func suspend(dt,heights):
 		var axle=-1. if i<2 else 1.
 		var side=1. if i%2==0 else -1.
 		var target=clampf(heights[i]+axle*acceleration*.0055+side*side_force*.006,-.104,.126)
-		var force=148.*(target-travel[i])-18.*rates[i]
+		target-=damage*.032
+		var force=(148.-damage*48.)*(target-travel[i])-(18.-damage*5.)*rates[i]
 		rates[i]+=force*dt
 		travel[i]=clampf(travel[i]+rates[i]*dt,-.11,.13)
 		load[i]=clampf(1.+force/9.81,.12,1.9)

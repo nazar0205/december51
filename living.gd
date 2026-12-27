@@ -39,6 +39,9 @@ const Resident=preload("res://resident.gd")
 class Walker:
 	var body:CharacterBody3D
 	var route=-1
+	var leisure_until=0.
+	var leisure_next=0.
+	var leisure_kind=0
 	var zone="body"
 	var anger:=0.
 	var contact_until:=0.

@@ -13,6 +13,10 @@ var reward=0
 var count=0
 var rng=RandomNumberGenerator.new()
 var marker=Label3D.new()
+var district_van=null
+var roadside_actor
+var roadside_start=Vector3.ZERO
+var roadside_end=Vector3.ZERO
 func setup(world):
 	scene=world
 	process_mode=Node.PROCESS_MODE_PAUSABLE
@@ -25,10 +29,15 @@ func setup(world):
 	marker.outline_size=8
 	marker.hide()
 	scene.street.add_child(marker)
+	roadside_actor=preload("res://resident.gd").new()
+	scene.street.add_child(roadside_actor)
+	roadside_actor.outfit(53,scene.street)
+	roadside_actor.hide()
 func start_event(kind):
 	if active!="":return false
 	var at=scene.player.position
 	event_age=0.
+	if kind=="Остановка в районе":return district_stop()
 	if kind=="Ссора прохожих":
 		for a in scene.city.walkers:
 			if a.hp<100 or a.engaged or a.in_road or a.fear>0. or a.visual.position.distance_squared_to(at)>625.:continue
@@ -60,6 +69,44 @@ func start_event(kind):
 		helper.visit=10.
 	count+=1
 	return true
+# Only start on a clear stretch, and reserve the car until its driver returns.
+func district_stop():
+	var at=scene.player.position
+	var space=scene.get_world_3d().direct_space_state
+	for v in scene.quarters.vans:
+		if not v.body.visible or v.incident>0. or v.state.wear>.7 or v.speed<.5:continue
+		if v.body.position.distance_squared_to(at)>900.:continue
+		var along=v.body.position.dot(v.dir)
+		if minf(absf(along),minf(absf(absf(along)-52.),absf(absf(along)-106.)))<10.:continue
+		var lateral=v.dir.cross(Vector3.UP)
+		var start=v.body.position+lateral*1.14-v.dir*.65
+		var end=start+lateral*1.5
+		var query=PhysicsShapeQueryParameters3D.new()
+		query.shape=CapsuleShape3D.new()
+		query.shape.radius=.28
+		query.shape.height=1.6
+		query.collision_mask=13
+		query.exclude=[v.body.get_rid()]
+		var clear=true
+		for i in 4:
+			query.transform=Transform3D(Basis.IDENTITY,start.lerp(end,i/3.)+Vector3.UP*.9)
+			if not space.intersect_shape(query,1).is_empty():clear=false
+		if not clear:continue
+		district_van=v
+		roadside_start=start
+		roadside_end=end
+		location=v.body.position
+		v.speed=0.
+		v.incident=16.
+		active="Остановка в районе"
+		remaining=15.
+		reward=0
+		count+=1
+		roadside_actor.position=start
+		roadside_actor.show()
+		return true
+	return false
+
 func commands():
 	if active=="" or reward>0 or scene.player.position.distance_squared_to(location)>24. or scene.driving.mode!=scene.driving.WALK:return []
 	return [["assist98","Разнять прохожих • 50¢" if rival else "Помочь водителю • 50¢"]]
@@ -74,6 +121,10 @@ func assist():
 	return true
 func finish():
 	if driver and scene.city.traffic.cars.has(driver):driver.incident=0.
+	if district_van:
+		district_van.incident=0.
+		district_van=null
+	roadside_actor.hide()
 	active=""
 	driver=null
 	if helper and rival:
@@ -88,11 +139,22 @@ func _physics_process(dt):
 	clock+=dt
 	if active=="":
 		if clock>next_event:
-			if not start_event(["Поломка автомобиля","Аварийная остановка","Ссора прохожих"][rng.randi_range(0,2)]):next_event=clock+5.
+			if not start_event(["Поломка автомобиля","Аварийная остановка","Ссора прохожих","Остановка в районе"][rng.randi_range(0,3)]):next_event=clock+5.
 		return
 	remaining-=dt
 	event_age+=dt
-	if rival:
+	if district_van:
+		if not district_van.body.visible or district_van.state.wear>.85:
+			finish()
+			return
+		var phase=minf(smoothstep(0.,1.4,event_age),smoothstep(0.,1.4,remaining))
+		var next=roadside_start.lerp(roadside_end,phase)
+		var motion=next-roadside_actor.position
+		if motion.length_squared()>.00001:roadside_actor.rotation.y=atan2(-motion.x,-motion.z)
+		roadside_actor.position=next
+		roadside_actor.animate(dt,motion.length()/dt,0.,scene.city.time,next.distance_to(scene.player.position))
+		location=district_van.body.position
+	elif rival:
 		if helper.hp<100 or rival.hp<100 or helper.fear>0. or rival.fear>0. or reward>0:
 			finish()
 			return

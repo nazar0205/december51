@@ -151,6 +151,7 @@ func claim(c):
 	slot.state.node.transform=origin
 	slot.state.coating.set_shader_parameter("paint",c.material.get_shader_parameter("paint"))
 	slot.damage=old_state.wear
+	slot.state.damage_panels=old_state.damage_panels
 	slot.state.holes=old_state.holes
 	slot.state.flats=old_state.flats
 	c.body.queue_free()
@@ -216,12 +217,23 @@ func take(slot):
 	car.dynamics=preload("res://chassis.gd").new()
 	car.dynamics.index_lanes(scene.street.district.paths)
 	car.dynamics.damage=maxf(slot.damage,state.wear)
+	var panels=state.damage_panels
+	state.damage_panels=Vector4.ZERO
+	state.detached=0
+	state.coating.set_shader_parameter("damage_panels",Vector4.ZERO)
+	state.coating.set_shader_parameter("detached",0)
 	state.wear=0.
 	if state.engine_fx:
 		state.engine_fx.queue_free()
 		state.engine_fx=null
 	state.coating.set_shader_parameter("wear",0.)
-	if damage>0.:scene.street.garage.dent(state,damage)
+	if damage>0.:
+		state.damage_panels=Vector4.ZERO
+		for i in 4:state.damage_panels[i]=float(car.paint.get_shader_parameter(PANELS[i]))
+		state.wear=damage
+		state.coating.set_shader_parameter("damage_panels",state.damage_panels)
+		state.coating.set_shader_parameter("wear",damage)
+		scene.street.garage.dent(state,0.)
 	car.dynamics.engine_factor=[1.,.84,1.18][car.model_type]
 	car.dynamics.grip_factor=[1.,.94,1.05][car.model_type]
 	car.dynamics.storm=weather
@@ -232,7 +244,7 @@ func take(slot):
 	for i in 4:
 		var key=PANELS[i]
 		var dent=car.paint.get_shader_parameter(key)
-		car.paint.set_shader_parameter(key,slot.dents[i])
+		car.paint.set_shader_parameter(key,maxf(slot.dents[i],panels[i]))
 		slot.dents[i]=dent if dent!=null else 0.
 		car.heights[i]=0.
 		car.flat[i]=false

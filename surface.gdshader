@@ -46,7 +46,8 @@ void fragment(){
  if(wall)bump=east?bump.zyx:bump;
  else bump=bump.xzy;
  grit=mix(grit,.5,.18+.31*smoothstep(8.,32.,length(VERTEX)));
- NORMAL=normalize(NORMAL+(mat3(VIEW_MATRIX)*bump)*(kind==1?.68:.24));
+ float close_detail=1.-smoothstep(9.,42.,length(VERTEX));
+ NORMAL=normalize(NORMAL+(mat3(VIEW_MATRIX)*bump)*(kind==1?.48:.18)*(.42+.58*close_detail));
  vec3 base_color=tint;
  if(kind==1){
   base_color=COLOR.rgb;
@@ -179,13 +180,14 @@ void fragment(){
    ALBEDO*=1.-.46*light_field.b;
    EMISSION=amber*(light_field.r*.19+light_field.g*.235)*(.48+detail.b*.7);
   }
-  float crystals=smoothstep(.69,.86,grit);
+  float crystals=smoothstep(.69,.86,grit)*(.4+.6*close_detail);
   float drift=smoothstep(.48,.73,weather*.58+n*.42);
   ALBEDO=mix(ALBEDO,vec3(.69,.764,.86),.24*drift*(1.-path));
   SPECULAR=.26+.21*crystals;
   ALBEDO*=.84+.32*grit;
   EMISSION+=vec3(.071,.083,.101)*crystals*grazing;
-  ROUGHNESS=.89-.24*path-.165*crystals;
+  ROUGHNESS=.86-.32*path-.165*crystals;
+  EMISSION+=vec3(.025,.038,.057)*grazing*path;
  }else if(kind==5){
   float board=fract(uv.x*5.);
   float joint=smoothstep(.44,.5,abs(board-.5));

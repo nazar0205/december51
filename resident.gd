@@ -11,6 +11,7 @@ const MODELS=[
 var variant=0
 var female=false
 var speaking=0.
+var leisure=0
 var cold=0.
 var fear=0.
 var sk:Skeleton3D
@@ -102,8 +103,9 @@ func animate(dt,speed,look,clock,distance):
 	var wave=cos(TAU*phase)*weight
 	var talk=clampf(speaking,0.,1.)*(1.-fear)
 	var shiver=cold*(.025+.015*sin(clock*16.))
+	var idle=(1.-weight)*(.008*sin(clock*2.7+variant))
 	var gesture=sin(clock*4.5+variant)
-	var rise=.955-weight*(.045+.019*cos(2.*TAU*phase))
+	var rise=.955+idle-weight*(.045+.019*cos(2.*TAU*phase))
 	sk.set_bone_pose_position(bones.Hips,Vector3(.019*sin(TAU*phase)*weight,rise,0))
 	pose("Hips",0,-wave*.09,.03*weight*sin(TAU*phase))
 	pose("Chest",.045+.023*weight+.21*sprint+shiver,.19*wave+.2*gaze+.08*talk*gesture,.025*wave)
@@ -124,6 +126,21 @@ func animate(dt,speed,look,clock,distance):
 		pose("Arm"+side,.11+(.35+.42*sprint)*wave*d-.31*signal_strength-.46*fear,0,(.082+.17*signal_strength+.26*fear)*d)
 		pose("Elbow"+side,-.23-.13*weight-.74*signal_strength-.57*fear-.42*sprint-.21*cold)
 		pose("Tail"+side,thigh*.52+knee*.21+hem,hem*gaze,.025*d+.15*hem*d)
+	if leisure==1 and speed<.1:
+		pose("Head",.28)
+		pose("ArmL",-.65,0.,.15)
+		pose("ElbowL",-1.27)
+		pose("ArmR",-.54,0.,-.13)
+		pose("ElbowR",-1.19)
+	elif leisure==2 and speed<.1:
+		# A short warming-hands gesture rather than a looping run.
+		pose("Head",.14)
+		for side in ["L","R"]:
+			pose("Arm"+side,-.45,0.,.08*sin(clock*6.))
+			pose("Elbow"+side,-1.39)
+	elif leisure==3 and speed<.1:
+		pose("Head",-.08,.55*sin(clock*.9+variant))
+		pose("Chest",.05,.17*sin(clock*.9+variant))
 
 func fall_pose(amount,fall,direction):
 	# Lower the pelvis as the torso rolls; keep the contact shadow on the street.

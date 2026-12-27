@@ -526,7 +526,7 @@ func breakable(at,dims,type):
 	return item
 
 func lamp(p):
-	var bulb=breakable(p+Vector3.UP*3.86,Vector3(.45,.65,.45),"lamp") if central else null
+	var bulb=breakable(p+Vector3.UP*3.86,Vector3(.45,.65,.45),"lamp")
 	capturing=bulb
 	block(p+Vector3.UP*3.86,Vector3(3.21,3.21,1.),"halo",false,"pane")
 	capturing=null
@@ -575,7 +575,7 @@ func prop(p,i):
 				rod(p+up*.55+Vector3.RIGHT*k*.29,p+up*.55+Vector3.RIGHT*k*.36,.235,IRON)
 			rod(p+up*.55-Vector3.RIGHT*.32,p+up*.55+Vector3.RIGHT*.32,.19,red)
 		1:
-			if central:capturing=breakable(p+up*.48,Vector3(.62,.96,2.),"bench")
+			capturing=breakable(p+up*.48,Vector3(.62,.96,2.),"bench")
 			for k in [-1,1]:
 				block(p+Vector3(0,.27,k*.77),Vector3(.52,.48,.079),IRON,true)
 			for j in 4:
@@ -609,7 +609,7 @@ func prop(p,i):
 				rod(c,c+Vector3(.0,.239,.157),.041,IRON)
 				rod(c,c+Vector3(0,-.183,0),.043,IRON)
 		5:
-			if central:capturing=breakable(p+up*.48,Vector3(.65,.96,.65),"barrel")
+			capturing=breakable(p+up*.48,Vector3(.65,.96,.65),"barrel")
 			block(p+up*.45,Vector3(.61,.9,.61),"566255",true,"round")
 			for y in [.08,.84,.96]:block(p+up*y,Vector3(.65,.07,.65),IRON,false,"round")
 		6:
@@ -617,7 +617,7 @@ func prop(p,i):
 				fir(p+Vector3.BACK*k*.52,1.14 if k else 1.53,0)
 		7:
 			rod(p,p+up*2.78,.084,IRON)
-			if central:capturing=breakable(p+up*2.46,Vector3(.95,.83,.10),"sign")
+			capturing=breakable(p+up*2.46,Vector3(.95,.83,.10),"sign")
 			block(p+up*2.46,Vector3(.95,.83,.079),red)
 			var sign_text=label(p+up*2.46+Vector3.BACK*.056,0,"СТОП",.306)
 			if capturing:capturing.visual_label=sign_text
@@ -820,7 +820,9 @@ func row_houses():
 func rail(a,b):
 	var up=Vector3.UP
 	var length=a.distance_to(b)
-	solid_box((a+b)*.5+up*.48,(a-b).abs()+Vector3(.09,.96,.09))
+	if length<.1:return
+	if not central:capturing=breakable((a+b)*.5+up*.48,(a-b).abs()+Vector3(.09,.96,.09),"fence")
+	else:solid_box((a+b)*.5+up*.48,(a-b).abs()+Vector3(.09,.96,.09))
 	for h in [.22,.88]:rod(a+up*h,b+up*h,.058,IRON)
 	rod(a+up*.936,b+up*.936,.075,SNOW)
 	var count=ceili(length/.24)
@@ -829,6 +831,7 @@ func rail(a,b):
 		var post=i%7==0 or i==count
 		rod(p,p+up*(1.14 if post else .98),.094 if post else .032,IRON)
 		if post:block(p+up*1.13,Vector3.ONE*.143,"ad8754",false,"oval")
+	capturing=null
 
 func quality(level):
 	surface("66788c").set_shader_parameter("rich",level>=2)

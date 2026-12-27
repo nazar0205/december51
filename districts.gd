@@ -59,6 +59,8 @@ func build(street):
 				var title=" ".join(spec.slice(5))
 				names.append(title)
 				building(addr,face,w,d,int(spec[3]),spec[0],title)
+				rear(addr,face,w,d,3.55+3.1*(int(spec[3])-1),spec[0])
+				frontage(addr,face,w,d,spec[0],title)
 			if not core:court(center,row,col)
 	# More depth around the original high street without moving its doors.
 	for side in [-1,1]:
@@ -313,3 +315,118 @@ func court(p,row,col):
 			var collider=s.solid_box(c,size,1)
 			collider.basis=slope
 		terraces.append(p)
+
+# Freight doors, back porches and drying lines face the inner lane.
+func rear(p,n,w,d,h,kind):
+	var back=p-n*d*.5
+	var side=1. if id%2 else -1.
+	var anchor=back+R*w*.29*side
+	var loading=kind in ["mill","dock","yard","depot","kiln"]
+	var trim="31534f" if not loading else METAL
+	s.block(back+UP*2.88-n*.7,Vector3(4.5,.15,1.64),trim)
+	s.block(back+UP*3.01-n*.7,Vector3(4.57,.14,1.67),SNOW)
+	for k in [-1,1]:
+		var a=back+R*k*1.93+UP*2.09
+		s.rod(a,a-n*1.35+UP*.75,.083,METAL)
+	var base=anchor-n*.42
+	if loading:
+		for j in 3:
+			var a=base+R*j*1.06
+			var size=Vector3(.94,.89+.43*(j%2),.74)
+			s.block(a+UP*size.y*.5,size,WOOD,true)
+			for k in [-1,1]:s.rod(a-n*.39+R*k*.43,a-n*.39-R*k*.43+UP*size.y,.066,STONE)
+		var a=back+UP*(h-.55)-n*.27
+		s.rod(a-R*w*.47,a+R*w*.47,.25,METAL)
+		s.rod(a+R*w*.47,a+R*w*.47-UP*(h-.55),.25,METAL)
+	else:
+		for i in 2:
+			var a=base+R*i*.65
+			s.block(a+UP*.4,Vector3(.54,.8,.54),"858896",true,"round")
+			s.block(a+UP*.84,Vector3(.61,.11,.61),METAL,false,"round")
+			s.block(a+UP*.91,Vector3(.49,.08,.51),SNOW,false,"oval")
+		if h>5.:
+			var a=back+UP*3.6-n*.82
+			s.rod(a-R*3.,a+R*3.,.024,METAL)
+			for i in 5:s.block(a+R*(i-2)*.82-UP*.47,Vector3(.68,.92,.043),["957566","e0d4b8","535768"][(i+id)%3])
+	for k in [-1,1]:
+		var a=back+R*k*w*.44-n*.22+UP*2.89
+		s.block(a,Vector3(.49,.18,.49),METAL,false,"cap")
+		s.block(a-UP*.13,Vector3.ONE*.2,"ffc379",false,"oval")
+
+func frontage(p,n,w,d,kind,title):
+	var face=p+n*d*.5
+	var anchor=face+R*w*(.41 if id%2 else -.41)
+	var industrial=kind in ["mill","kiln","yard","dock","depot"]
+	var housing=kind in ["villa","chapel","flats"]
+	var depth=999.
+	for z_axis in [-106.,-52.,0.,52.,106.,-149.,149.]:
+		if (z_axis-face.z)*n.z>0.:depth=minf(depth,absf(z_axis-face.z))
+	if depth<7.6:return
+	var walk=anchor+n*minf(depth-5.73,3.8)
+	if absf(walk.z)>146.5:return
+	s.lamp(walk)
+	pools.append([walk.x,walk.z,0,5.9,5.9])
+	if industrial:
+		var pole=walk-R*2.2
+		s.block(pole+UP*3.52,Vector3(.21,7.04,.21),WOOD,true,"round")
+		s.block(pole+UP*6.79,Vector3(2.42,.16,.17),WOOD)
+		for j in 3:
+			var a=pole+R*(j-1)*.86+UP*6.97
+			s.block(a,Vector3(.15,.31,.15),"597d78",false,"round")
+			s.rod(a,a-n*4.+R*1.2-UP*.93,.033,METAL)
+		if depth>9.6:van(face+n*(depth-5.92)-R*2.,n)
+	elif housing:
+		var foot=face+n*minf(4.,depth-5.83)
+		for k in [-1,1]:
+			var tree=foot+R*k*w*.31
+			s.fir(tree,3.65+posmod(id+k,4)*.77,2 if k==1 else id%2)
+			var rail=foot+R*k*2.
+			s.rail(rail,rail+R*k*(w*.21-2.))
+		wreath(face+UP*3.61+n*.58,.64)
+	else:
+		var sign_base=face+UP*4.74+R*w*.365
+		var shade=["842e26","235749","173b55","9b4726"][id%4]
+		for y in [-.73,.73]:s.rod(sign_base+UP*y,sign_base+UP*y+n*2.16,.101,METAL)
+		var board=sign_base+n*1.25
+		s.block(board,Vector3(.22,1.34,1.77),shade)
+		for side in [-1,1]:
+			var label=s.label(board+R*side*.125,-side,title.split(" ")[0],.25)
+			label.pixel_size=minf(.25,2.1/label.text.length())/68.
+			label.modulate=Color("ffca73")
+		s.prop(walk+R*(1.15 if id%2==0 else -1.15),id%3)
+		wreath(walk+UP*2.87-n*.14,.38)
+	if depth>9.3 and not industrial:
+		for k in [-1,1]:
+			var curb=face+n*(depth-5.6)+R*k*w*.27
+			s.block(curb+UP*.069,Vector3(w*.42,.14,.27),"858896",false)
+			for j in 3:
+				s.block(curb+R*(j-1)*w*.116+UP*.126,Vector3(w*.18,.24+(id+j)%3*.075,.58),SNOW,false,"oval")
+
+func wreath(c,r):
+	for i in 18:
+		var a=c+Vector3(sin(i*TAU/18.),cos(i*TAU/18.),0)*r
+		s.block(a,Vector3.ONE*r*.48,"254531",false,"oval")
+		s.block(a+B*r*.23,Vector3.ONE*r*.156,"ff654c" if i%2 else "ffc379",false,"oval")
+	for k in [-1,1]:
+		s.block(c+R*k*r*.22-UP*r,Vector3(.51,.32,.54)*r,"942524",false,"oval")
+
+# A compact panel truck with split windshield and timber-sided cargo box.
+func van(p,_n):
+	var paint=["284e4b","914336","605742"][id%3]
+	s.solid_box(p+UP*1.09,Vector3(4.7,2.17,1.91))
+	s.contact_patch(p+UP*.024,5.44,2.48)
+	s.block(p+UP*.56,Vector3(4.69,.27,1.68),METAL)
+	s.block(p-R*.99+UP*1.49,Vector3(2.67,1.76,1.91),paint)
+	s.block(p-R*.99+UP*2.38,Vector3(2.79,.16,2.01),SNOW)
+	s.block(p+R*1.31+UP*.93,Vector3(2.06,.69,1.66),paint)
+	s.block(p+R*.95+UP*1.57,Vector3(1.25,.84,1.69),"263345")
+	s.block(p+R*.91+UP*2.04,Vector3(1.44,.14,1.81),SNOW)
+	s.block(p+R*2.35+UP*.61,Vector3(.145,.168,1.91),"c0c7ca")
+	for k in [-1,1]:
+		s.block(p+R*2.35+B*.62*k+UP*1.03,Vector3(.18,.26,.26),"e3cda4",false,"oval")
+		for x in [.36,1.51]:s.block(p+R*x+B*.82*k+UP*1.59,Vector3(.098,.88,.088),paint)
+		for x in [-1.52,1.62]:
+			var hub=p+R*x+B*k*.87+UP*.42
+			s.rod(hub-B*k*.24,hub+B*k*.186,.84,"171b21")
+			s.rod(hub+B*k*.181,hub+B*k*.204,.46,"c0c7ca")
+		for j in 3:s.block(p-R*.99+UP*(.86+.46*j)+B*k*.964,Vector3(2.59,.094,.048),WOOD)

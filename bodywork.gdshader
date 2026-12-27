@@ -28,6 +28,10 @@ void fragment(){
  float filth=(1.-smoothstep(.26,.64,local.y+.23*(dust-.55)))*smoothstep(.28,.76,dust);
  ALBEDO=mix(ALBEDO,vec3(.13,.105,.086),filth*.78);
  ALBEDO*=.62+.38*smoothstep(.24,1.07,local.y);
- ROUGHNESS+=filth*.26;
+ float salt_line=smoothstep(.54,.74,dust)*(1.-smoothstep(.34,.84,local.y));
+ ALBEDO=mix(ALBEDO,vec3(.39,.364,.31),salt_line*.34);
+ ROUGHNESS+=filth*.26+salt_line*.14;
+ CLEARCOAT=.44*(1.-scuff)*(1.-filth);
+ CLEARCOAT_ROUGHNESS=.26;
  EMISSION=city*(.115+.355*fresnel*fresnel)*(1.-filth)*(1.-scuff*.77);
 }

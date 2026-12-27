@@ -17,6 +17,7 @@ var garage=preload("res://glazing92.gd").new()
 var grain=preload("res://grit.png")
 var detail=false
 var detail_groups=[]
+var street_groups=[]
 var lights=[]
 var tree_groups=[]
 var beads=ShaderMaterial.new()
@@ -56,6 +57,7 @@ func surface(color):
 		mat.set_shader_parameter("tint",Color(color))
 		mat.set_shader_parameter("grain",grain)
 		mat.set_shader_parameter("spill",preload("res://dusk.png"))
+		mat.set_shader_parameter("district_light",preload("res://spill94.png"))
 		mat.set_shader_parameter("relief",preload("res://brick.png") if kind==1 else (preload("res://aggregate.png") if kind in [2,3] else grain))
 		mat.set_shader_parameter("kind",kind)
 	else:
@@ -102,7 +104,7 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 		shape="pane"
 	if shape=="round" and s.x<.095:shape="wire"
 	var large=s.length()>80
-	var key=family+shape+str(Vector2i(floor(p.x/44),floor(p.z/44)))+str(detail)+str(large)
+	var key=family+shape+str(Vector2i(floor(p.x/52),floor(p.z/52)))+str(detail)+str(large)
 	if not batches.has(key):
 		var mesh
 		match shape:
@@ -148,6 +150,9 @@ func flush():
 		if group[2]:
 			inst.visibility_range_end_margin=4
 		if group[2]==40:detail_groups.append(inst)
+		if group[2]==112 and m.mesh is PrimitiveMesh and not group[3]:
+			street_groups.append(inst)
+			inst.visibility_range_end=74
 		if m.mesh is ArrayMesh:tree_groups.append(inst)
 		if group[2]==40 or (m.mesh is PrimitiveMesh and (not group[3] or not m.mesh is BoxMesh)):
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -155,7 +160,7 @@ func flush():
 	batches.clear()
 
 func fir(p,h,type=0):
-	var key="tree%d"%type+str(Vector2i(floor(p.x/44),floor(p.z/44)))
+	var key="tree%d"%type+str(Vector2i(floor(p.x/52),floor(p.z/52)))
 	if not batches.has(key):batches[key]=[trees[type],[],105]
 	var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*h)
 	batches[key][1].append([Transform3D(basis,p),Color.WHITE])
@@ -548,7 +553,7 @@ func prop(p,i):
 			label(p+up*2.46+Vector3.BACK*.056,0,"STOP",.306)
 
 func contact_patch(p,w,d):
-	var key="contact"+str(Vector2i(floor(p.x/44),floor(p.z/44)))
+	var key="contact"+str(Vector2i(floor(p.x/52),floor(p.z/52)))
 	if not batches.has(key):
 		var plane=PlaneMesh.new()
 		plane.size=Vector2.ONE
@@ -756,6 +761,8 @@ func rail(a,b):
 
 func quality(level):
 	surface("66788c").set_shader_parameter("rich",level>=2)
+	for group in street_groups:
+		group.visibility_range_end=[49,58,68,84][level]
 	for group in detail_groups:
 		group.visibility_range_end=[19,23,29,36][level]
 	for tree in tree_groups:

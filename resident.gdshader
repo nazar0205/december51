@@ -38,7 +38,10 @@ void fragment(){
    vec4 fibres=texture(weave,UV*.79);
    ALBEDO=tint*(.54+.58*fibres.a+.092*fold);
  }
- ROUGHNESS=.84;
- RIM=.27;
- EMISSION=tint*.055;
+ float edge=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+ ROUGHNESS=mix(.92,.56,face);
+ SPECULAR=.17+.16*face;
+ ALBEDO*=1.+.14*edge*(1.-face);
+ RIM=.15;
+ EMISSION=tint*(.027+.063*edge);
 }

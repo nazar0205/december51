@@ -2,15 +2,15 @@ extends SceneTree
 # Identical camera positions for both builds. A loop through all 36 blocks
 # and a set of closer views from roads, alleys and the original high street.
 const VIEWS=[
- ["Works",Vector3(-69,3.8,-104),Vector3(-83,6,-120)],
+ ["Works",Vector3(-95,3.8,-109),Vector3(-80,8,-130)],
  ["Market",Vector3(62,2.4,-53),Vector3(76,4,-66)],
- ["Hills",Vector3(105,2.85,100),Vector3(126,4.2,91)],
+ ["Hills",Vector3(107,2.45,46),Vector3(128,4.2,36)],
  ["OldTown",Vector3(-60,2.6,54),Vector3(-75,5.6,69)],
  ["Main",Vector3(.32,2.1,10.3),Vector3(7.7,3.4,28)],
  ["Court",Vector3(-92,2.2,-79),Vector3(-75,2.6,-79)],
  ["Terminal",Vector3(-12,2.1,-104),Vector3(-24,2.8,-117)],
- ["Orpheum",Vector3(14,2.75,-50),Vector3(27,4.8,-67)],
- ["Chapel",Vector3(85,3.5,53),Vector3(97,5,85)],
+ ["Orpheum",Vector3(13,3.35,-48),Vector3(27,6.1,-67)],
+ ["Chapel",Vector3(91,3.5,109),Vector3(85,7,92)],
  ["Flats",Vector3(42,3.1,106),Vector3(31,6.1,91)],
  ["Garage",Vector3(114,2.8,107),Vector3(129,3.5,92)],
  ["Depot",Vector3(-112,3.6,1),Vector3(-131,5,14)]
@@ -50,7 +50,7 @@ func run():
 		for z in [-129,-79,-27,27,79,129]:
 			for x in [-129,-79,-27,27,79,129]:
 				var p=Vector3(x,0,z)
-				await shot(cam,p+Vector3(8,39,23),p,"Block%d_%d"%[x,z])
+				await shot(cam,p+Vector3(5,51,17),p,"Block%d_%d"%[x,z])
 	if "--movie" in args:
 		var player=scene.player
 		scene.pad.axis=Vector2.UP

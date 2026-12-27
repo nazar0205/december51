@@ -57,5 +57,7 @@ void fragment(){
  float dust=texture(salt,local.xz*.8+local.y*.79).b;
  ALBEDO*=1.+snowcap*(dust-.82)*.87;
  ALBEDO=mix(ALBEDO,vec3(.105,.091,.072),.43*(1.-smoothstep(.27,.57,local.y))*dust);
+ ROUGHNESS+=.17*dust*(1.-smoothstep(.19,.85,local.y));
+ SPECULAR=.26+.27*chrome;
  EMISSION=tint*lamp+city*(.107+.33*chrome+.356*fresnel*fresnel);
 }

@@ -55,7 +55,25 @@ jobs:
           ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart out/Ashford-009.4.mp4
           ffmpeg -xerror -v error -i out/Ashford-009.4.mp4 -f null -
           (cd out && zip -q Districts-009.4.zip BeforeView*.png View*.png Block*.png control9.log render9.log)
-          capture --rendering-method mobile --rendering-driver vulkan -s tests/tour94.gd 2>&1 | tee out/mobile9.log
+          grep -q '^TOUR COMPLETE' out/control9.log
+          grep -q '^TOUR COMPLETE' out/render9.log
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/render9.log out/control9.log; then exit 1; fi
+          (cd out && sha256sum -c December51-009.4.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-and-Compatibility
+          path: |
+            out/*.log
+            out/December51-009.4.apk*
+            out/Districts-009.4.zip
+            out/Ashford-009.4.mp4
+      - name: Vulkan Mobile render and shutdown on Linux
+        run: |
+          set -eo pipefail
+          mkdir -p out/compat
+          mv out/View*.png out/compat/
+          timeout -k 8 210 xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan -s tests/tour94.gd 2>&1 | tee out/mobile9.log
+          grep -q '^TOUR COMPLETE' out/mobile9.log
           grep -q Vulkan out/mobile9.log
           test "$(grep -c '^SHOT View' out/mobile9.log)" -eq 12
           if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/render9.log out/mobile9.log out/control9.log; then exit 1; fi

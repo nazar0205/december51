@@ -72,10 +72,17 @@ func run():
 			var a=player.position-dir*3.4-side*(1.16+.38*t)+Vector3.UP*(2.18+t*.43)
 			var b=player.position+dir*2.9+side*(1.48+1.6*t)+Vector3.UP*2.43
 			await shot(cam,a,b,"frame%03d"%i)
+	# Release scene resources outside frame_post_draw. Vulkan may still hold
+	# the rendering thread while the last viewport readback emits its signal.
+	await process_frame
+	scene.pause_game()
+	await process_frame
 	scene.city.hush()
 	scene.driving.car.park()
 	for child in scene.sound.get_children():
 		if child is AudioStreamPlayer3D:child.stop()
 	OS.delay_msec(350)
-	scene.free()
+	scene.queue_free()
+	for tick in 5:await process_frame
+	print("TOUR COMPLETE")
 	quit()

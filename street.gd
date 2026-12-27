@@ -13,6 +13,8 @@ var materials={}
 var rng=RandomNumberGenerator.new()
 var trees=[]
 var sedan
+var fixtures=[]
+var parking=[]
 var garage=preload("res://glazing92.gd").new()
 var grain=preload("res://grit.png")
 var detail=false
@@ -259,7 +261,7 @@ func polished(shader):
 	return m
 
 func car(p,reverse):
-	contact_patch(p+Vector3.UP*.021,2.94,6.18)
+	var shadow=shade(p+Vector3.UP*.021,2.94,6.18)
 	var instance=MeshInstance3D.new()
 	instance.mesh=sedan
 	instance.lod_bias=.59
@@ -274,7 +276,7 @@ func car(p,reverse):
 	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
 	var hull=solid_box(p+Vector3.UP*.61,Vector3(1.86,.94,4.72))
-	garage.register(instance,hull,paint)
+	var state=garage.register(instance,hull,paint)
 	var caster=MeshInstance3D.new()
 	caster.mesh=BoxMesh.new()
 	caster.mesh.size=Vector3(1.77,1.02,4.43)
@@ -282,6 +284,9 @@ func car(p,reverse):
 	caster.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	caster.visibility_range_end=35
 	add_child(caster)
+	shadow.reparent(instance,true)
+	caster.reparent(instance,true)
+	parking.append({"state":state,"hull":hull,"owned":false,"damage":0.,"dents":[0.,0.,0.,0.],"broken":[false,false],"plate":510+parking.size()})
 
 func reveal(p,normal,w,h,variant):
 	var along=normal.cross(Vector3.UP)
@@ -499,14 +504,21 @@ func lamp(p):
 		light.distance_fade_begin=18
 		light.distance_fade_length=6
 
+func fixture(p,water):
+	var item=preload("res://street_hit.gd").new()
+	item.position=p
+	item.setup(water)
+	add_child(item)
+	fixtures.append(item)
+
 func prop(p,i):
 	var up=Vector3.UP
 	var red="982a22"
 	match i:
 		0:
-			block(p+up*.39,Vector3(.33,.78,.33),red,true,"round")
-			block(p+up*.8,Vector3(.44,.33,.44),red,false,"oval")
-			for h in [.12,.66,.94]:block(p+up*h,Vector3(.43 if h<.9 else .12,.075,.43 if h<.9 else .12),red,false,"round")
+			block(p+up*.39,Vector3(.33,.78,.33),red,false,"round")
+			fixture(p,true)
+			for h in [.12,.66]:block(p+up*h,Vector3(.43 if h<.9 else .12,.075,.43 if h<.9 else .12),red,false,"round")
 			for k in [-1,1]:
 				rod(p+up*.55+Vector3.RIGHT*k*.29,p+up*.55+Vector3.RIGHT*k*.36,.235,IRON)
 			rod(p+up*.55-Vector3.RIGHT*.32,p+up*.55+Vector3.RIGHT*.32,.19,red)
@@ -529,7 +541,8 @@ func prop(p,i):
 					block(p+Vector3(k*.506,1.26,a),Vector3(.032,1.53,.04),WOOD)
 			label(p+up*2.18-Vector3.RIGHT*sign(p.x)*.485,sign(p.x),"ТЕЛЕФОН",.118)
 		3:
-			block(p+up*.56,Vector3(.56,1.12,.62),"26384b",true)
+			block(p+up*.56,Vector3(.56,1.12,.62),"26384b",false)
+			fixture(p,false)
 			block(p+up*1.11,Vector3(.56,.47,.62),"26384b",false,"oval")
 			block(p+up*.98,Vector3(.59,.077,.44),IRON)
 		4:

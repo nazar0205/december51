@@ -408,6 +408,8 @@ func assist():
 	# Do not pull a carefully placed wheel or window shot onto a bystander.
 	if weapon and not world.life.inside:
 		var eye0=cam.project_ray_origin(get_viewport().get_visible_rect().size*.5)
+		var prop=bullet_wall(eye0,eye0-cam.global_basis.z*36.)
+		if prop and prop.collider.has_method("burst"):return
 		var aimed=world.street.garage.trace(eye0,eye0-cam.global_basis.z*36.)
 		if aimed and (aimed.pane>=0 or aimed.wheel>=0):return
 	var best=.978 if weapon else .49
@@ -492,6 +494,13 @@ func fire():
 			sound(5,vehicle.position)
 			tell("Шина пробита")
 			reticle=.17
+	if not vehicle and target==null and not world.life.inside:
+		var hit=barrier if barrier else wall
+		if hit and hit.collider.has_method("burst") and hit.position.distance_to(end)<.04:
+			if hit.collider.burst(line):
+				tell("Гидрант пробит" if hit.collider.water else "Почтовый ящик пробит")
+				reticle=.17
+				panic(hit.position,7.)
 	shots+=1
 	ammo[weapon]-=1
 	cooldown=.27 if weapon==1 else .49

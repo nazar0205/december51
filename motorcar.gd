@@ -6,6 +6,7 @@ var wheels=[]
 var glazing
 var flat=[false,false,false,false]
 var rim
+var number=Label3D.new()
 var body
 var col=CollisionShape3D.new()
 var paint=ShaderMaterial.new()
@@ -91,7 +92,6 @@ func setup(street):
 	enamel.roughness=.42
 	plate.material_override=enamel
 	body.add_child(plate)
-	var number=Label3D.new()
 	number.text="A  51-406"
 	number.font_size=56
 	number.pixel_size=.00168
@@ -239,6 +239,7 @@ func drive(dt,turn,gas,brake,hand):
 		var n=hit.get_normal().slide(Vector3.UP).normalized()
 		var severity=maxf(0.,-velocity.dot(n))
 		if severity>2.7 and crash_delay<=0.:
+			if hit.get_collider().has_method("burst"):hit.get_collider().burst(-n)
 			impacts+=1
 			collision_alert.emit(hit.get_collider(),severity)
 			crash_delay=.43

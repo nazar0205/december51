@@ -212,6 +212,10 @@ func roll(v,dt):
 			var gap=obstacle.position-pos
 			if gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<3.6:
 				limit=minf(limit,gap.dot(v.dir)-5.9)
+		for parked in city.traffic.left_cars:
+			var gap=parked.position-pos
+			if gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<3.6:
+				limit=minf(limit,gap.dot(v.dir)-5.9)
 		if v.s>=-23. and v.s<=-5.65:
 			for c in city.traffic.cars:
 				if c.dir.dot(v.dir)!=0.:continue

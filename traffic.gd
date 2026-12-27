@@ -33,6 +33,7 @@ var reversals=0
 var escapes=0
 var manoeuvres:Array[Vehicle]=[]
 var district_cars=[]
+var left_cars=[]
 var pedestrians:Array[Vector3]=[]
 const RADIUS=3.8
 const LOCK=acos((1.+LANE/RADIUS)*.5)
@@ -437,6 +438,16 @@ func drive(dt:float):
 				var distance=(v.body.position-c.body.position).dot(c.dir)
 				if distance>0. and distance<19. and absf(v.s)<5.65:
 					room=minf(room,distance-5.3)
+		# A former player car may now be parked across a lane.
+		for parked in left_cars:
+			var gap=parked.position-c.body.position
+			var ahead_static=gap.dot(c.dir)
+			if ahead_static<=0. or ahead_static>23.:continue
+			var width=absf(parked.basis.z.dot(c.lateral))*2.4+absf(parked.basis.x.dot(c.lateral))
+			if absf(gap.dot(c.lateral))<1.12+width:
+				room=minf(room,ahead_static-6.)
+				obstacle=true
+				obstruction=minf(obstruction,ahead_static)
 		# Project the private sedan onto the approaching lane, including sideways slides.
 		if private_car!=null and absf(private_car.position.dot(c.dir)-c.s)<34.:
 			var relative=private_car.position-c.body.position

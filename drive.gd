@@ -98,16 +98,86 @@ func notify(text):
 	notice=text
 	notice_time=2.
 
+# Keep a single high-detail rig; parked cars use the shared low-cost mesh.
+var current_plate=406
+const PANELS=["front","rear","flank_l","flank_r"]
+func nearest():
+	if mode!=WALK or scene.life.inside or scene.life.wait>0.:return null
+	var distance=p.position.distance_squared_to(car.position)
+	var choice={} if distance<5.35*5.35 else null
+	for slot in scene.street.parking:
+		var node=slot.state.node
+		var d=p.position.distance_squared_to(node.position)
+		if d<distance and d<3.65*3.65:
+			choice=slot
+			distance=d
+	return choice
+
 func can_enter():
-	return mode==WALK and p.position.distance_to(car.position)<5.35
+	return nearest()!=null
+
+func take(slot):
+	var old=car.transform
+	var state=slot.state
+	var active=car.glazing
+	var tint=car.paint.get_shader_parameter("paint")
+	car.paint.set_shader_parameter("paint",state.coating.get_shader_parameter("paint"))
+	state.coating.set_shader_parameter("paint",tint)
+	car.transform=state.node.transform
+	state.node.transform=old
+	slot.hull.transform=old.translated(Vector3.UP*.61)
+	var prev=current_plate
+	current_plate=slot.plate
+	slot.plate=prev
+	car.number.text="A  51-%d"%current_plate
+	slot.owned=true
+	if slot.hull not in scene.city.traffic.left_cars:scene.city.traffic.left_cars.append(slot.hull)
+	var holes=active.holes
+	active.holes=state.holes
+	state.holes=holes
+	active.tint.set_shader_parameter("broken",active.holes)
+	if state.tint==scene.street.garage.factory_glass:
+		state.tint=state.tint.duplicate()
+		state.glass.material_override=state.tint
+	state.tint.set_shader_parameter("broken",holes)
+	var flats=active.flats
+	active.flats=state.flats
+	state.flats=flats
+	state.coating.set_shader_parameter("flats",flats)
+	var damage=car.dynamics.damage
+	var weather=car.dynamics.storm
+	car.dynamics=preload("res://chassis.gd").new()
+	car.dynamics.index_lanes(scene.street.district.paths)
+	car.dynamics.damage=slot.damage
+	car.dynamics.storm=weather
+	slot.damage=damage
+	var broken=car.broken
+	car.broken=slot.broken
+	slot.broken=broken
+	for i in 4:
+		var key=PANELS[i]
+		var dent=car.paint.get_shader_parameter(key)
+		car.paint.set_shader_parameter(key,slot.dents[i])
+		slot.dents[i]=dent if dent!=null else 0.
+		car.heights[i]=0.
+		car.flat[i]=false
+		car.wheels[i].scale=Vector3.ONE
+		if active.flats & (1<<i):car.puncture(i)
+	car.crash_delay=0.
+	car.park()
+	car.update_lights()
+	car.winter_fx.last_stamp=Vector3.INF
 
 func refresh():
 	var riding=mode==DRIVE
+	var choice=nearest()
+	var theft=choice!=null and not choice.is_empty() and not choice.owned
+	widgets.enter.text="Угнать" if theft else "Сесть"
 	scene.sound.radio.volume_db=-6. if music_allowed and not (riding and car.radio_on) else -80.
 	hud.driving=mode!=WALK
 	scene.run.visible=mode==WALK
 	for key in widgets:
-		widgets[key].visible=can_enter() if key=="enter" else riding
+		widgets[key].visible=choice!=null if key=="enter" else riding
 		widgets[key].modulate.a=0. if hud.clean else 1.
 	widgets.lights.text="Фары ✓" if car.lights else "Фары"
 	widgets.radio.text="Радио ✓" if car.radio_on and music_allowed else "Радио"
@@ -119,7 +189,7 @@ func refresh():
 		message="%d км/ч   •   %s   •   %s   •   Износ %d%%"%[roundi(car.velocity.length()*3.6),"R" if d.gear<0 else str(d.gear),ground,roundi(d.damage*100.)]
 	elif mode==ENTER:message="Посадка"
 	elif mode==EXIT:message="Выход"
-	elif can_enter():message="Сесть в зелёный седан"
+	elif choice!=null:message="Угнать припаркованный седан" if theft else "Сесть в седан"
 	info.text=message
 	info.visible=not hud.clean and message!=""
 
@@ -209,12 +279,13 @@ func look(delta):
 		view_pitch=clampf(view_pitch-delta.y*.003*p.sensitivity,-.69,.035)
 		orbit_delay=1.6
 
-func safe_exit(which):
+func safe_exit(which,vehicle=null):
+	if vehicle==null:vehicle=car
 	var query=PhysicsShapeQueryParameters3D.new()
 	query.shape=p.get_child(0).shape
-	var spot=car.to_global(Vector3(which*1.67,.01,.07))
+	var spot=vehicle.to_global(Vector3(which*1.67,.01,.07))
 	query.transform=Transform3D(Basis.IDENTITY,spot+Vector3.UP*.96)
-	query.collision_mask=5
+	query.collision_mask=13
 	if not car.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():return false
 	for c in scene.city.traffic.cars:
 		var offset=spot-c.body.position
@@ -225,8 +296,10 @@ func safe_exit(which):
 
 func use():
 	if mode==WALK and can_enter():
-		side=-1. if car.to_local(p.position).x<=0. else 1.
-		if not safe_exit(side):
+		var slot=nearest()
+		var candidate=car if slot.is_empty() else slot.state.node
+		side=-1. if candidate.to_local(p.position).x<=0. else 1.
+		if not safe_exit(side,candidate):
 			notify("Дверь занята. Подождите или обойдите машину")
 			return
 		var path=destination-p.position
@@ -234,6 +307,7 @@ func use():
 		if path.length()>.12 and not car.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			notify("Подойдите к передней двери")
 			return
+		if not slot.is_empty():take(slot)
 		start_pos=p.position
 		start_heading=p.model.rotation.y
 		saved_pitch=p.pivot.rotation.x

@@ -153,3 +153,10 @@ func dress():
 				skin.normal_scale=.82
 				skin.albedo_color=Color("f6e5dc")
 				part.set_surface_override_material(i,skin)
+
+func recolor(which):
+	var part=skeleton.get_node("Overcoat")
+	for i in part.mesh.get_surface_count():
+		var mat=part.get_surface_override_material(i)
+		if mat is ShaderMaterial and mat.shader==preload("res://cloth.gdshader"):
+			mat.set_shader_parameter("pigment",Color(["453e39","243a4b","72563e"][which]))

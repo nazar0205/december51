@@ -16,6 +16,10 @@ var sedan
 var fixtures=[]
 var parking=[]
 var windows=[]
+var breakables=[]
+var capturing=null
+var central=true
+var venues=[]
 var phones=[]
 var pumps=[Vector3(5.66,0,69.),Vector3(-5.66,0,-74.)]
 var storefront=""
@@ -141,7 +145,9 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 		batches[key][1].back().append(glass)
 		windows.append(glass)
 		add_child(glass)
-	if solid:solid_box(p,s)
+	if capturing!=null:
+		batches[key][1].back().append(capturing)
+	elif solid:solid_box(p,s)
 
 func rod(a,b,r,c):
 	var y=(b-a).normalized()
@@ -159,7 +165,10 @@ func flush():
 		for i in m.instance_count:
 			m.set_instance_transform(i,group[1][i][0])
 			m.set_instance_color(i,group[1][i][1])
-			if group[1][i].size()==3:group[1][i][2].batch=m
+			if group[1][i].size()==3:
+				var owner=group[1][i][2]
+				if owner.has_method("burst"):owner.pieces.append([m,i,group[1][i][0],group[1][i][1]])
+				else:owner.batch=m
 		inst.multimesh=m
 		inst.visibility_range_end=group[2]
 		if group[2]:
@@ -241,7 +250,9 @@ func _ready():
 	utilities()
 	newsstand(Vector3(-5.46,0,19.5),-1)
 	newsstand(Vector3(5.46,0,-17.1),1)
+	central=false
 	district.build(self)
+	central=true
 	for pump in pumps:filling_station(pump)
 	civic_square()
 	row_houses()
@@ -340,6 +351,7 @@ func label(p,side,title,size):
 func front(side,z,j):
 	var index=(j+(3 if side<0 else 0))%10
 	storefront="центр %d %d"%[side,j]
+	if index in [4,6,7]:venues.append({"kind":{4:"cafe",6:"bar",7:"clothes"}[index],"at":Vector3(side*8.15,0,z)})
 	var cinema=index==3
 	var bank=index==0
 	var h=[10,16,13,10,7,10,13,10,7,13][index]
@@ -494,14 +506,26 @@ func front(side,z,j):
 		block(base+up*(h-.211)+out*.148+along*(i*.72-4.32),Vector3(.31,.21,.18),trim)
 	detail=false
 
+func breakable(at,dims,type):
+	var item=preload("res://destruct98.gd").new()
+	item.configure(at,dims,type)
+	add_child(item)
+	breakables.append(item)
+	return item
+
 func lamp(p):
+	var bulb=breakable(p+Vector3.UP*3.86,Vector3(.45,.65,.45),"lamp") if central else null
+	capturing=bulb
 	block(p+Vector3.UP*3.86,Vector3(3.21,3.21,1.),"halo",false,"pane")
+	capturing=null
 	contact_patch(p+Vector3.UP*.004,1.08,1.08)
 	block(p+Vector3.UP*1.81,Vector3(.113,3.62,.113),IRON,true,"round")
 	block(p+Vector3.UP*.19,Vector3(.32,.38,.32),IRON,false,"round")
 	for y in [.16,.42,3.51,4.19]:
 		block(p+Vector3.UP*y,Vector3(.38,.28,.38),IRON,false,"cap")
+	capturing=bulb
 	block(p+Vector3.UP*3.85,Vector3(.41,.54,.41),"fff0ac",false,"oval")
+	capturing=null
 	block(p+Vector3.UP*4.29,Vector3(.36,.086,.36),SNOW,false,"oval")
 	block(p+Vector3.UP*4.16,Vector3(.63,.29,.63),IRON,false,"cap")
 	for i in 4:
@@ -510,6 +534,7 @@ func lamp(p):
 	if abs(p.z)<26 and abs(p.x)<10:
 		var light=OmniLight3D.new()
 		lights.append(light)
+		if bulb:bulb.light=light
 		add_child(light)
 		light.position=p+Vector3.UP*3.67
 		light.light_color=Color("ffb762")
@@ -538,6 +563,7 @@ func prop(p,i):
 				rod(p+up*.55+Vector3.RIGHT*k*.29,p+up*.55+Vector3.RIGHT*k*.36,.235,IRON)
 			rod(p+up*.55-Vector3.RIGHT*.32,p+up*.55+Vector3.RIGHT*.32,.19,red)
 		1:
+			if central:capturing=breakable(p+up*.48,Vector3(.62,.96,2.),"bench")
 			for k in [-1,1]:
 				block(p+Vector3(0,.27,k*.77),Vector3(.52,.48,.079),IRON,true)
 			for j in 4:
@@ -571,6 +597,7 @@ func prop(p,i):
 				rod(c,c+Vector3(.0,.239,.157),.041,IRON)
 				rod(c,c+Vector3(0,-.183,0),.043,IRON)
 		5:
+			if central:capturing=breakable(p+up*.48,Vector3(.65,.96,.65),"barrel")
 			block(p+up*.45,Vector3(.61,.9,.61),"566255",true,"round")
 			for y in [.08,.84,.96]:block(p+up*y,Vector3(.65,.07,.65),IRON,false,"round")
 		6:
@@ -578,8 +605,11 @@ func prop(p,i):
 				fir(p+Vector3.BACK*k*.52,1.14 if k else 1.53,0)
 		7:
 			rod(p,p+up*2.78,.084,IRON)
+			if central:capturing=breakable(p+up*2.46,Vector3(.95,.83,.10),"sign")
 			block(p+up*2.46,Vector3(.95,.83,.079),red)
-			label(p+up*2.46+Vector3.BACK*.056,0,"СТОП",.306)
+			var sign_text=label(p+up*2.46+Vector3.BACK*.056,0,"СТОП",.306)
+			if capturing:capturing.visual_label=sign_text
+	capturing=null
 
 func contact_patch(p,w,d):
 	var key="contact"+str(Vector2i(floor(p.x/52),floor(p.z/52)))
@@ -857,9 +887,12 @@ func facade(base,side,h,index,trim,paint):
 			block(face-up*(length*.5),Vector3(1.26,.12,.08),brass)
 		block(mount+up*(length*.5+.09),Vector3(1.33,.16,.41),SNOW)
 
+var last_night=-1.
 func illumination(night):
+	if absf(night-last_night)<.008:return
+	last_night=night
 	for light in lights:
-		light.visible=night>.015
+		light.visible=night>.015 and not light.has_meta("broken")
 		light.light_energy=3.36*night
 	for mat in materials.values():
 		if mat is ShaderMaterial and mat.shader in [preload("res://surface.gdshader"),preload("res://apartment.gdshader"),preload("res://display92.gdshader")]:

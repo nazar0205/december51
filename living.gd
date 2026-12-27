@@ -88,6 +88,8 @@ class Walker:
 	var partner=-1
 	var cooldown:=0.
 	var fear:=0.
+	var memory_until:=0.
+	var memory_position:=Vector3.ZERO
 	var obstacle:=0.
 	var rig
 	var random=RandomNumberGenerator.new()
@@ -464,6 +466,10 @@ func walk(w:Walker,dt:float):
 	var dist=w.visual.position.distance_to(player.position)
 	w.cooldown=maxf(0.,w.cooldown-dt)
 	w.fear=maxf(0.,w.fear-dt)
+	if w.memory_until>time and w.visual.position.distance_squared_to(player.position)<12. and not w.in_road:
+		w.danger=player.position
+		w.alert_until=maxf(w.alert_until,time+.55)
+		w.fear=maxf(w.fear,.7)
 	if w.partner>=0 and (w.wait<=0. or storm>.76):leave_chat(w)
 	var interval=5 if dist<16. or absf(w.s)<10. else (10 if dist<radius else 17)
 	w.anger=maxf(0.,w.anger-dt*.42)
@@ -609,6 +615,13 @@ func walk(w:Walker,dt:float):
 			w.visual.animate(dt,w.stride,w.look,time,dist)
 			w.visual.balance(w.visual.basis.inverse()*w.lean)
 		else:w.visual.animate(dt,w.stride,w.look,time,dist)
+		if w.wait>.2 and w.partner<0 and w.fear<=0. and not w.in_road and w.hp==100 and dist<16.:
+			if w.style==2:
+				w.visual.pose("Head",.27)
+				w.visual.pose("ArmL",-.58,0,.24)
+				w.visual.pose("ElbowL",-1.27)
+			elif w.style==3:
+				w.visual.pose("ElbowR",-1.23-.13*sin(time*2.))
 		if w.hp<100 and (w.wound>0. or dist<14. or frame%4==w.index%4):injury(w,dt)
 	w.next_step-=travel
 	if w.next_step<=0.:

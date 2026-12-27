@@ -154,6 +154,12 @@ func can_enter():
 	return nearest()!=null
 
 func take(slot):
+	var old_type=car.model_type
+	car.model_type=slot.get("model_type",slot.plate%3)
+	slot.model_type=old_type
+	car.fire.timer=0.
+	car.fire.exploded=false
+	car.fire.ignition=false
 	var old=car.transform
 	var state=slot.state
 	var active=car.glazing
@@ -189,6 +195,8 @@ func take(slot):
 	car.dynamics=preload("res://chassis.gd").new()
 	car.dynamics.index_lanes(scene.street.district.paths)
 	car.dynamics.damage=slot.damage
+	car.dynamics.engine_factor=[1.,.84,1.18][car.model_type]
+	car.dynamics.grip_factor=[1.,.94,1.05][car.model_type]
 	car.dynamics.storm=weather
 	slot.damage=damage
 	var broken=car.broken
@@ -227,7 +235,7 @@ func refresh():
 		var d=car.dynamics
 		var ground="Лёд" if d.mu<.27 else ("Снег" if d.mu<.52 else "Дорога")
 		message="%d км/ч   •   %s   •   %s   •   Износ %d%%"%[roundi(car.velocity.length()*3.6),"R" if d.gear<0 else str(d.gear),ground,roundi(d.damage*100.)]
-		message+="   •   %.1f л"%fuel
+		message+="   •   %.1f л   •   %s"%[fuel,["Стандарт","Туринг","Спорт"][car.model_type]]
 	elif mode==ENTER:message="Угон" if handover!=null else "Посадка"
 	elif mode==EXIT:message="Выход"
 	elif choice!=null and choice.has("driver"):message="Высадить водителя"
@@ -543,6 +551,14 @@ func transition(dt):
 
 func _physics_process(dt):
 	notice_time-=dt
+	if not scene.life.inside and car.fire.tick(dt,car.dynamics.damage,p.position.distance_squared_to(car.position)<900.):
+		car.dynamics.damage=1.
+		car.sound(preload("res://audio/crunch.wav"),1.)
+		scene.fight.panic(car.position,18.)
+		car.paint.set_shader_parameter("paint",Color("292725"))
+		for i in 2:car.broken[i]=true
+		car.update_lights()
+		notify("Двигатель разрушен!")
 	clock+=dt
 	status_time-=dt
 	if status_time<=0.:
@@ -557,7 +573,7 @@ func _physics_process(dt):
 	var gas=float("gas" in buttons or Input.is_key_pressed(KEY_W))
 	var brake=float("brake" in buttons or Input.is_key_pressed(KEY_S))
 	var hand="hand" in buttons or Input.is_key_pressed(KEY_SPACE)
-	if fuel<=0.:
+	if fuel<=0. or car.fire.exploded:
 		gas=0.
 		brake=0.
 		hand=true
@@ -597,3 +613,23 @@ func _physics_process(dt):
 	var camera=p.arm.get_child(0)
 	camera.h_offset=lerpf(camera.h_offset,0.,follow)
 	camera.fov=lerpf(camera.fov,52.+minf(10.,speed*.47),follow)
+
+func service():
+	car.dynamics.damage=0.
+	car.dynamics.pull=0.
+	car.dynamics.punctures=0
+	car.glazing.holes=0
+	car.glazing.flats=0
+	car.glazing.tint.set_shader_parameter("broken",0)
+	car.broken=[false,false]
+	for i in 4:
+		car.paint.set_shader_parameter(PANELS[i],0.)
+		car.flat[i]=false
+		car.wheels[i].scale=Vector3.ONE
+	car.fire.tick(0.,0.,false)
+	car.update_lights()
+
+var paint_index=0
+func paint_next():
+	paint_index=(paint_index+1)%4
+	car.paint.set_shader_parameter("paint",Color(["284550","855331","485342","4d3141"][paint_index]))

@@ -1,4 +1,5 @@
 extends Node3D
+var events=preload("res://events98.gd").new()
 var fight=preload('res://combat.gd').new()
 var life=preload("res://household.gd").new()
 var street=preload("res://street.gd").new()
@@ -101,7 +102,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     НА ЧУЖИХ КОЛЁСАХ     •     009.7"
+	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     009.8"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -117,6 +118,8 @@ func _ready():
 	life.setup(self)
 	add_child(fight)
 	fight.setup(self)
+	add_child(events)
+	events.setup(self)
 	pause_game()
 
 func cycle(key):
@@ -146,6 +149,7 @@ func apply():
 	winter.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality==3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	winter.sun.directional_shadow_max_distance=[12,15,18,23][quality]
 	get_viewport().mesh_lod_threshold=[3.,2.5,2.,1.4][quality]
+	get_viewport().anisotropic_filtering_level=Viewport.ANISOTROPY_8X if quality>=2 else Viewport.ANISOTROPY_4X
 	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
 	var env=winter.get_child(0).environment
 	env.glow_enabled=quality==3 and RenderingServer.get_current_rendering_method()=="mobile"

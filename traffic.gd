@@ -49,6 +49,7 @@ class Vehicle:
 	var s:float
 	var speed:float
 	var alarm=0.
+	var incident=0.
 	var cruise:float
 	var entry:=false
 	var stop_light:=false
@@ -492,7 +493,7 @@ func drive(dt:float):
 		else:c.delay=0.
 		c.blocked=obstacle
 		c.blocked_time=c.blocked_time+dt if room<.3 and c.speed<.2 and signal_box.open(c.axis) else 0.
-		if c.delay>3.5+.24*(c.index%4) and c.speed<.1 and c.retry<=0. and c.alarm<=0.:
+		if c.incident<=0. and c.delay>3.5+.24*(c.index%4) and c.speed<.1 and c.retry<=0. and c.alarm<=0.:
 			c.retry=1.
 			reserve(c)
 			if c.stage:continue
@@ -502,6 +503,9 @@ func drive(dt:float):
 			cruise*=.64
 		if c.turn!=0 and absf(c.s)<8.:cruise=minf(cruise,5.6)
 		var target=minf(cruise,sqrt(2.*4.2*maxf(0.,room)))
+		if c.incident>0.:
+			c.incident=maxf(0.,c.incident-dt)
+			target=0.
 		if c.alarm>0.:
 			c.caution=2.8
 			c.alarm=maxf(0.,c.alarm-dt)

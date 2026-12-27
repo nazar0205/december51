@@ -172,7 +172,7 @@ func button(id,title,x,y):
 	buttons[id]=b
 
 func allowed():
-	return world.driving.mode==world.driving.WALK and world.life.inside!=world.life.HOME and world.life.wait<=0.
+	return world.driving.mode==world.driving.WALK and world.life.inside in [0,world.life.BAKERY] and world.life.wait<=0.
 
 func refresh():
 	panel.visible=allowed() and not world.pad.clean
@@ -390,6 +390,8 @@ func panic(pos,radius):
 	for w in city.walkers:
 		if w.hp==0 or w.engaged or w.recovery>0. or w.visual.position.distance_squared_to(pos)>radius*radius:continue
 		w.danger=pos
+		w.memory_until=city.time+22.
+		w.memory_position=pos
 		w.alert_until=city.time+5.
 		city.frighten(w,4.)
 		if not w.in_road and absf(w.s)>8.:
@@ -483,6 +485,7 @@ func fire():
 			vehicle=close
 	if vehicle:
 		var kind=fleet.impact(vehicle)
+		if vehicle.car.driver and kind=="":vehicle.car.driver.dynamics.damage=minf(1.,vehicle.car.driver.dynamics.damage+.085)
 		if kind=="glass":
 			shards.global_position=vehicle.position
 			shards.direction=line+W*.52
@@ -508,7 +511,7 @@ func fire():
 			panic(hit.position,14.)
 		if hit and hit.collider.has_method("burst") and hit.position.distance_to(end)<.04:
 			if hit.collider.burst(line):
-				tell("Гидрант пробит" if hit.collider.water else "Почтовый ящик пробит")
+				tell("Объект повреждён" if hit.collider.get("kind")!=null else ("Гидрант пробит" if hit.collider.water else "Почтовый ящик пробит"))
 				reticle=.17
 				panic(hit.position,7.)
 	shots+=1

@@ -10,11 +10,13 @@ var clearance
 var reach_error=0.
 var hand_samples=0
 var previous=0.
+var resistance=0.
 
 func setup(d,index):
 	process_mode=Node.PROCESS_MODE_PAUSABLE
 	transform=d.car.transform
 	angle=rotation.y
+	resistance=float(index%3) * .5
 	add_child(rider)
 	rider.outfit(20+index,d.scene.street)
 	rider.fear=.86
@@ -30,6 +32,7 @@ func pose(t):
 	var drag=smoothstep(.91,1.59,t)
 	var slide=smoothstep(1.33,1.87,t)
 	var fold=sin(PI*smoothstep(.76,1.68,t))
+	var brace=sin(PI*smoothstep(.55,1.14,t))*resistance
 	var stumble=sin(PI*smoothstep(1.49,2.16,t))
 	var lift=smoothstep(1.11,1.71,t)
 	var start=Vector3(-.355,-.22,-.02)
@@ -51,8 +54,8 @@ func pose(t):
 		rider.pose("Shin"+suffix,knee)
 		rider.pose("Foot"+suffix,-.57*(knee+thigh))
 		rider.pose("Tail"+suffix,.74*thigh)
-		rider.pose("Arm"+suffix,-.96+.77*drag-.47*fold,0,sign_side*(.19+.57*fold+.99*stumble))
-		rider.pose("Elbow"+suffix,-.51-.79*swivel+.97*drag)
+		rider.pose("Arm"+suffix,-.96+.77*drag-.47*fold-.34*brace,0,sign_side*(.19+.57*fold+.99*stumble))
+		rider.pose("Elbow"+suffix,-.51-.79*swivel+.97*drag-.55*brace)
 
 func play(d,t,dt):
 	var p=d.p

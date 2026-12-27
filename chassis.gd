@@ -18,6 +18,8 @@ var dive_rate=0.
 var lean_rate=0.
 var spin=0.
 var damage=0.
+var engine_factor=1.
+var grip_factor=1.
 var punctures=0
 var pull=0.
 var mu=.58
@@ -66,6 +68,7 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	var side=vel.dot(basis.x)
 	var abs_speed=absf(speed)
 	mu=grip(p)*(1.-.24*smoothstep(.25,1.,storm))
+	mu*=grip_factor
 	mu*=maxf(.42,1.-.145*punctures)
 	var angle_limit=lerpf(.66,.175,smoothstep(2.,21.,abs_speed))
 	steer=move_toward(steer,turn*angle_limit,dt*(2.08 if absf(turn)<.1 or turn*steer<0. else lerpf(1.34,.66,smoothstep(4.,20.,abs_speed))))
@@ -88,7 +91,7 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	var wheel_rpm=abs_speed*ratio*60./(TAU*RADIUS)
 	rpm=lerpf(rpm,clampf(maxf(680.+throttle*590.,wheel_rpm),680.,4300.),1.-exp(-10.*dt))
 	var torque=224.-.000016*(rpm-2150.)*(rpm-2150.)
-	var drive=throttle*torque*ratio*.83/RADIUS*(1.-damage*.48)*maxf(.22,1.-punctures*.21)
+	var drive=engine_factor*throttle*torque*ratio*.83/RADIUS*(1.-damage*.48)*maxf(.22,1.-punctures*.21)
 	if changing>0. or (gear<0 and speed< -6.) or abs_speed>27.:drive=0.
 	var balance=clampf((load[0]+load[1]+load[2]+load[3])*.25,.78,1.06)
 	var friction=9.81*mu*balance

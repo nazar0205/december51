@@ -35,7 +35,7 @@ func step(pos,yaw):
 	var d=150.0
 	for axis in [-106,-52,0,52,106]:
 		d=minf(d,minf(abs(pos.x-axis),abs(pos.z-axis)))
-	var soft=d>4.45
+	var soft=d>4.45 and pos.y<200.
 	foot.position=pos
 	foot.stream=preload("res://audio/slush.wav") if soft else preload("res://audio/heel.wav")
 	foot.pitch_scale=randf_range(.92,1.02)

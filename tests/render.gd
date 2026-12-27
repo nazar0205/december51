@@ -113,6 +113,48 @@ func capture():
 		for k in 6:await process_frame
 		await RenderingServer.frame_post_draw
 		capture_view(8+j)
+	# Interior takes use the same interaction and item checks as gameplay.
+	var life=scene.life
+	life.enabled=false
+	scene.cfg.set_value("video","Интерфейс",1)
+	scene.cfg.set_value("video","Метрики",0)
+	scene.apply()
+	scene.pad.show()
+	scene.winter.calendar.configure(3,3)
+	scene.winter.sync_world(scene,10.)
+	for i in 160:
+		frame_index=240+i
+		if i==0 or i==77:
+			if life.inside:life.place(0)
+			p.position=Vector3(7.11,.03,32 if i==0 else 14)
+			p.pivot.rotation=Vector3(-.06,-PI/2,0)
+			p.model.rotation.y=-PI/2
+		if i==9:life.use("shop")
+		if i==21 or i==103:scene.pad.axis=Vector2.UP
+		if i==27 or i==110:scene.pad.axis=Vector2.ZERO
+		if i==33:life.use("bread")
+		if i==43:life.use("roll")
+		if i==51:
+			p.position=life.ORIGIN+Vector3(-2.2,.03,.87)
+			p.pivot.rotation.y=-.63
+		if i==85:life.use("home")
+		if i==112:p.pivot.rotation.y=.72
+		if i==129:
+			p.position=life.ORIGIN+Vector3(1.69,.035,.23)
+			p.pivot.rotation.y=-1.52
+		if i==141:life.use("eat1")
+		await RenderingServer.frame_post_draw
+		var shots8=[6,30,45,65,99,124,138,152]
+		if i in shots8:
+			print("LIFE ",i," room ",life.inside," bag ",life.bag," cash ",life.wallet)
+			capture_view(12+shots8.find(i))
+		if not stills:save_frame("res://out/frame%03d.png"%frame_index)
+	if life.wallet!=475 or life.bag!=[1,0] or life.inside!=1:
+		push_error("Interior interaction failed")
+		quit(1)
+		return
+	life.latch.stop()
+	life.music.stop()
 	if city:city.hush()
 	for child in scene.sound.get_children():
 		if child is AudioStreamPlayer3D: child.stop()

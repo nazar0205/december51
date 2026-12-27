@@ -2,6 +2,8 @@ extends CharacterBody3D
 var dynamics=preload("res://chassis.gd").new()
 var shell=preload("res://Ashford48.glb").instantiate()
 var wheels=[]
+var glazing
+var flat=[false,false,false,false]
 var rim
 var body
 var col=CollisionShape3D.new()
@@ -70,12 +72,6 @@ func setup(street):
 					var metal=street.polished(preload("res://coachfinish.gdshader"))
 					metal.set_shader_parameter("snow",source.resource_name=="Snow")
 					part.set_surface_override_material(i,metal)
-				"Glass":
-					var glass=source.duplicate()
-					glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-					glass.albedo_color=Color(.19,.28,.32,.49)
-					glass.roughness=.18
-					part.set_surface_override_material(i,glass)
 				"Tail":part.set_surface_override_material(i,tails)
 	for m in [fronts,tails,reverse]:m.emission_enabled=true
 	fronts.albedo_color=Color("f7dfb3")
@@ -138,7 +134,16 @@ func setup(street):
 	radio.stream=preload("res://audio/cafe.ogg")
 	radio.stream.loop=true
 	radio.volume_db=-10.
+	glazing=street.garage.register(body,self,paint,self)
 	update_lights()
+
+func puncture(i):
+	if flat[i]:return
+	flat[i]=true
+	dynamics.punctures+=1
+	dynamics.pull+=(1. if i%2 else -1.)*(1. if i<2 else .37)
+	wheels[i].scale=Vector3(1.07,.784,.784)
+	pose()
 
 func update_lights():
 	var active=occupied and lights
@@ -201,10 +206,12 @@ func pose():
 	for i in 4:
 		var inner=1. if i==1 else -1.
 		var turn=atan2(3.04*tan(dynamics.steer),3.04-.86*inner*tan(dynamics.steer))
-		wheels[i].position.y=.37+heights[i]
+		wheels[i].position.y=.37+heights[i]-(.079 if flat[i] else 0.)
 		wheels[i].rotation=Vector3(dynamics.spin,-turn if i<2 else 0.,0.)
 	body.rotation=Vector3(dynamics.pitch*.58+dynamics.road_pitch,0,dynamics.roll*.58+dynamics.road_roll)
-	body.position.y=dynamics.heave
+	body.position.y=dynamics.heave-.02*dynamics.punctures
+	body.rotation.z-=.022*dynamics.pull
+	body.rotation.x+=.013*(int(flat[2])+int(flat[3])-int(flat[0])-int(flat[1]))
 	rim.rotation.z=-dynamics.steer*4.6
 	for item in ["DoorL","DoorR"]:
 		var panel=shell.get_node(item)

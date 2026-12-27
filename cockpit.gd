@@ -44,7 +44,8 @@ func setup(car):
 
 func instruments(on):
 	trim.visible=on
-	dash.visible=on
+	dash.visible=true
+	dash.visibility_range_end=9.
 	needle.visible=on
 
 func aim(delta):

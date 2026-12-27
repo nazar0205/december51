@@ -35,4 +35,4 @@ for i in range(26):
             u=x+(end-x)*t
             z=y+(v-y)*t
             spray(u,z,u+side*r.uniform(18,70)*(1-i/33),z+r.uniform(-13,57))
-im.resize((256,256),Image.Resampling.LANCZOS).save('spruce.png')
+im.save('spruce.png')

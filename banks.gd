@@ -15,6 +15,9 @@ static func make(side:int,section:int,along_x:bool,material:Material):
 		var distance=6.9+t*36.46
 		var fade=smoothstep(0.,.042,t)*smoothstep(0.,.042,1.-t)
 		var drift=.253+.11*sin(distance*1.51+side)+.051*sin(distance*3.1)+.147*pow(maxf(0.,cos(distance*.54+section)),3.)
+		# Cleared kerb at the Blue Note loading bay.
+		if not along_x and side>0 and section>0:
+			drift*=.14+.86*smoothstep(1.86,3.26,absf(distance-10.97))
 		var offset=.129*sin(distance*.96)+rng.randf_range(-.034,.034)
 		for k in lanes.size():
 			var x=side*(4.67+lanes[k]*(.94+.23*sin(distance*.66))+offset)

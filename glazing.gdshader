@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode depth_draw_never;
+uniform sampler2D city : source_color, repeat_enable,filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 
 // Thin glass in front of the physical displays. The sky provides specular light.
@@ -12,5 +13,8 @@ void fragment(){
  ALBEDO=mix(vec3(.095,.16,.24),vec3(.54,.65,.76),frost);
  ROUGHNESS=.085+.46*frost;
  SPECULAR=.78;
- ALPHA=.093+.24*frost+.22*grazing;
+ vec3 r=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+ vec2 pano=vec2(atan(r.z,r.x+.00001)*.159155+.5,.531-.46*r.y);
+ EMISSION=textureLod(city,pano,1.53).rgb*(.84+.77*grazing);
+ ALPHA=.144+.24*frost+.23*grazing;
 }

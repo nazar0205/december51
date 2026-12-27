@@ -131,6 +131,11 @@ func run():
 	check(paused and not p.can_process(),"pause")
 	print("FAILURES ",errors)
 	paused=false
+	# Stop spatial loops before draining the audio server at shutdown.
+	scene.city.hush()
+	scene.driving.car.park()
+	scene.sound.set_physics_process(false)
+	scene.set_physics_process(false)
 	for child in scene.sound.get_children():
 		if child is AudioStreamPlayer3D: child.stop()
 	OS.delay_msec(350)

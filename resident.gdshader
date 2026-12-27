@@ -8,9 +8,15 @@ uniform vec3 skin:source_color;
 uniform sampler2D complexion:source_color,filter_linear_mipmap;
 varying vec3 tint;
 varying float face;
+varying float fold;
 void vertex(){
  int key=int(round(COLOR.r*10.0));
  face=key==1?1.:0.;
+ fold=0.;
+ if(key==2 || key==3 || key==9){
+  fold=sin(43.*VERTEX.x+1.12*sin(17.*VERTEX.y)+14.*VERTEX.z);
+  VERTEX+=NORMAL*fold*.0023;
+ }
  vec3 c=vec3(.024,.019,.018);
  if(key==1)c=skin;
  if(key==2)c=wool;
@@ -30,7 +36,7 @@ void fragment(){
   ALBEDO=mix(mix(complexion_tone,skin,soften),vec3(.37,.04,.05),COLOR.b*.65);
  }else{
    vec4 fibres=texture(weave,UV*.79);
-   ALBEDO=tint*(.52+.58*fibres.a);
+   ALBEDO=tint*(.54+.58*fibres.a+.092*fold);
  }
  ROUGHNESS=.84;
  RIM=.27;

@@ -344,14 +344,17 @@ func transition(dt):
 	var opening=smoothstep(.083,.32,u)*(1.-smoothstep(.733,.963,u))
 	var door=car.shell.get_node("DoorL" if side<0 else "DoorR")
 	door.rotation.y=side*opening*1.13
+	car.glazing.tint.set_shader_parameter("doors",Vector2(car.shell.get_node("DoorL").rotation.y,car.shell.get_node("DoorR").rotation.y))
 	var handle=door.to_global(Vector3(side*.06,.935,.91))
 	var weight=smoothstep(.0,.11,u)*(1.-smoothstep(.40,.63,u))
 	reach(1 if side<0 else 0,handle,weight)
 	if u>.57:
 		for i in 2:
 			var outer=(side<0)==(i==0)
-			var closing=outer and u<.94
-			var goal=door.to_global(Vector3(-side*.076,.968,.45)) if closing else car.rim.to_global(Vector3(-.163 if i==0 else .163,.057,.044))
+			var goal=car.rim.to_global(Vector3(-.163 if i==0 else .163,.057,.044))
+			if outer:
+				var handle_inside=door.to_global(Vector3(-side*.076,.968,.45))
+				goal=handle_inside.lerp(goal,smoothstep(.887,.997,u))
 			reach(i,goal,smoothstep(.57,.84,u))
 	if clock>=walk_duration and clock-dt<walk_duration:car.sound(preload("res://audio/latch.wav"),-10)
 	var track=target+side*(1.19-1.08*smoothstep(.76,1.,u))
@@ -397,7 +400,7 @@ func transition(dt):
 			p.pivot.rotation.y=car.rotation.y-side*.24
 			p.pivot.rotation.x=saved_pitch
 			p.arm.spring_length=saved_length
-			p.arm.collision_mask=13
+			p.arm.collision_mask=29
 			p.move=Vector2.ZERO
 			p.velocity=Vector3.ZERO
 			p.set_physics_process(true)

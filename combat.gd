@@ -50,6 +50,7 @@ var expiry=0.
 var guns=[]
 var foes=[]
 var hits=0
+var shards=CPUParticles3D.new()
 var shots=0
 var attacks=0
 var players=[]
@@ -89,6 +90,30 @@ func setup(scene):
 		add_child(a)
 		players.append(a)
 		noises.append(noise(i))
+	noises.append(noise(4))
+	noises.append(noise(5))
+	add_child(shards)
+	shards.emitting=false
+	shards.one_shot=true
+	shards.amount=31
+	shards.lifetime=.57
+	shards.explosiveness=.98
+	shards.gravity=Vector3.DOWN*10.
+	shards.spread=87.
+	shards.initial_velocity_min=.5
+	shards.initial_velocity_max=2.7
+	shards.angular_velocity_min=-620.
+	shards.angular_velocity_max=620.
+	shards.scale_amount_min=.34
+	shards.scale_amount_max=1.48
+	shards.mesh=PrismMesh.new()
+	shards.mesh.size=Vector3(.034,.059,.006)
+	var glass=StandardMaterial3D.new()
+	glass.albedo_color=Color("bdd9ef")
+	glass.emission_enabled=true
+	glass.emission=Color("6b8fa5")
+	shards.mesh.material=glass
+	shards.cast_shadow=0
 	refresh()
 
 func noise(k):
@@ -107,6 +132,10 @@ func noise(k):
 		var v=(.51*sin(450*t+6.*(1.-exp(-t*47.)))+low)*exp(-t*29.)
 		if k in [1,2]:v=(r*.55*exp(-48.*t)+low*1.63*exp(-10.*t)+.38*sin((560.-k*91.)*t)*exp(-17.*t))
 		if k==3:v=r*.45*(exp(-t*92.)+exp(-absf(t-.145)*105.))
+		if k==4:
+			var sparkle=sin(21400.*t)+sin(27731.*t)+sin(11312.*t)
+			v=(r-low)*exp(-t*14.)+.17*sparkle*(exp(-t*11.)+.57*exp(-absf(t-.138)*30.)+.4*exp(-absf(t-.238)*26.))
+		if k==5:v=.66*sin(593.*t)*exp(-44.*t)+(r-low)*.47*exp(-4.3*t)
 		bytes.encode_s16(i*2,int(clampf(v,-1.,1.)*28000.))
 	wav.data=bytes
 	return wav
@@ -151,8 +180,11 @@ func refresh():
 	panel.queue_redraw()
 
 func paint():
-	if not active:return
 	var center=panel.size*.5
+	if not active:
+		panel.draw_circle(center,3.8,Color(0,0,0,.43))
+		panel.draw_circle(center,2.,Color(1.,.96,.79,.78))
+		return
 	var ink=Color("ffe7ba")
 	var font=ThemeDB.fallback_font
 	var row=Vector2(50,201 if world.hud.visible else 99)
@@ -370,6 +402,11 @@ func targets():
 	return city.walkers
 
 func assist():
+	# Do not pull a carefully placed wheel or window shot onto a bystander.
+	if weapon and not world.life.inside:
+		var eye0=cam.project_ray_origin(get_viewport().get_visible_rect().size*.5)
+		var aimed=world.street.garage.trace(eye0,eye0-cam.global_basis.z*36.)
+		if aimed and (aimed.pane>=0 or aimed.wheel>=0):return
 	var best=.978 if weapon else .49
 	var choice=null
 	var eye=p.global_position+W*1.5
@@ -390,11 +427,18 @@ func focus(w):
 	p.pivot.rotation.y=atan2(-v.x,-v.z)+(atan2(.32,maxf(.7,v.length())) if weapon else 0.)
 	p.pivot.rotation.x=atan2(v.y,v.slide(W).length()+p.camera_distance)
 
+func bullet_wall(a,b):
+	if world.life.inside:return ray(a,b)
+	var q=PhysicsRayQueryParameters3D.create(a,b,13)
+	q.hit_from_inside=true
+	q.exclude=world.street.garage.exclude
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
 func fire():
 	var line=-cam.global_basis.z
 	var eye=cam.project_ray_origin(get_viewport().get_visible_rect().size*.5)
 	var end=eye+line*57.
-	var wall=ray(eye,end)
+	var wall=bullet_wall(eye,end)
 	if wall:end=wall.position
 	var target=null
 	var best=eye.distance_to(end)
@@ -413,9 +457,38 @@ func fire():
 			end=eye+line*distance
 	var muzzle=p.position+W*(1.55-crouch*.62)+peek*lean
 	if high and duck and ray(p.position+W*1.4,muzzle):muzzle=p.position+W*1.4
-	if ray(muzzle,end):
+	# First find the crosshair target, then recheck from the hand for low cover.
+	var vehicle={}
+	var fleet=world.street.garage
+	if not world.life.inside:
+		vehicle=fleet.trace(eye,end)
+		if vehicle:
+			target=null
+			end=vehicle.position
+	var barrier=bullet_wall(muzzle,end)
+	if barrier:
 		target=null
+		vehicle={}
+		end=barrier.position
 		tell("Преграда")
+	if not world.life.inside:
+		var close=fleet.trace(muzzle,end)
+		if close and close.position.distance_to(end)>.015:
+			target=null
+			vehicle=close
+	if vehicle:
+		var kind=fleet.impact(vehicle)
+		if kind=="glass":
+			shards.global_position=vehicle.position
+			shards.direction=line+W*.52
+			shards.restart()
+			shards.emitting=true
+			sound(4,vehicle.position)
+			reticle=.17
+		elif kind=="tyre":
+			sound(5,vehicle.position)
+			tell("Шина пробита")
+			reticle=.17
 	shots+=1
 	ammo[weapon]-=1
 	cooldown=.27 if weapon==1 else .49
@@ -749,7 +822,8 @@ func pose(dt):
 	var slip=side*sin(dodge/.43*PI)
 	var reload_phase=1.-loading/duration if loading>0. else 0.
 	var reload_arc=sin(PI*reload_phase)
-	var kick=sin(PI*recoil)
+	var elapsed=1.-recoil
+	var kick=smoothstep(.0,.21,elapsed)*(1.-smoothstep(.21,.8,elapsed))-.095*sin(PI*smoothstep(.6,1.,elapsed))
 	var hit=sin(PI*flinch)
 	var fall=smoothstep(0.,.59,3.1-down)*smoothstep(0.,.86,down)
 	var root=sk.get_bone_pose_position(feet.hips)
@@ -767,7 +841,7 @@ func pose(dt):
 		var d=1.-i*2.
 		var target=Vector3(.167*d,1.362+.161*guard,.314-.074*guard)
 		if weapon:
-			var lift=.36+.63*sight-.35*(1.-blend)
+			var lift=.36+.63*smoothstep(0.,1.,sight)-.35*(1.-blend)
 			target=Vector3(.053*d,1.04+.463*lift+.14*kick,.25+.295*lift-.11*kick)
 			target.y+=p.pivot.rotation.x*.37
 			if i==0:target.z+=.052
@@ -781,7 +855,7 @@ func pose(dt):
 		guns[i].visible=weapon==i+1 and down<=0. and blend>.19
 		if guns[i].visible:
 			var dir=-p.pivot.basis.z if aim else (-p.model.basis.z-W*.42).normalized()
-			guns[i].follow(sk,feet.legs[1][6],dir,reload_phase,dt)
+			guns[i].follow(sk,feet.legs[1][6],dir.rotated(p.pivot.global_basis.x,.074*kick),reload_phase,dt)
 	if lean>0.:
 		var delta=peek.dot(cam.global_basis.x)*lean
 		var point=cam.global_position+cam.global_basis.x*delta

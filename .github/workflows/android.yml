@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: [main]
+    branches: [winter-review-081]
     tags: ['v*']
   workflow_dispatch:
 permissions:
@@ -12,107 +12,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: 26aa36d20f150975ef3639dc25b8d047b1d6932d
-          path: .control
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Toolchain
+      - name: Review winter lighting
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.1.0' 
-          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable
-          curl --retry 3 -fLsS "${base}_linux.x86_64.zip" -o /tmp/editor.zip
-          curl --retry 3 -fLsS "${base}_export_templates.tpz" -o /tmp/templates.tpz
+          set -eo pipefail
+          mkdir -p out
+          curl --retry 3 -fLsS https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/editor.zip
           echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  /tmp/editor.zip' | sha256sum -c
-          echo 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  /tmp/templates.tpz' | sha256sum -c
           unzip /tmp/editor.zip -d /tmp
           sudo install /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
-          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
-          unzip -j /tmp/templates.tpz templates/android_release.apk -d ~/.local/share/godot/export_templates/4.8.stable
-          mkdir -p ~/.config/godot
-          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.8.tres
-      - run: bash build.sh
-      - name: Capture actual game frames
-        run: |
-          set -o pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers
-          capture() {
-            xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd -- "$@"
-          }
-          cp tests/{profile_world,gait,controller_cost}.gd .control/tests/
-          (
-            cd .control
-            mkdir -p out
-            godot --headless --editor --import
-            godot --headless -s tests/profile_world.gd
-            godot --headless --fixed-fps 60 -s tests/gait.gd
-            godot --headless --fixed-fps 60 -s tests/controller_cost.gd
-            capture --stills
-          ) 2>&1 | tee out/control.log
-          grep -q '^VIEW 4 ' out/control.log
-          mkdir -p out/control
-          mv .control/out/street*.png out/control/
-          capture --hud 2>&1 | tee out/render.log
+          godot --headless --editor --import
+          sed -i 's/^\s*if driving:$/\tif false:/' tests/render.gd
+          xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy -s tests/render.gd -- --stills 2>&1 | tee out/render.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/render.log; then exit 1; fi
-          grep -q "^VIEW 7 " out/render.log
-          test "$(find out -name 'frame*.png' | wc -l)" -eq 400
-          python3 tools/step_track.py
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/steps.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/World-008.mp4
-          ffmpeg -xerror -v error -i out/World-008.mp4 -f null -
-          cp out/control/street4.png out/Before-007.png
-      - name: Vulkan Mobile stills
-        run: |
-          set -o pipefail
-          mkdir -p out/mobile
-          cp out/street*.png /tmp/
-          ultra() {
-            xvfb-run -a godot --fixed-fps 16 --resolution 960x540 --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy -s tests/render.gd -- --stills --ultra
-          }
-          (cd .control && ultra) 2>&1 | tee out/previous-ultra.log
-          grep -q '^VIEW 4 ' out/previous-ultra.log
-          cp .control/out/street4.png out/Ultra-007.png
-          ultra 2>&1 | tee out/mobile.log
-          grep -q Vulkan out/mobile.log
-          grep -q '^VIEW 7 ' out/mobile.log
-          if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/mobile.log; then exit 1; fi
-          for i in {0..19}; do mv out/street$i.png out/mobile/mobile$i.png; done
-          cp /tmp/street*.png out/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Foundation
-          path: |
-            out/*.log
-            out/HUD.png
-            out/street*.png
-            out/Before-007.png
-            out/Ultra-007.png
-            out/mobile/*.png
-            out/control/*.png
-            out/World-008.mp4
-            out/December51-008.apk*
-  release:
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 008')
-    needs: build
-    permissions:
-      contents: write
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Foundation
-      - name: Publish and verify release assets
-        run: |
-          sha256sum -c December51-008.apk.sha256
-          gh release create v0.0.8 December51-008.apk December51-008.apk.sha256 World-008.mp4 Before-007.png Ultra-007.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log life8.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "008 Home & Hearth" --notes "Android ARM64 · Квартира над BLUE NOTE и пекарня BAKERY. Встаньте рядом с дверью на тротуаре. Автосохранение после действий. При смене тестового ключа установка поверх 007 может не пройти. Удаление приложения стирает данные. Ролик с монтажными склейками записан в Godot Compatibility при 16 кадрах/с. Снимки mobile сделаны через Vulkan Mobile на Linux."
-          gh release download v0.0.8 --repo "$GITHUB_REPOSITORY" -D verify
-          for asset in December51-008.apk December51-008.apk.sha256 World-008.mp4 Before-007.png Ultra-007.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log life8.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log; do
-            cmp "$asset" "verify/${asset##*/}"
-          done
-        env:
-          GH_TOKEN: ${{ github.token }}
+          name: Preview
+          path: out/

@@ -38,10 +38,10 @@ func setup(world):
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("2a1e19")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("ffead5")
-	env.ambient_light_energy=.42
+	env.ambient_light_color=Color("ccd9ff")
+	env.ambient_light_energy=.31
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure=1.28
+	env.tonemap_exposure=1.12
 	add_child(music)
 	music.stream=preload("res://audio/cafe.ogg")
 	music.position=ORIGIN+Vector3(0,1.3,-3.)

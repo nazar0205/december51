@@ -14,8 +14,8 @@ static func make(side:int,section:int,along_x:bool,material:Material):
 		var t=float(j)/steps
 		var distance=6.9+t*36.46
 		var fade=smoothstep(0.,.042,t)*smoothstep(0.,.042,1.-t)
-		var drift=.25+.099*sin(distance*1.51+side)+.051*sin(distance*3.1)
-		var offset=.089*sin(distance*.96)+rng.randf_range(-.034,.034)
+		var drift=.253+.11*sin(distance*1.51+side)+.051*sin(distance*3.1)+.147*pow(maxf(0.,cos(distance*.54+section)),3.)
+		var offset=.129*sin(distance*.96)+rng.randf_range(-.034,.034)
 		for k in lanes.size():
 			var x=side*(4.67+lanes[k]*(.94+.23*sin(distance*.66))+offset)
 			var y=fade*(drift*profile[k]+rng.randf_range(-.028,.028))-.014

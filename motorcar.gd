@@ -59,13 +59,17 @@ func setup(street):
 	add_child(proxy)
 	var shade=street.shade(Vector3.UP*.021,3.,6.3)
 	shade.reparent(self,false)
-	paint.shader=preload("res://bodywork.gdshader")
+	paint=street.polished(preload("res://bodywork.gdshader"))
 	paint.set_shader_parameter("paint",Color("206354"))
 	for part in [body,shell.get_node("DoorL"),shell.get_node("DoorR")]:
 		for i in part.mesh.get_surface_count():
 			var source=part.mesh.surface_get_material(i)
 			match source.resource_name:
 				"Oxide":part.set_surface_override_material(i,paint)
+				"Nickel","Snow":
+					var metal=street.polished(preload("res://coachfinish.gdshader"))
+					metal.set_shader_parameter("snow",source.resource_name=="Snow")
+					part.set_surface_override_material(i,metal)
 				"Glass":
 					var glass=source.duplicate()
 					glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA

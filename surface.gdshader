@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform bool rich=true;
 uniform float night=1.;
 uniform int kind;
 uniform vec4 sedan;
@@ -30,7 +31,8 @@ void fragment(){
  vec3 amber=night*vec3(1.,.51,.19);
 
  float grit=texture(grain,uv*.54).b;
- vec4 detail=texture(relief,uv*(kind==1?vec2(.445,.72):vec2(.65)));
+ vec4 detail=texture(relief,uv*(kind==1?vec2(.445,.72):vec2(.381)));
+ if(kind==2) detail.a=.48+.27*detail.a;
  vec3 bump=vec3(detail.rg-.5,0.);
  if(wall)bump=east?bump.zyx:bump;
  else bump=bump.xzy;
@@ -50,7 +52,11 @@ void fragment(){
   float soot=smoothstep(.43,.75,streak*.67+weather*.33);
   float spall=smoothstep(.57,.74,weather*.51+grit*.38+detail.b*.11);
   ALBEDO=mix(ALBEDO,vec3(.39,.33,.28),spall*.42);
-  ALBEDO*=1.-.26*soot;
+  float course=abs(fract((pos.y-.12)/3.)-.5);
+  float cornice=smoothstep(.382,.5,course);
+  float splash=smoothstep(.35,.68,grit*.43+weather*.57);
+  ALBEDO*=1.-.38*soot-.16*cornice-.14*splash;
+  AO*=.95-.22*cornice;
   ROUGHNESS=clamp(ROUGHNESS+.073*spall-.17*damp,.33,1.);
   EMISSION=amber*(.04*light_field.r+.08*light_field.g)*(1.-smoothstep(2.,6.,pos.y));
   ALBEDO=mix(ALBEDO,vec3(.29,.25,.23),.34*(1.-smoothstep(.25,.51,detail.b)));
@@ -66,9 +72,11 @@ void fragment(){
   float ice=smoothstep(.57,.72,n+.12*(detail.b-.5));
   float glaze=smoothstep(.58,.88,sin(.22*pos.x+.074*pos.z)*cos(.19*pos.z-.09*pos.x));
   ice=max(ice,glaze);
-  float slush=clamp(frost+.6*smoothstep(.43,.75,n+.26*(grit-.5))*(1.-wet),0.,1.);
+  float silt=texture(grain,vec2(x*1.17,along*.084)).b;
+  float slush=smoothstep(.41,.671,.35*n+.22*grit+.29*silt+.14*weather+.19*frost-.21*wet);
+  slush=max(slush,frost);
   slush*=1.-.78*glaze;
-  ALBEDO=mix(vec3(.103,.116,.15)*(.29+detail.b-.23*wet),vec3(.39,.405,.414)*(.3+grit),slush);
+  ALBEDO=mix(vec3(.087,.096,.112)*(.21+detail.b-.18*wet),mix(vec3(.48,.533,.59),vec3(.238,.206,.177),frost*.71)*(.37+grit),slush);
   ROUGHNESS=mix(max(.095,detail.a*.62-.22*wet-.21*ice),.86,slush);
   float lamp=light_field.r;
   float grain_line=texture(grain,uv*vec2(.65,3.)).b;
@@ -78,6 +86,20 @@ void fragment(){
   EMISSION=vec3(.113,.148,.217)*grazing*melt*(.36+grain_line);
   float glint=max(0.,1.-abs(x-3.68+.72*(grit-.5)+.68*(detail.b-.5))*.86);
   EMISSION+=amber*lamp*(.054+glint*glint*(.29+ice+wet*.45)*grain_line*grain_line);
+  if(rich){
+   // Intersect the reflected sightline with a virtual row of street lamps.
+   vec3 eye=CAMERA_POSITION_WORLD-pos;
+   vec2 source=pos.xz-eye.xz*(3.84/max(.58,eye.y));
+   float spread=1.+.17*length(eye);
+   float dy=abs(fract((source.y+37.)/9.+.5)-.5)*9.;
+   vec2 delta=vec2(abs(source.x)-4.98,dy);
+   delta.x+=(grain_line-.52)*spread;
+   float lamp_strip=1./(1.+dot(delta*vec2(12.,2.6),delta)/(spread*spread));
+   lamp_strip*=smoothstep(6.,12.,abs(source.y))*(1.-smoothstep(43.,48.,abs(source.y)));
+   float puddle=smoothstep(.59,.68,.49*weather+.28*silt+.23*detail.b);
+   ROUGHNESS=mix(ROUGHNESS,.115,puddle*(1.-slush));
+   EMISSION+=(amber*lamp_strip*1.65+vec3(.149,.192,.265)*puddle*grazing)*(.42+grain_line)*(1.-slush);
+  }
   if(dot(sedan.zw,sedan.zw)>.5){
    vec2 to=pos.xz-sedan.xy;
    float reach=dot(to,sedan.zw)-2.4;
@@ -92,7 +114,10 @@ void fragment(){
   float crust=smoothstep(.34,.72,.44*grit+.56*weather);
   float bank=1.-smoothstep(.42,.91,abs(x-4.64));
   ALBEDO*=vec3(1.)-vec3(.45,.50,.58)*dirt-.29*path;
-  ALBEDO*=1.-.31*crust*bank+.095*(detail.b-.5);
+  float ridge=smoothstep(.026,.32,pos.y)*bank;
+  ALBEDO*=1.-.31*crust*bank+.21*(detail.b-.5);
+  ALBEDO=mix(ALBEDO,vec3(.65,.713,.78)*(.74+.44*grit),ridge);
+  AO*=1.-.34*bank*(1.-ridge);
   ALBEDO=mix(ALBEDO,vec3(.22,.184,.146),bank*crust*.33);
   if(norm.y>.8 && abs(pos.y)<.02 && x>4.65 && x<8.55){
    vec2 slabs=fract(uv/1.53);
@@ -125,7 +150,7 @@ void fragment(){
   ALBEDO=mix(ALBEDO,vec3(.19,.071,.036),smoothstep(.68,.81,n+.13*grit));
  }else if(kind==7){
   float joint=abs(fract(uv.y*1.72)-.5);
-  ALBEDO*=.88+.23*weather-.17*smoothstep(.456,.5,joint);
+  ALBEDO*=.72+.29*weather-.23*smoothstep(.456,.5,joint);
   ROUGHNESS=.78+.12*n;
  }
 }

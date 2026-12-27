@@ -36,6 +36,7 @@ func outfit(i,street):
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://resident.gdshader")
 	mat.set_shader_parameter("complexion",preload("res://hero/Arthur_diffuse.jpg"))
+	mat.set_shader_parameter("weave",preload("res://hero/twill.png"))
 	mat.set_shader_parameter("wool",Color(COATS[i%8]))
 	mat.set_shader_parameter("hair",Color(["4c2b21","37201c","774630","b97c42","837571"][(i/5+variant)%5] if variant!=4 else "897b72"))
 	mat.set_shader_parameter("soften",.44 if female else .0)

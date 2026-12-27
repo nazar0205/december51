@@ -13,6 +13,10 @@ func setup(scene,shop):
 		var name_key=part.mesh.surface_get_material(i).resource_name
 		var m=ShaderMaterial.new()
 		m.shader=preload("res://room.gdshader")
+		m.set_shader_parameter("veneer",preload("res://veneer.png"))
+		m.set_shader_parameter("plan",preload("res://floorlight.png"))
+		m.set_shader_parameter("shop",shop)
+		m.set_shader_parameter("timber",name_key in ["76462e","452c24","bb8653","975e38"])
 		m.set_shader_parameter("grain",preload("res://grit.png"))
 		m.set_shader_parameter("pigment",Color(name_key))
 		if name_key=="dba558":m.set_shader_parameter("metal",.61)
@@ -23,7 +27,7 @@ func setup(scene,shop):
 	for sign_x in [-1,1]:
 		solid(Vector3(sign_x*4.97,1.58,0),Vector3(.32,3.16,8))
 		solid(Vector3(0,1.58,sign_x*3.94),Vector3(10,3.16,.54))
-		lamp(Vector3(sign_x*2.,2.46,0),5.35,1.16)
+		lamp(Vector3(sign_x*2.,2.46,0),5.65,.83)
 		var pane=MeshInstance3D.new()
 		pane.mesh=QuadMesh.new()
 		pane.mesh.size=Vector2(2.04,1.985)
@@ -49,10 +53,23 @@ func setup(scene,shop):
 		merchant.outfit(5,scene.street)
 		merchant.position=Vector3(.57,0,-1.98)
 		merchant.rotation.y=PI
-		lamp(Vector3(0,2.1,-.38),3.7,1.3)
+		lamp(Vector3(0,2.1,-.38),3.92,.98)
 		letter("ASHFORD   •   BAKERY",Vector3(0,2.63,-3.),.19)
 		letter("BREAD    15¢                 ROLLS    10¢",Vector3(0,.57,-.104),.14)
 	else:
+		for item in [[-.09,2.29,1.3,.848],[-1.22,2.05,.48,.68],[1.24,2.38,.67,.52]]:
+			var art=MeshInstance3D.new()
+			art.mesh=QuadMesh.new()
+			art.mesh.size=Vector2(item[2]-.235,item[3]-.235)
+			var paper=StandardMaterial3D.new()
+			paper.albedo_texture=preload("res://skyline.jpg")
+			paper.uv1_scale=Vector3(.158,.19,1.)
+			paper.uv1_offset=Vector3(.42+item[0]*.272,.32,0.)
+			paper.albedo_color=Color("e1c298")
+			art.material_override=paper
+			art.position=Vector3(item[0],item[1],-3.777)
+			art.cast_shadow=0
+			add_child(art)
 		solid(Vector3(-3.28,.4,-1.88),Vector3(2.28,.8,2.63))
 		solid(Vector3(-1.68,.4,-2.81),Vector3(.78,.8,.68))
 		solid(Vector3(-3.42,1.23,3.38),Vector3(2.24,2.46,1.))
@@ -60,11 +77,11 @@ func setup(scene,shop):
 		solid(Vector3(3.21,.56,-3.014),Vector3(3.07,1.12,1.12))
 		solid(Vector3(3.29,.43,.212),Vector3(2.1,.86,1.27))
 		for z in [-.79,1.23]:solid(Vector3(3.075,.56,z),Vector3(.61,1.12,.64))
-		lamp(Vector3(-1.68,1.23,-2.81),2.72,1.7)
-		lamp(Vector3(3.928,1.33,.183),2.53,1.47)
+		lamp(Vector3(-1.68,1.23,-2.81),2.58,1.3)
+		lamp(Vector3(3.928,1.33,.183),2.56,1.18)
 
 func solid(where,dims):
-	if where.y>0. and where.y<1.46:
+	if where.y>0. and where.y<1.46 and dims.x<1.:
 		var patch=get_parent().scene.street.shade(Vector3(where.x,.042,where.z),dims.x*1.52,dims.z*1.79)
 		patch.reparent(self,false)
 	var wall=StaticBody3D.new()
@@ -80,7 +97,7 @@ func lamp(where,radius,power):
 	bulb.position=where
 	bulb.omni_range=radius
 	bulb.light_energy=power
-	bulb.light_color=Color("ffcc8d")
+	bulb.light_color=Color("ffe1bb") if where.y>2. else Color("ffbf74")
 	bulb.omni_attenuation=1.38
 	add_child(bulb)
 	lights.append(bulb)

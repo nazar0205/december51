@@ -111,7 +111,7 @@ func _physics_process(dt):
 	camera.fov=lerpf(camera.fov,44.+smoothstep(3.,7.4,travel/dt)*5.,1.-exp(-5.*dt))
 
 func dress():
-	var cloth={"Overcoat":"44434a","Trousers":"36333a","Fedora":"322e31","Boots":"522e23"}
+	var cloth={"Overcoat":"453e39","Trousers":"302f31","Fedora":"322e31","Boots":"522e23"}
 	for part in skeleton.get_children():
 		for i in part.mesh.get_surface_count():
 			var source=part.mesh.surface_get_material(i)
@@ -124,7 +124,7 @@ func dress():
 				part.set_surface_override_material(i,fabric)
 			elif source.resource_name=="Aksel":
 				var skin=source.duplicate()
-				skin.roughness=.63
-				skin.normal_scale=.62
+				skin.roughness=.72
+				skin.normal_scale=.82
 				skin.albedo_color=Color("f6e5dc")
 				part.set_surface_override_material(i,skin)

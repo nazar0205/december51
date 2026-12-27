@@ -6,6 +6,7 @@ var cap
 var pool
 var elapsed=0.
 var jet
+var column
 var mist
 var hiss
 
@@ -42,8 +43,11 @@ func spray(count,speed,spread_deg,height,thickness):
 	fx.lifetime=2.18
 	fx.initial_velocity_min=speed*.74
 	fx.initial_velocity_max=speed
-	fx.mesh=BoxMesh.new()
-	fx.mesh.size=Vector3(thickness,thickness*2.35,thickness)
+	if water:
+		fx.mesh=QuadMesh.new()
+		fx.mesh.size=Vector2(thickness,thickness*2.45)
+	else:
+		fx.mesh=BoxMesh.new()
 	fx.particle_flag_align_y=true
 	fx.scale_amount_min=.46
 	fx.scale_amount_max=1.13
@@ -53,7 +57,22 @@ func spray(count,speed,spread_deg,height,thickness):
 	mat.vertex_color_use_as_albedo=true
 	mat.albedo_color=Color(.55,.82,1.,.72)
 	mat.emission_enabled=true
-	mat.emission=Color(.11,.18,.24)
+	mat.emission=Color(.07,.105,.12)
+	if water:
+		mat.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.billboard_keep_scale=true
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color=Color(.81,.93,1.,.84)
+		var drop=GradientTexture2D.new()
+		drop.width=32
+		drop.height=64
+		drop.fill=GradientTexture2D.FILL_RADIAL
+		drop.fill_from=Vector2(.5,.5)
+		drop.fill_to=Vector2(1.,.5)
+		drop.gradient=Gradient.new()
+		drop.gradient.set_color(0,Color.WHITE)
+		drop.gradient.set_color(1,Color(1,1,1,0))
+		mat.albedo_texture=drop
 	mat.roughness=.1
 	fx.mesh.material=mat
 	var ramp=Gradient.new()
@@ -108,8 +127,24 @@ func burst(dir):
 		return true
 	$Hitbox.shape.size.y=.74
 	$Hitbox.position.y=.37
-	jet=spray(320,9.25,5.6,.68,.085)
-	mist=spray(155,4.7,36.,.73,.039)
+	column=MeshInstance3D.new()
+	column.cast_shadow=0
+	var stream=CylinderMesh.new()
+	stream.top_radius=.21
+	stream.bottom_radius=.064
+	stream.height=1.
+	stream.rings=25
+	stream.radial_segments=12
+	stream.cap_top=false
+	stream.cap_bottom=false
+	var water_mat=ShaderMaterial.new()
+	water_mat.shader=preload("res://fountain.gdshader")
+	stream.material=water_mat
+	column.mesh=stream
+	column.position.y=.69
+	add_child(column)
+	jet=spray(440,9.25,6.3,.68,.063)
+	mist=spray(180,4.7,36.,.73,.035)
 	pool=MeshInstance3D.new()
 	pool.mesh=CylinderMesh.new()
 	pool.mesh.height=.008
@@ -136,6 +171,11 @@ func _process(dt):
 	var size=1.-exp(-elapsed*.4)
 	pool.scale=Vector3(.1+2.88*size,1.,.1+3.74*size)
 	var force=1.-smoothstep(10.,19.,elapsed)
+	var height=minf(3.88,elapsed*8.6)*force*force*(1.+.04*sin(15.*elapsed))
+	column.visible=height>.035
+	column.scale.y=maxf(.01,height)
+	column.position.y=.69+height*.5
+	column.mesh.material.set_shader_parameter("phase",elapsed)
 	jet.initial_velocity_min=6.8*force
 	jet.initial_velocity_max=9.25*force
 	mist.initial_velocity_min=3.4*force
@@ -146,6 +186,7 @@ func _process(dt):
 		mist.emitting=false
 		if hiss:hiss.stop()
 		if elapsed>22.:
+			column.queue_free()
 			jet.queue_free()
 			mist.queue_free()
 			set_process(false)

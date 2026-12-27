@@ -11,7 +11,7 @@ func run():
 	cam.fov=57.
 	cam.current=true
 	var h=scene.street.fixtures.filter(func(n):return n.water and n.position.x>0.)[0]
-	cam.position=h.position+Vector3(-2.04,1.85,5.08)
+	cam.position=h.position+Vector3(-1.32,2.01,4.91)
 	cam.look_at(h.position+Vector3.UP*2.15)
 	for i in 6:await process_frame
 	h.burst(Vector3.LEFT)

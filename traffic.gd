@@ -290,7 +290,9 @@ func occupied():
 
 func crash(body,severity):
 	if not body or not body.has_meta("driver_index"):return
-	var driver=cars[body.get_meta("driver_index")]
+	var matches=cars.filter(func(c):return c.body==body)
+	if matches.is_empty():return
+	var driver=matches[0]
 	driver.alarm=maxf(driver.alarm,minf(2.4,.4+severity*.14))
 	driver.cruise=maxf(1.6,driver.cruise*(1.-minf(.42,.025*severity)))
 	for v in cars:

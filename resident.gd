@@ -58,7 +58,7 @@ func animate(dt,speed,look,clock,distance):
 	weight=move_toward(weight,minf(1.,speed),dt*6.)
 	gaze=lerpf(gaze,look,1.-exp(-7.*dt))
 	if not visible or clock<next_pose:return
-	next_pose=clock+(.08 if distance>19 else (.032 if distance>9 else 0.))
+	next_pose=clock+(.16 if distance>31 else (.10 if distance>19 else (.04 if distance>9 else 0.)))
 	var wave=cos(TAU*phase)*weight
 	var talk=clampf(speaking,0.,1.)*(1.-fear)
 	var shiver=cold*(.025+.015*sin(clock*16.))

@@ -101,7 +101,7 @@ func _physics_process(dt):
 	speed=move_toward(speed,wanted_speed,dt*(38. if speed>wanted_speed else 31.))
 	velocity=forward*speed+Vector3.UP*(velocity.y-20*dt)
 	if stance:
-		var step=dir*2.15+slip
+		var step=dir*(6. if sprint else 3.)+slip
 		velocity=velocity.y*Vector3.UP+step
 	if immobilized:velocity=Vector3.UP*velocity.y
 	var before=position

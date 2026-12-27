@@ -32,6 +32,10 @@ var count=20
 const Resident=preload("res://resident.gd")
 class Walker:
 	var engaged=false
+	var hp=100
+	var wound=0.
+	var death=0.
+	var merchant=false
 	var visual:Resident
 	var line:int
 	var index:int
@@ -120,7 +124,7 @@ func point(w:Walker)->Vector3:
 
 func crossing():
 	for w in walkers:
-		if w.in_road:return true
+		if w.hp>0 and w.in_road:return true
 	return false
 
 func leave_chat(w:Walker):
@@ -157,7 +161,7 @@ func choose_route(w:Walker):
 	var new_lane=signf(w.s)*6.56
 	var id=(2 if w.line<2 else 0)+(1 if new_lane<0. else 0)
 	for other in walkers:
-		if other!=w and other.line==id and absf(other.s-new_s)<1.17:return
+		if other.hp>0 and other!=w and other.line==id and absf(other.s-new_s)<1.17:return
 	var prev=w.axis
 	w.axis=w.lateral
 	w.lateral=prev
@@ -208,7 +212,7 @@ func think(w:Walker):
 	if absf(w.s)>9. and w.visual.visible:avoid_obstacle(w,direction)
 	else:w.obstacle=0.
 	for other in walkers:
-		if other==w or other.recovery>0.:continue
+		if other==w or other.hp==0 or other.engaged or other.recovery>0.:continue
 		if other.line==w.line:
 			var diff=(other.s-w.s)*w.sign_dir
 			if diff>.76 and diff<1.38 and other.sign_dir!=w.sign_dir and w.style!=0 and other.style!=0 and absf(w.s)>12. and absf(w.s)<38. and w.cooldown<=0. and other.cooldown<=0. and w.wait<=0. and other.wait<=0. and w.fear<=0. and other.fear<=0. and storm<.76:
@@ -236,7 +240,7 @@ func car_contacts(before,car):
 	var motion=inverse*(car.position-before)
 	var count_hits:=0
 	for w in walkers:
-		if w.recovery>0. or w.visual.position.distance_squared_to(car.position)>12.:continue
+		if w.hp==0 or w.recovery>0. or w.visual.position.distance_squared_to(car.position)>12.:continue
 		var point=inverse*(w.visual.position-before)
 		var t=clampf(point.dot(motion)/maxf(.000001,motion.length_squared()),0.,1.)
 		var local=point-motion*t
@@ -257,7 +261,7 @@ func car_contacts(before,car):
 			w.rig.start(w.visual,w.impulse)
 			busy_rigs+=1
 		for witness in walkers:
-			if witness!=w and witness.recovery<=0. and witness.visual.position.distance_squared_to(w.visual.position)<81.:
+			if witness.hp>0 and witness!=w and witness.recovery<=0. and witness.visual.position.distance_squared_to(w.visual.position)<81.:
 				frighten(witness,witness.random.randf_range(2.,4.6))
 		# Transfer a limited impulse. No brake or steering override.
 		car.velocity*=1.-.048*w.fall
@@ -301,7 +305,39 @@ func recover(w:Walker,dt):
 		w.clearance=100.
 		w.blocked_corner=false
 
+func settle(w,dt):
+	var root=w.visual
+	if not w.merchant:root.visible=root.position.distance_squared_to(player.position)<radius*radius
+	if w.death>=1.86:return
+	w.death+=dt
+	if w.rig:
+		w.rig.advance(dt)
+		w.rig.pose(smoothstep(0.,.14,w.death))
+		if w.death>=1.86:
+			w.rig.actor=null
+			free_rigs.append(w.rig)
+			w.rig=null
+			busy_rigs-=1
+	else:
+		var t=smoothstep(0.,.93,w.death)
+		root.fall_pose(smoothstep(0.,.54,w.death),t,w.push)
+
+func injury(w,dt):
+	w.wound=maxf(0.,w.wound-dt)
+	var root=w.visual
+	if not root.visible:return
+	var jerk=sin(PI*w.wound/.55)
+	var limp=sin(root.phase*TAU)
+	root.pose("Chest",.19+.078*limp-.34*jerk,.25*jerk*w.push,.094*w.push)
+	root.pose("Head",.05-.29*jerk)
+	var side="R" if w.push>0 else "L"
+	root.pose("Arm"+side,-.51-.25*jerk,.45*w.push)
+	root.pose("Elbow"+side,-1.47)
+
 func walk(w:Walker,dt:float):
+	if w.hp==0:
+		settle(w,dt)
+		return
 	if w.engaged and w.recovery<=0.:return
 	if w.recovery>0.:
 		recover(w,dt)
@@ -327,7 +363,7 @@ func walk(w:Walker,dt:float):
 	elif progress>=w.goal:
 		w.speed=0.
 		for other in walkers:
-			if other!=w and other.line==w.line and other.sign_dir!=w.sign_dir and absf(other.s-w.s)<1.12:
+			if other.hp>0 and other!=w and other.line==w.line and other.sign_dir!=w.sign_dir and absf(other.s-w.s)<1.12:
 				return
 		w.shift+=.58*w.sign_dir
 		w.sign_dir=-w.sign_dir
@@ -378,13 +414,16 @@ func walk(w:Walker,dt:float):
 			elif rel.dot(w.axis)*w.sign_dir>0.:
 				target=2.84
 			elif not w.in_road:target=0.
+	if w.hp<100:
+		target*=.69+.14*cos(TAU*w.visual.phase)
+		if w.wound>.25:target=0.
 	w.shift=move_toward(w.shift,shift,dt*urgency)
 	w.speed=move_toward(w.speed,target,dt*4.3)
 	var travel=w.speed*dt
 	if not w.in_road and w.blocked_corner:travel=0.
 	if w.leader>=0:
 		var ahead=walkers[w.leader]
-		if ahead.line==w.line and ahead.sign_dir==w.sign_dir and ahead.recovery<=0.:
+		if ahead.hp>0 and ahead.line==w.line and ahead.sign_dir==w.sign_dir and ahead.recovery<=0.:
 			var gap=(ahead.s-w.s)*w.sign_dir
 			if gap>0.:travel=minf(travel,maxf(0.,gap-.61))
 	if not w.in_road and progress<=-CURB and progress+travel> -CURB:
@@ -409,6 +448,7 @@ func walk(w:Walker,dt:float):
 		w.visual.cold=storm
 		w.visual.fear=minf(1.,w.fear)
 		w.visual.animate(dt,w.speed,w.look,time,dist)
+		if w.hp<100 and (w.wound>0. or dist<14. or frame%4==w.index%4):injury(w,dt)
 	w.next_step-=travel
 	if w.next_step<=0.:
 		w.next_step+=.685*w.visual.height

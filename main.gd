@@ -97,7 +97,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     COMBAT & CRIME     •     009"
+	sub.text="ASHFORD     /     STREET COMBAT     •     009.1"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -265,12 +265,21 @@ func adapt_resolution(dt):
 	if dt>.2:return
 	sample_time+=dt
 	sample_frames+=1
-	if sample_time<(.8 if driving.mode==driving.DRIVE else 2.):return
+	if sample_time<(.8 if driving.mode==driving.DRIVE or fight.active else 2.):return
 	var rate=sample_frames/sample_time
 	var current=get_viewport().scaling_3d_scale
 	sample_time=0.
 	sample_frames=0
 	fast_windows=fast_windows+1 if rate>=58.5 else 0
+	# Only trim distant geometry after repeated pressure at the automatic scale floor.
+	if driving.mode==driving.WALK:
+		var base=[3.,2.5,2.,1.4][setting("Качество")]
+		if rate<52. and current<=.66:
+			get_viewport().mesh_lod_threshold=base+1.15
+			winter.sun.directional_shadow_max_distance=[10,12,14,17][setting("Качество")]
+		elif fast_windows>=3:
+			get_viewport().mesh_lod_threshold=base
+			winter.sun.directional_shadow_max_distance=[12,15,18,23][setting("Качество")]
 	if rate<55.:
 		get_viewport().scaling_3d_scale=maxf(.6,current-(.1 if rate<45. else .05))
 	elif fast_windows>=3:

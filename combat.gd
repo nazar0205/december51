@@ -11,7 +11,11 @@ var cam
 var panel
 var buttons={}
 var fingers={}
-var keys={KEY_B:"mode",KEY_T:"duel",KEY_Q:"swap",KEY_R:"load",KEY_SPACE:"hit",KEY_X:"block",KEY_C:"cover",KEY_ALT:"dodge",KEY_Z:"aim"}
+var keys={KEY_Q:"swap",KEY_R:"load",KEY_SPACE:"fist",KEY_X:"block",KEY_C:"cover",KEY_ALT:"dodge",KEY_Z:"aim",KEY_J:"gun"}
+var idle=0.
+var last_victim
+var last_time=0.
+var firearm=1
 var active=false
 var weapon=0
 var hp=100
@@ -62,20 +66,17 @@ func setup(scene):
 	p=scene.player
 	city=scene.city
 	cam=p.arm.get_child(0)
+	# Prepare the wrist mesh once while the initial menu loads.
+	grip.close(p.skeleton)
+	grip.restore(p.skeleton)
 	panel=Control.new()
 	scene.pad.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	panel.draw.connect(paint)
-	button("mode","Бой",319,107)
-	button("duel","Схватка",486,107)
-	button("hit","Удар",142,292)
-	button("block","Блок",312,292)
-	button("dodge","Уклон",482,292)
-	button("cover","Укрытие",320,202)
-	button("aim","Прицел",312,292)
-	button("load","Зарядить",482,292)
-	button("swap","Оружие",488,202)
+	button("gun","Пистолет",319,107)
+	button("load","Зарядить",487,107)
+	button("fist","Кулак",319,202)
 	for i in 4:
 		var g=Sidearm.new()
 		add_child(g)
@@ -141,17 +142,12 @@ func button(id,title,x,y):
 	buttons[id]=b
 
 func allowed():
-	return world.driving.mode==world.driving.WALK and not world.life.inside and world.life.wait<=0.
+	return world.driving.mode==world.driving.WALK and world.life.inside!=world.life.HOME and world.life.wait<=0.
 
 func refresh():
 	panel.visible=allowed() and not world.pad.clean
-	for id in buttons:
-		buttons[id].visible=id=="mode" or (active and (id in ["swap","cover","hit"] or (id=="duel" and foes.is_empty()) or (id in ["block","dodge"] if weapon==0 else id in ["aim","load"])))
-	buttons.mode.text="Убрать" if active else "Бой"
-	buttons.hit.text="Огонь" if weapon else ["Джеб","Прямой","Хук"][combo%3]
-	buttons.aim.text="Опустить" if aim else "Прицел"
-	buttons.cover.text="Встать" if duck else "Укрытие"
-	buttons.swap.text=NAMES[(weapon+1)%3]
+	buttons.gun.text=NAMES[firearm]
+	buttons.load.text="Зарядить" if loading<=0. else "Заряжаю"
 	panel.queue_redraw()
 
 func paint():
@@ -172,6 +168,12 @@ func paint():
 			panel.draw_line(a,a+v*11,Color.WHITE,2.)
 		if reticle>0.:panel.draw_arc(center,24.,0,TAU,24,Color("ff825d"),3.)
 	if flinch>.15:panel.draw_rect(Rect2(Vector2.ZERO,panel.size),Color(.78,.09,.04,flinch*.45),false,23.)
+	if last_time>0. and last_victim and is_instance_valid(last_victim.visual) and not last_victim.engaged:
+		var v=last_victim.visual.global_position+W*2.
+		if not cam.is_position_behind(v):
+			var at=cam.unproject_position(v)-Vector2(36,0)
+			panel.draw_rect(Rect2(at,Vector2(72,7)),Color.BLACK)
+			panel.draw_rect(Rect2(at,Vector2(.72*last_victim.hp,7)),Color("eb7255"))
 	for f in foes:
 		var pos=f.w.visual.position+W*2.03
 		if not cam.is_position_behind(pos) and f.seen:
@@ -187,11 +189,13 @@ func tell(s):
 func route(e):
 	if e is InputEventKey and not e.echo and keys.has(e.keycode) and allowed():
 		var id=keys[e.keycode]
-		if id!="mode" and not active:return false
+		if world.life.inside and id not in ["gun","fist","load"]:return false
 		if e.pressed:action(id)
 		elif id=="block":block=false
 		return true
-	if e is InputEventScreenDrag:return fingers.has(e.index)
+	if e is InputEventScreenDrag:
+		if fingers.get(e.index)=="gun":p.look(e.relative)
+		return fingers.has(e.index)
 	var finger=-2
 	var press=false
 	if e is InputEventScreenTouch:
@@ -219,8 +223,16 @@ func cancel_input():
 	queued=false
 
 func reset():
+	if down>0.:hp=100
+	down=0.
+	flinch=0.
+	recoil=0.
+	cooldown=0.
+	expiry=0.
 	grip.restore(p.skeleton)
 	active=false
+	last_time=0.
+	weapon=0
 	sight=0.
 	aim=false
 	duck=false
@@ -244,26 +256,32 @@ func reset():
 
 func action(id):
 	if not allowed() or down>0.:return
-	if id=="mode":
-		if active:reset()
-		else:
-			active=true
-			grip.close(p.skeleton)
-			tell("Схватка — вызвать соперников")
-			refresh()
-		return
-	if not active:return
-	if id=="duel" and foes.is_empty():challenge()
+	if not active:
+		active=true
+		grip.close(p.skeleton)
+		blend=0.
+	idle=2.1
 	if trigger>0.:return
 	if id=="cover":cover()
 	if loading>0. or dodge>0.:return
-	if id=="hit" and punch>0.:
+	if id in ["hit","fist"] and punch>0.:
 		queued=true
 		return
 	if punch>0.:return
+	if id=="fist":
+		aim=false
+		weapon=0
+		id="hit"
+	elif id in ["gun","load"]:
+		weapon=firearm
+		if id=="gun":
+			if cooldown>0.:return
+			assist()
+			id="hit"
 	match id:
 		"swap":
-			weapon=(weapon+1)%3
+			firearm=3-firearm
+			weapon=firearm
 			aim=false
 			block=false
 			combo=0
@@ -280,9 +298,7 @@ func action(id):
 		"hit":
 			if weapon:
 				var raising=not aim
-				if not aim:
-					aim=true
-					assist()
+				if not aim:aim=true
 				if ammo[weapon]==0:reload_gun()
 				elif cooldown<=0. and trigger<=0.:trigger=(.11 if not duck else .25) if raising else .001
 			else:jab()
@@ -300,6 +316,7 @@ func ray(a,b,mask=13):
 	if a.distance_squared_to(b)<.00001:return {}
 	var q=PhysicsRayQueryParameters3D.create(a,b,mask)
 	q.hit_from_inside=true
+	if world.life.inside==world.life.BAKERY and world.life.room:q.exclude=[world.life.room.merchant_body.get_rid()]
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 func cover():
@@ -338,7 +355,7 @@ func cover():
 
 func panic(pos,radius):
 	for w in city.walkers:
-		if w.engaged or w.recovery>0. or w.visual.position.distance_to(pos)>radius:continue
+		if w.hp==0 or w.engaged or w.recovery>0. or w.visual.position.distance_squared_to(pos)>radius*radius:continue
 		city.frighten(w,4.)
 		if not w.in_road and absf(w.s)>8.:
 			var away=signf((w.visual.position-pos).dot(w.axis))
@@ -346,22 +363,30 @@ func panic(pos,radius):
 				w.shift+=.58*w.sign_dir
 				w.sign_dir=away
 	for c in city.traffic.cars:
-		if c.body.position.distance_to(pos)<radius*.82:c.alarm=1.7
+		if c.body.position.distance_squared_to(pos)<radius*radius*.6724:c.alarm=1.7
+
+func targets():
+	if world.life.inside:return [world.life.seller]
+	return city.walkers
 
 func assist():
-	var best=.72
+	var best=.978 if weapon else .49
 	var choice=null
-	for f in foes:
-		var v=f.w.visual.position-p.position
-		var dot=v.normalized().dot(-p.pivot.basis.z)
-		if dot>best:
-			best=dot
-			choice=f
-	if choice!=null:focus(choice.w)
+	var eye=p.global_position+W*1.5
+	for w in targets():
+		if w.hp<=0 or w.recovery>0. or not w.visual.visible:continue
+		var point=w.visual.global_position+W*1.19
+		var v=point-eye
+		if v.length_squared()>(625. if weapon else 2.56):continue
+		var score=v.normalized().dot(-p.pivot.basis.z)
+		if score>best and not ray(eye,point):
+			best=score
+			choice=w
+	if choice!=null:focus(choice)
 
 func focus(w):
 	p.pending=Vector2.ZERO
-	var v=w.visual.position+W*1.22-p.pivot.global_position
+	var v=w.visual.global_position+W*1.22-p.pivot.global_position
 	p.pivot.rotation.y=atan2(-v.x,-v.z)+(atan2(.32,maxf(.7,v.length())) if weapon else 0.)
 	p.pivot.rotation.x=atan2(v.y,v.slide(W).length()+p.camera_distance)
 
@@ -373,8 +398,10 @@ func fire():
 	if wall:end=wall.position
 	var target=null
 	var best=eye.distance_to(end)
-	for w in city.walkers:
-		if w.recovery>0. or not w.visual.visible or (w.visual.position-p.position).dot(line)<0.:continue
+	for w in targets():
+		if w.hp<=0 or w.recovery>0. or not w.visual.visible:continue
+		var along=(w.visual.global_position-p.position).dot(line)
+		if along<0. or along>best+1.:continue
 		var head=w.visual.sk.to_global(w.visual.sk.get_bone_global_pose(w.visual.bones.Head).origin)
 		var v=head-eye
 		var distance=v.dot(line)
@@ -397,11 +424,11 @@ func fire():
 	p.pending.y-=7. if weapon==1 else 12.
 	sound(weapon,p.position)
 	panic(p.position,23.)
-	if target!=null:damage(target,49 if weapon==1 else 74)
+	if target!=null:damage(target,49 if weapon==1 else 74,true)
 	refresh()
 
 func jab():
-	if foes.size() and (foes[0].w.visual.position-p.position).length()<2.1:assist()
+	assist()
 	if duck:duck=false
 	block=false
 	combo=combo%3+1 if chain>0. else 1
@@ -414,10 +441,10 @@ func jab():
 func strike():
 	var best=1.35
 	var target=null
-	for w in city.walkers:
-		if w.recovery>0.:continue
-		var diff=w.visual.position-p.position
-		if diff.length()<best and diff.normalized().dot(-p.model.basis.z)>.47 and not ray(p.position+W,w.visual.position+W):
+	for w in targets():
+		if w.hp<=0 or w.recovery>0.:continue
+		var diff=w.visual.global_position-p.position
+		if diff.length()<best and diff.normalized().dot(-p.model.basis.z)>.47 and not ray(p.position+W,w.visual.global_position+W):
 			target=w
 			best=diff.length()
 	panic(p.position,9.)
@@ -425,48 +452,53 @@ func strike():
 		damage(target,[0,24,32,55][combo])
 		sound(0,target.visual.position)
 
-func damage(w,amount):
-	hits+=1
-	reticle=.19
+func damage(w,amount,shot=false):
+	if w.hp<=0:return
+	var opponent=null
 	for f in foes:
-		if f.w!=w:continue
-		f.life=maxi(0,f.life-amount)
-		f.stun=.38
-		f.clock=maxf(.58,f.clock)
-		if f.life>0:
-			if f.life<=30:f.think=0.
-			return
-		release(f)
-		foes.erase(f)
-		if foes.is_empty():tell("Схватка окончена")
-		break
-	city.leave_chat(w)
+		if f.w==w:
+			opponent=f
+			break
+	if opponent and opponent.swings>0 and not shot and opponent.stun<=0. and opponent.energy>=.3 and opponent.clock<.53:
+		opponent.energy-=.3
+		opponent.defend=.33
+		opponent.clock=.35
+		opponent.evade=(w.index+attacks)%2==1
+		tell("Уклон" if opponent.evade else "Блок")
+		return
+	hits+=1
+	last_victim=w
+	last_time=1.6
+	reticle=.19
+	w.hp=maxi(0,w.hp-amount)
+	w.wound=.55
+	w.push=1. if (hits+w.index)%2 else -1.
 	w.visual.next_pose=0.
-	w.fall=1. if amount>=45 else .28
-	w.push=1. if combo!=2 else -1.
-	w.recovery=.92+2.55*w.fall
-	w.impulse=(w.visual.position-p.position).normalized()*2.9
+	if not w.merchant:city.leave_chat(w)
+	if opponent:
+		opponent.life=w.hp
+		opponent.stun=.38
+		opponent.clock=maxf(.58,opponent.clock)
+		if shot or w.hp<=20:
+			release(opponent)
+			foes.erase(opponent)
+	if w.hp>0:
+		if w.merchant:return
+		if shot or w.hp<=20 or w.style==3 or foes.size()>=2:
+			if not w.engaged:city.frighten(w,6.)
+		elif not opponent:enlist(w,0)
+		return
 	w.speed=0.
-	city.frighten(w,6.)
-	if w.fall>.54 and city.busy_rigs<city.MAX_RIGS:
+	w.in_road=false
+	if w.merchant:
+		world.life.room.fallen=true
+		world.life.room.merchant_body.collision_layer=0
+	w.impulse=(w.visual.global_position-p.position).normalized()*(3.25 if shot else 2.1)+Vector3.RIGHT*w.push*.57
+	if not w.merchant and city.busy_rigs<city.MAX_RIGS and p.position.distance_squared_to(w.visual.position)<196.:
 		w.rig=preload("res://impact_rig.gd").new() if city.free_rigs.is_empty() else city.free_rigs.pop_back()
 		w.rig.start(w.visual,w.impulse)
 		city.busy_rigs+=1
 	refresh()
-
-func challenge():
-	var options=city.walkers.filter(func(w):return not w.visual.female and w.recovery<=0. and w.visual.visible and w.visual.position.distance_to(p.position)<23.)
-	options.sort_custom(func(a,b):return a.visual.position.distance_squared_to(p.position)<b.visual.position.distance_squared_to(p.position))
-	for w in options:
-		if foes.size()==2:break
-		if ray(w.visual.position+W*1.52,p.position+W*1.52):continue
-		enlist(w,foes.size())
-	if foes.is_empty():tell("Нужны прохожие поблизости")
-	else:
-		focus(foes[0].w)
-		tell("Схватка   ·   "+str(foes.size())+" противника")
-		panic(p.position,12.)
-		refresh()
 
 func enlist(w,i):
 	city.leave_chat(w)
@@ -476,7 +508,7 @@ func enlist(w,i):
 	w.fear=0.
 	w.visual.fear=0.
 	w.visual.speaking=0.
-	foes.append({"w":w,"life":100,"ranged":i==1,"gun":guns[2+i],"clock":1.55+i,"think":0.,"goal":w.visual.position,"seen":true,"stun":0.,"kick":0.,"state":"approach","shelter":Vector3.INF,"linger":0.})
+	foes.append({"w":w,"life":w.hp,"swings":0,"energy":1.,"defend":0.,"evade":false,"ranged":i==1,"gun":guns[2+i],"clock":.79+.1*(w.index%4),"think":0.,"goal":w.visual.position,"seen":true,"stun":0.,"kick":0.,"state":"approach","shelter":Vector3.INF,"linger":0.})
 
 func release(f):
 	var w=f.w
@@ -554,6 +586,8 @@ func enemy(f,dt):
 		return
 	f.think-=dt
 	f.clock-=dt
+	f.energy=minf(1.,f.energy+dt*(.24+.03*w.style))
+	f.defend=maxf(0.,f.defend-dt)
 	f.linger-=dt
 	f.stun=maxf(0.,f.stun-dt)
 	f.kick=maxf(0.,f.kick-dt*3.)
@@ -561,25 +595,27 @@ func enemy(f,dt):
 		tactics(f)
 		f.think=.21
 	var step=(f.goal-pos).slide(W).limit_length(dt*(3.52 if f.state=="retreat" else 2.64))
-	if f.stun>0. or (not f.ranged and gap<1.12):step=Vector3.ZERO
+	if f.stun>0. or (not f.ranged and gap<1.12 and f.state!="retreat"):step=Vector3.ZERO
 	if step.length_squared()>.00001 and not ray(pos+W*.74,pos+W*.74+step.normalized()*.38):
 		actor.position+=step
 	var dir=(p.position-pos).slide(W).normalized()
 	var heading=dir if step.length()<.001 else step.normalized()
 	actor.rotation.y=rotate_toward(actor.rotation.y,atan2(-heading.x,-heading.z),dt*8.)
 	var ready=f.stun<=0. and down<=0. and -actor.basis.z.dot(dir)>.73 and gap<(19. if f.ranged else 1.53)
-	if ready and f.clock<=0. and f.linger<=0. and f.state!="retreat":
+	if ready and f.energy>=.26 and f.clock<=0. and f.linger<=0. and f.state!="retreat":
 		var eye=pos+W*(1.51 if f.ranged else 1.05)
 		var dest=p.position+W*(1.23-crouch*.62)+peek*lean
 		if not ray(eye,dest):
 			f.kick=1.
-			f.clock=2.76 if f.ranged else 1.41
+			f.clock=2.76 if f.ranged else 1.18+.09*(w.index%5)
+			f.energy-=.26
 			attacks+=1
+			f.swings+=1
 			sound(1 if f.ranged else 0,pos)
 			if f.ranged:
 				f.gun.timer=.1
 				panic(pos,16.)
-			hurt(dir,f.ranged)
+			hurt(dir,f.ranged,w.index%5)
 		else:f.clock=.38
 	actor.next_pose=0.
 	actor.animate(dt,step.length()/dt,0.,city.time,gap)
@@ -606,15 +642,22 @@ func enemy(f,dt):
 		actor.pose("ElbowR",-1.96+1.69*kick)
 		actor.pose("ArmL",-.48,0.,.11)
 		actor.pose("ElbowL",-1.78)
+		if f.defend>0.:
+			var strength=sin(PI*f.defend/.33)
+			if f.evade:actor.pose("Chest",.22,0.,.54*strength)
+			else:
+				for arm in ["L","R"]:
+					actor.pose("Arm"+arm,-.46-.31*strength)
+					actor.pose("Elbow"+arm,-2.14)
 
-func hurt(dir,ranged):
+func hurt(dir,ranged,power=2):
 	if dodge>.07 and dodge<.38:
 		tell("Уклонение")
 		return
 	if block and not ranged and dir.dot(p.model.basis.z)>.23:
 		tell("Блок")
 		return
-	hp=maxi(0,hp-(16 if ranged else 11))
+	hp=maxi(0,hp-(16 if ranged else 9+power))
 	flinch=1.
 	if hp==0:
 		duck=false
@@ -627,6 +670,7 @@ func hurt(dir,ranged):
 		cancel_input()
 
 func _physics_process(dt):
+	if foes.is_empty() and down<=0. and hp<100 and Engine.get_physics_frames()%12==0:hp+=1
 	if panel.visible!=(allowed() and not world.pad.clean):refresh()
 	if not active:return
 	if not allowed():
@@ -638,8 +682,16 @@ func _physics_process(dt):
 			hp=100
 			reset()
 			return
-	for f in foes.duplicate():enemy(f,dt)
-	if foes.is_empty() and down<=0. and hp<100 and city.frame%12==0:hp+=1
+	for i in range(foes.size()-1,-1,-1):enemy(foes[i],dt)
+	idle=maxf(0.,idle-dt)
+	last_time=maxf(0.,last_time-dt)
+	if idle<=0. and loading<=0. and punch<=0. and not block and not duck and down<=0.:
+		aim=false
+		if foes.is_empty():
+			blend=maxf(0.,blend-dt*6.)
+			if blend==0.:reset()
+			else:pose(dt)
+			return
 	expiry=maxf(0.,expiry-dt)
 	chain=maxf(0.,chain-dt)
 	if chain==0. and combo:
@@ -658,6 +710,7 @@ func _physics_process(dt):
 		if loading<=0.:
 			ammo[weapon]=CAP[weapon]
 			tell("Готово")
+			refresh()
 	if punch>0.:
 		punch=maxf(0.,punch-dt)
 		if not struck and punch<duration*.55:
@@ -670,7 +723,7 @@ func _physics_process(dt):
 		duck=false
 		refresh()
 	p.immobilized=down>0.
-	p.stance=true
+	p.stance=aim or punch>0. or block or duck or dodge>0.
 	p.slip=p.model.basis.x*side*4.12*sin(PI*dodge/.43)
 	if punch>0.:
 		var step=.69
@@ -714,7 +767,7 @@ func pose(dt):
 		var d=1.-i*2.
 		var target=Vector3(.167*d,1.362+.161*guard,.314-.074*guard)
 		if weapon:
-			var lift=.36+.63*sight
+			var lift=.36+.63*sight-.35*(1.-blend)
 			target=Vector3(.053*d,1.04+.463*lift+.14*kick,.25+.295*lift-.11*kick)
 			target.y+=p.pivot.rotation.x*.37
 			if i==0:target.z+=.052
@@ -725,7 +778,7 @@ func pose(dt):
 		target.x-=.21*slip
 		world.driving.reach(i,sk.to_global(target)+peek*lean*.79,blend*(1.-fall))
 	for i in 2:
-		guns[i].visible=weapon==i+1 and down<=0.
+		guns[i].visible=weapon==i+1 and down<=0. and blend>.19
 		if guns[i].visible:
 			var dir=-p.pivot.basis.z if aim else (-p.model.basis.z-W*.42).normalized()
 			guns[i].follow(sk,feet.legs[1][6],dir,reload_phase,dt)
@@ -733,4 +786,4 @@ func pose(dt):
 		var delta=peek.dot(cam.global_basis.x)*lean
 		var point=cam.global_position+cam.global_basis.x*delta
 		if not ray(cam.global_position,point):cam.h_offset=delta
-	if aim:cam.fov=lerpf(cam.fov,30.,1.-exp(-14.*dt))
+	if aim:cam.fov=lerpf(cam.fov,38.,1.-exp(-14.*dt))

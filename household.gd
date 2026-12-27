@@ -9,6 +9,7 @@ var scene
 var p
 var room
 var inside=0
+var seller=preload("res://living.gd").Walker.new()
 var wallet=500
 var bag=[0,0]
 var hat=true
@@ -157,6 +158,14 @@ func place(dest):
 		add_child(room)
 		room.position=ORIGIN
 		room.setup(scene,dest==BAKERY)
+		if dest==BAKERY:
+			seller.merchant=true
+			seller.visual=room.merchant
+			if seller.hp==0:
+				room.fallen=true
+				room.merchant_body.collision_layer=0
+				seller.visual.fall_pose(1.,1.,seller.push)
+				seller.death=2.
 		p.position=ORIGIN+Vector3(0,.045,1.81)
 		p.pivot.rotation=Vector3(-.175,0,0)
 	else:
@@ -180,6 +189,7 @@ func nearby():
 	var v=p.position-ORIGIN
 	if v.z>2.32 and absf(v.x)<1.22:return [["exit","На улицу"]]
 	if inside==BAKERY:
+		if seller.hp==0:return []
 		if absf(v.x)<3.52 and v.z<1.46 and v.z>-.3:return [["bread","Хлеб   ·   15¢"],["roll","Булочка   ·   10¢"]]
 		return []
 	if v.x< -1.73 and v.z>1.49:return [["hat","Снять шляпу" if hat else "Надеть шляпу"]]
@@ -276,6 +286,9 @@ func _physics_process(dt):
 			if not checkpoint_file():show_note("Ошибка записи сохранения")
 	if room:
 		room.update(dt,p.position-ORIGIN,scene.winter.calendar.daylight)
+		if inside==BAKERY:
+			if seller.hp==0:scene.city.settle(seller,dt)
+			elif seller.hp<100:scene.city.injury(seller,dt)
 		sync_radio()
 	commands=nearby()
 	var shown=not scene.fight.active and not scene.pad.clean and scene.driving.mode==scene.driving.WALK

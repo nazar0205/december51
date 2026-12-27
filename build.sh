@@ -38,7 +38,7 @@ grep -q "^COMBAT FAILURES 0" out/combat9.log
 if grep -E "SCRIPT ERROR|^ERROR:" out/combat9.log; then exit 1; fi
 godot --headless -s tests/profile_world.gd | tee out/profile.log
 godot --headless --export-release Android out/raw.apk
-apk=out/December51-009.apk
+apk=out/December51-009.1.apk
 if [[ -z "${KEYSTORE:-}" ]]; then
   KEYSTORE=$(mktemp -d)/test.jks
   keytool -genkeypair -keystore "$KEYSTORE" -alias test -storepass android -keypass android -dname CN=December51 -keyalg RSA -validity 10000
@@ -50,4 +50,4 @@ fi
 "$bt/aapt2" dump badging "$apk" >out/badging.log
 grep -Fx "native-code: 'arm64-v8a'" out/badging.log
 if grep -q android.permission.INTERNET out/badging.log; then exit 1; fi
-(cd out && sha256sum December51-009.apk > December51-009.apk.sha256)
+(cd out && sha256sum December51-009.1.apk > December51-009.1.apk.sha256)

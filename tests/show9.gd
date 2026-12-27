@@ -25,7 +25,7 @@ func run():
 	await RenderingServer.frame_post_draw
 	capture("Opening")
 	print("OPEN draw ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," triangles ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
-	if scene.get("fight"):
+	if not "--base91" in args:
 		var c=scene.fight
 		var city=scene.city
 		c.effect.connect(sound)
@@ -35,8 +35,8 @@ func run():
 		scene.add_child(cut)
 		cut.fov=39.
 		var rival=city.walkers[4]
-		var second=city.walkers[1]
-		var shots=[8,21,30,38,46,54,68,87,98,106,135,150,170,195,210]
+		var second=city.walkers[0]
+		var shots=[10,21,30,38,46,54,68,87,98,106,112,123,135,150,170,210]
 		for i in 224:
 			frame=i
 			if i==0:
@@ -47,47 +47,43 @@ func run():
 					if walker!=rival and walker.line==0 and absf(walker.s-15.)<13.:
 						walker.s=-25.-.45*walker.index
 						walker.visual.position=city.point(walker)
-				rival.visual.position=Vector3(6.6,0,14.61)
+				rival.s=14.85
+				rival.sign_dir=1.
+				rival.wait=4.
+				rival.visual.position=city.point(rival)
 				rival.visual.rotation.y=PI
-				c.action("mode")
-				c.enlist(rival,0)
 				cut.current=true
-			if i<73:
-				cut.position=Vector3(3.98+.24*cos(i*.04),1.54,16.45-i*.029)
+			if i<82:
+				cut.position=Vector3(3.98+.24*cos(i*.04),1.54,16.45-i*.019)
 				cut.look_at(Vector3(6.6,1.08,15.25))
-			if i==3:c.action("block")
-			if i==26:c.block=false
-			if i in [28,33,40]:c.action("hit")
-			if i==73:
+			if i in [7,36,41,48,57]:c.action("fist")
+			if i==82:
 				c.reset()
 				c.cam.current=true
 				scene.pad.show()
-				p.position=Vector3(1.95,.01,10.97)
-				p.pivot.rotation=Vector3(-.08,-PI*.5,0)
-				p.model.rotation.y=-PI*.5
-				second.visual.position=Vector3(7.31,0,10.97)
-				second.visual.rotation.y=PI*.5
-				c.action("mode")
-				c.enlist(second,1)
-				c.action("swap")
-			if i==77:c.action("cover")
-			if i==93:
-				c.action("aim")
-				c.focus(second)
-			if i in [106,120]:c.action("hit")
-			if i==128:c.action("load")
-			if i==154:c.action("swap")
-			if i==160:
-				c.action("aim")
-				c.focus(second)
-			if i==169:c.focus(second)
-			if i==170:c.action("hit")
-			if i==184:c.action("load")
-			if i==182:
+				p.position=Vector3(6.28,.01,24.)
+				p.pivot.rotation=Vector3(-.09,0,0)
+				p.model.rotation.y=0.
+				p.velocity=Vector3.ZERO
+				for walker in city.walkers:
+					if walker!=second and walker.hp>0 and walker.line==0:
+						walker.s=-27.-.4*walker.index
+						walker.visual.position=city.point(walker)
+				second.s=18.
+				second.sign_dir=-1.
+				second.wait=2.
+				second.fear=0.
+				second.visual.position=city.point(second)
+				second.visual.rotation.y=PI
+			if i==87:scene.pad.axis=Vector2(0,-.55)
+			if i==109:scene.pad.axis=Vector2.ZERO
+			if i in [96,108,119]:c.action("gun")
+			if i==138:c.action("load")
+			if i==166:
 				scene.pad.hide()
 				cut.current=true
-				cut.position=Vector3(2.28,1.52,9.62)
-				cut.look_at(p.position+Vector3(.24,.96,0))
+				cut.position=second.visual.position+Vector3(-2.51,1.8,2.4)
+				cut.look_at(second.visual.position+Vector3.UP*.5)
 			var save=i in shots
 			if video or save:
 				await RenderingServer.frame_post_draw

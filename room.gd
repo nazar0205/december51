@@ -1,4 +1,6 @@
 extends Node3D
+var merchant_body
+var fallen=false
 var merchant
 var clock=0.
 var lights=[]
@@ -47,7 +49,7 @@ func setup(scene,shop):
 	if shop:
 		solid(Vector3(0,.61,-.72),Vector3(6.96,1.22,1.11))
 		solid(Vector3(0,1.26,-3.35),Vector3(4.,2.52,.71))
-		solid(Vector3(.57,.84,-1.98),Vector3(.66,1.68,.67))
+		merchant_body=solid(Vector3(.57,.84,-1.98),Vector3(.66,1.68,.67))
 		merchant=preload("res://resident.gd").new()
 		add_child(merchant)
 		merchant.outfit(5,scene.street)
@@ -91,6 +93,7 @@ func solid(where,dims):
 	col.shape=BoxShape3D.new()
 	col.shape.size=dims
 	wall.add_child(col)
+	return wall
 
 func lamp(where,radius,power):
 	var bulb=OmniLight3D.new()
@@ -116,6 +119,6 @@ func update(dt,p,day):
 	clock+=dt
 	shadow.position=Vector3(p.x,.048,p.z)
 	for m in window:m.set_shader_parameter("daylight",day)
-	if merchant:
+	if merchant and not fallen:
 		merchant.animate(dt,0.,clampf((p.x-.57)*.32,-.6,.6),clock,3.)
 		merchant.speaking=maxf(0.,merchant.speaking-dt)

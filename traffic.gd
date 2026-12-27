@@ -32,6 +32,7 @@ var cycle_tick=0
 var reversals=0
 var escapes=0
 var manoeuvres:Array[Vehicle]=[]
+var district_cars=[]
 var pedestrians:Array[Vector3]=[]
 const RADIUS=3.8
 const LOCK=acos((1.+LANE/RADIUS)*.5)
@@ -428,6 +429,14 @@ func drive(dt:float):
 				obstacle=true
 				obstruction=minf(obstruction,along)
 				room=minf(room,along-3.85)
+		# Side streets yield until they enter the junction. Once committed,
+		# reserve the whole width until the rear bumper clears the second lane.
+		if absf(c.s)>27. and c.body.visible:
+			for v in district_cars:
+				if not v.body.visible or v.dir.dot(c.dir)!=0.:continue
+				var distance=(v.body.position-c.body.position).dot(c.dir)
+				if distance>0. and distance<19. and absf(v.s)<5.65:
+					room=minf(room,distance-5.3)
 		# Project the private sedan onto the approaching lane, including sideways slides.
 		if private_car!=null and absf(private_car.position.dot(c.dir)-c.s)<34.:
 			var relative=private_car.position-c.body.position

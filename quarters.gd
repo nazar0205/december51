@@ -19,6 +19,7 @@ func setup(scene):
 	city=scene.city
 	clock=scene.winter.calendar
 	shops=town.district.doors
+	city.traffic.district_cars=vans
 	for i in 6:trims.append(coachwork(i))
 	for c in city.traffic.cars:fit(c.mesh,c.index%6,c.material)
 	for i in 12:
@@ -211,10 +212,12 @@ func roll(v,dt):
 			var gap=obstacle.position-pos
 			if gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<3.6:
 				limit=minf(limit,gap.dot(v.dir)-5.9)
-		for c in city.traffic.cars:
-			var gap=c.body.position-pos
-			if gap.length_squared()<225. and gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<9.:
-				limit=minf(limit,gap.dot(v.dir)-5.5)
+		if v.s>=-23. and v.s<=-5.65:
+			for c in city.traffic.cars:
+				if c.dir.dot(v.dir)!=0.:continue
+				var approach=(pos-c.body.position).dot(c.dir)
+				if approach> -5. and approach<16.:
+					limit=minf(limit,-6.8-v.s)
 		for other in vans:
 			if other.dir.dot(v.dir)!=0.:continue
 			var gap=other.body.position-pos
@@ -239,6 +242,7 @@ func _physics_process(dt):
 
 func _exit_tree():
 	for shop in shops:shop.guest=null
+	if is_instance_valid(city):city.traffic.district_cars=[]
 	town=null
 	clock=null
 	city=null

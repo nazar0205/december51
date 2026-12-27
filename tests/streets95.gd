@@ -59,6 +59,29 @@ func run():
 	print("BLOCK ",start," -> ",w.body.position," speed ",worst)
 	check(worst<.1 and idle,"stopped capsule settles to idle before parked car")
 	check(w.sign_dir<0. and w.body.position.z<start.z,"reverse out of blocked sidewalk")
-	scene.free()
+	var d=1e6
+	var samples=0
+	for axis in [-106.,-52.,52.,106.]:
+		scene.player.position=Vector3(axis+6,0,6)
+		for j in 2400:
+			city.traffic.drive(1./30.)
+			for v in q.vans:q.roll(v,1./30.)
+			for a in q.vans:
+				if not a.body.visible:continue
+				for b in city.traffic.cars:
+					if a.dir.dot(b.dir)!=0. or not b.body.visible:continue
+					var gap=a.body.position-b.body.position
+					d=minf(d,maxf(absf(gap.x),absf(gap.z)))
+					samples+=1
+	print("JUNCTION samples=",samples," minimum=",d)
+	check(samples>0 and d>3.34,"secondary traffic yields at main roads")
+	scene.pause_game()
+	city.hush()
+	car.park()
+	for child in scene.sound.get_children():
+		if child is AudioStreamPlayer3D:child.stop()
+	OS.delay_msec(350)
+	scene.queue_free()
+	for i in 5:await process_frame
 	print("STREETS FAILURES ",failures)
 	quit(failures)

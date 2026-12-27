@@ -20,6 +20,7 @@ var gap=INF
 var avoided=0
 var reverse_left=0.
 var pass_end=0.
+var pass_offset=0.
 var damage=0.
 var turn_start:Vector3
 var last_s=0.
@@ -118,6 +119,29 @@ func hazard(q,v):
 		if diff.dot(v.dir)>0. and absf(diff.dot(side))<1.9:limit=minf(limit,diff.dot(v.dir)-4.5)
 	return limit
 
+func passing_offset(q,v):
+	var side=v.dir.cross(UP)
+	var offset=2.92
+	for obstacle in [q.city.player,q.city.private_car]+q.city.traffic.left_cars:
+		if obstacle==null:continue
+		var delta=obstacle.position-v.body.position
+		var longitudinal=delta.dot(v.dir)
+		if longitudinal<0. or longitudinal>12.:continue
+		var across=delta.dot(side)
+		var width=1.86 if obstacle==q.city.player else 2.45+1.4*absf(obstacle.basis.z.dot(side))
+		if absf(across)<width:offset=maxf(offset,width-across)
+	# A car must fit between the obstacle and the opposite kerb.
+	var roads=preload("res://chassis.gd")
+	var street=[0,1,3,4][(index/2)%4]
+	var width=roads.WIDTH_X[street] if v.dir.x==0. else roads.WIDTH_Z[street]
+	if offset>1.48+width*.5-1.11:return 0.
+	for other in q.vans:
+		if other==v:continue
+		var d=other.body.position-v.body.position
+		if absf(d.dot(side))>5. or d.dot(v.dir)< -4. or d.dot(v.dir)>18.:continue
+		if other.ai.mode in ["bypass","turn","merge"] or absf(d.dot(side)+offset)<2.35:return 0.
+	return offset
+
 func clear_opposite(q,v,distance):
 	for group in [q.vans,q.city.traffic.cars]:
 		for car in group:
@@ -141,7 +165,11 @@ func update(q,v,dt,limit,pace):
 		var alpha=minf(PI,angle+dt*1.03)
 		var heading=v.dir.rotated(UP,alpha)
 		var at=turn_start+v.dir*sin(alpha)*1.48-side*1.48*(1.-cos(alpha))
-		if not free_box(q,v,at,Vector3(1.93,1.34,4.87),heading):return
+		if not free_box(q,v,at,Vector3(1.93,1.34,4.87),heading):
+			if angle==0.:
+				mode="drive"
+				retry=now+2.
+			return
 		angle=alpha
 		v.body.position=at
 		v.body.rotation.y=atan2(-heading.x,-heading.z)
@@ -192,6 +220,7 @@ func update(q,v,dt,limit,pace):
 				mode="merge"
 				due=now+20.
 		if mode=="merge":
+			if shift<0. and not clear_opposite(q,v,15.):pace=minf(pace,2.)
 			if free_box(q,v,v.base+v.dir*(v.s-1.),Vector3(2.25,1.32,7.6),v.dir):
 				shift=move_toward(shift,0.,dt*1.2)
 				if shift==0.:mode="drive"
@@ -199,7 +228,8 @@ func update(q,v,dt,limit,pace):
 		hold=hold+dt if limit<.32 and v.speed<.25 else 0.
 		if mode=="drive" and straight and now>retry and hold>PATIENCE[style] and v.incident<=0.:
 			retry=now+2.
-			if clear_opposite(q,v,59.) and free_box(q,v,pos-side*2.9+v.dir*6.,Vector3(2.3,1.42,18.),v.dir):
+			pass_offset=passing_offset(q,v)
+			if pass_offset>0. and clear_opposite(q,v,59.) and free_box(q,v,pos-side*pass_offset+v.dir*6.,Vector3(2.3,1.42,18.),v.dir):
 				mode="bypass"
 				pass_end=v.s+11.
 				avoided+=1
@@ -210,8 +240,12 @@ func update(q,v,dt,limit,pace):
 				return
 		if mode=="bypass":
 			pace=minf(3.9,pace)
-			shift=move_toward(shift,-2.9,dt*1.48)
-			if v.s>=pass_end:mode="merge"
+			shift=move_toward(shift,-pass_offset,dt*1.48)
+			if absf(shift+pass_offset)>.2:limit=0.
+			if v.s>=pass_end or hold>6.:
+				mode="merge"
+				hold=0.
+				retry=now+1.5
 	else:
 		gap=INF
 		if mode!="drive":

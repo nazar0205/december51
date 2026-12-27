@@ -77,6 +77,28 @@ func run():
 		if v.ai.actor and v.ai.mode=="park":parked=true
 		if parked and v.ai.mode=="drive" and v.speed>.4:returned=true
 	check(parked and returned,"parking, visible exit and merge")
+	# A person straddling both nominal lanes previously caused endless braking.
+	v.s=20.
+	v.speed=0.
+	v.ai.due=INF
+	v.ai.retry=0.
+	v.body.position=v.base+v.dir*v.s
+	p.position=Vector3(52.,.01,26.)
+	var oncoming=q.vans[4]
+	check(not v.ai.clear_opposite(q,v,59.),"defer manoeuvre while opposing traffic approaches")
+	oncoming.s=-105.
+	oncoming.body.position=oncoming.base+oncoming.dir*oncoming.s
+	var closest=INF
+	var bypassed=false
+	for i in 800:
+		q.tick+=1
+		q.activity_clock+=1./60.
+		q.roll(v,1./60.)
+		if v.ai.mode=="bypass":bypassed=true
+		closest=minf(closest,v.body.position.distance_to(p.position))
+	print("BYPASS ",v.s," clearance ",closest," mode ",v.ai.mode)
+	check(bypassed and v.s>32. and closest>1.7 and v.ai.mode=="drive","safe bypass of player on centre line")
+	p.position=v.base+v.dir*25.+v.dir.cross(Vector3.UP)*5.
 	v.s=25.
 	v.body.position=v.base+v.dir*v.s
 	v.ai.retry=0.
@@ -84,6 +106,22 @@ func run():
 	v.speed=0.
 	v.ai.update(q,v,1./60.,0.,0.)
 	check(v.ai.actor and v.ai.mode=="inspect","collision inspection")
+	var u=q.vans[9]
+	u.body.show()
+	u.s=24.
+	u.body.position=u.base+u.dir*u.s
+	u.speed=0.
+	var old_direction=u.dir
+	u.ai.mode="reverse"
+	u.ai.reverse_left=2.6
+	var start=u.body.position
+	var backed=0.
+	for i in 340:
+		q.activity_clock+=1./60.
+		u.ai.update(q,u,1./60.,60.,6.)
+		backed=maxf(backed,(start-u.body.position).dot(old_direction))
+	print("REVERSE ",backed," ",u.ai.mode," heading ",u.dir)
+	check(backed>2.5 and u.dir==-old_direction and u.ai.mode=="drive","reverse then turn around on empty street")
 	var t=scene.city.traffic
 	var old=t.cars
 	t.cars=old.slice(0,2)

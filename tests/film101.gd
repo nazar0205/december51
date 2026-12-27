@@ -23,6 +23,8 @@ func run():
 	p.position=Vector3(0.,.01,23.)
 	p.set_physics_process(true)
 	scene.pad.axis=Vector2(0.,-.48)
+	var witness=null
+	var offset=Vector3.ZERO
 	for i in 420:
 		await physics_frame
 		if i<150:
@@ -36,9 +38,24 @@ func run():
 				scene.pad.axis=Vector2.ZERO
 				p.position=Vector3(52,.02,23.)
 			var at=Vector3(52.,.02,23.)
-			cam.position=at+Vector3(-3.1,1.75,4.7)
-			cam.look_at(at+Vector3(3.1,1.05,-2.))
-			if i==201:f.panic(at,18.)
+			if i>=165 and witness==null:
+				var nearest=INF
+				for w in q.walkers:
+					if w.route<0 or w.stride<.1:continue
+					var d=w.visual.position.distance_to(at)
+					if d<nearest:
+						witness=w
+						nearest=d
+				if witness:
+					offset=Vector3(signf(52.-witness.visual.position.x)*2.65,1.55,3.8*signf(witness.axis.z))
+			if witness:
+				at=witness.visual.position
+				cam.position=at+offset
+				cam.look_at(at+Vector3.UP)
+			else:
+				cam.position=at+Vector3(-3.1,1.75,4.7)
+				cam.look_at(at+Vector3(3.1,1.05,-2.))
+			if i==201:f.panic(at+offset,18.)
 		else:
 			if i==285:
 				v.s=24.

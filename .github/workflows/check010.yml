@@ -85,4 +85,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c December51-010.1.apk.sha256
-          gh release create v0.0.10.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "December '51 · 010.1 — Advanced City AI" --prerelease --notes "Android ARM64. Тестовая подпись. Городские маршруты, поведение водителей и обновлённый Артур. SHA $GITHUB_SHA" December51-010.1.apk December51-010.1.apk.sha256 Ashford-010.1.mp4 Arthur.png Residents.png Driver.png advanced.log bench101.log
+          gh release create v0.0.10.1-r2 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "December '51 · 010.1 — Advanced City AI (r2)" --prerelease --notes "Android ARM64. Тестовая подпись. Городские маршруты, поведение водителей и обновлённый Артур. SHA $GITHUB_SHA" December51-010.1.apk December51-010.1.apk.sha256 Ashford-010.1.mp4 Arthur.png Residents.png Driver.png advanced.log bench101.log

@@ -22,6 +22,8 @@ var anchors=[Vector3.ZERO,Vector3.ZERO]
 var normals=[Vector3.UP,Vector3.UP]
 var contact_point=Vector3.ZERO
 var contact_side=-1
+var pelvis_height=.95
+var pelvis_rate=0.
 var last_speed=0.
 var inertia=0.
 var cold=0.
@@ -87,9 +89,9 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 	sk.set_bone_pose_position(chest,rib+Vector3.UP*(.004*breath+.007*cold))
 	var pose=sk.get_bone_pose_position(hips)
 	rotate(hips,Vector3(0.,-.073*yaw_lag,.025*pivot_weight*cos(pivot_phase)))
-	pose.x+=.018*moving*sin(TAU*cycle+.27)+.022*pivot_weight*cos(pivot_phase)
+	pose.x+=.022*pivot_weight*cos(pivot_phase)
 	pose.x+=.011*quiet*sin(.92*clock)
-	var stance=lerpf(.455,.332,smoothstep(1.35,3.,speed))
+	var stance=lerpf(.415,.317,smoothstep(1.35,3.,speed))
 	stance=lerpf(stance,.224,run)-.043*sprint
 	var extent=stride*stance*moving
 	goals.clear()
@@ -98,7 +100,8 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 	var inv=xf.affine_inverse()
 	var space=sk.get_world_3d().direct_space_state
 	var base_height=.95-moving*(.04+.027*run)
-	pose.y=base_height-moving*(.021+.006*run)*cos(TAU*2.*(cycle+.06*(1.-run)))-.016*pivot_weight
+	var procedural_y=base_height-moving*(.021+.006*run)*cos(TAU*2.*(cycle+.06*(1.-run)))-.016*pivot_weight
+	pose.y=lerpf(procedural_y,pose.y,moving*.42)
 	for i in 2:
 		var ids=legs[i]
 		var side=1.-2.*i
@@ -114,7 +117,11 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 		z+=roll_distance*signf(swing-.5)
 		var pivot=pivot_weight
 		var x=side*(.113-.025*moving+.032*lift*lift*moving)
-		var step_up=(.14+.121*run+.032*sprint)*moving*arc
+		# Retain the planted solver and terrain probes. Follow the authored ankle in recovery.
+		var recovery_pose=sk.get_bone_global_pose(ids[2])
+		var recovery_mix=.72*moving*smoothstep(.04,.31,swing)*(1.-smoothstep(.72,.97,swing))
+		var step_up=lerpf((.14+.121*run+.032*sprint)*moving*arc,maxf(0.,recovery_pose.origin.y-.09),recovery_mix*.76)
+		z=lerpf(z,recovery_pose.origin.z,recovery_mix*.53)
 		step_up+=.064*pivot*maxf(0.,side*sin(pivot_phase))
 		z+=side*.102*yaw_lag*quiet*cos(pivot_phase)
 		var target=xf*Vector3(x,0,z)
@@ -133,6 +140,7 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 			normal=floor_hit.normal
 		normals[i]=normals[i].lerp(normal,1.-exp(-30.*dt)).normalized()
 		var pitch=moving*arc*(.21+.41*run)*(.54+cos(PI*swing))
+		pitch=lerpf(pitch,recovery_pose.basis.get_euler().x,recovery_mix*.64)
 		# Use the cross product explicitly. At ramp seams the normal can
 		# be almost vertical, making the shortest-arc quaternion ill-conditioned.
 		var local_up=(inv.basis*normals[i]).normalized()
@@ -147,13 +155,22 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 		bases.append(basis)
 		var offset=sk.get_bone_global_pose(ids[0]).origin-sk.get_bone_pose_position(hips)
 		var horizontal=(pose+offset-goal).slide(Vector3.UP).length_squared()
-		pose.y=minf(pose.y,goal.y-offset.y+sqrt(maxf(.45,.862*.862-horizontal)))
+		var ceiling=goal.y-offset.y+sqrt(maxf(.45,.862*.862-horizontal))
+		pose.y=minf(pose.y,ceiling)-.012*pow(maxf(0.,1.-absf(ceiling-pose.y)/.048),2)
 		if hit and grounded and i==int(cycle>=.5) and speed>.12:
 			contact_side=i
 			contact_point=target+xf.basis*basis.z*.068
 		rotate(ids[4],Vector3(-.05*cold-.04*sprint,0,side*(.021*breath+.017*tremor)))
 		rotate(ids[5],Vector3(-.29*cold-.16*sprint,0,0))
 		rotate(ids[6],Vector3(-.045*run,.06*side*yaw_lag,.021*tremor))
+	# Critically damp the shared pelvis target, avoiding a snap as support switches.
+	var omega=34.
+	var decay=exp(-omega*dt)
+	var error=pelvis_height-pose.y
+	var change=(pelvis_rate+omega*error)*dt
+	pelvis_height=pose.y+(error+change)*decay
+	pelvis_rate=(pelvis_rate-omega*change)*decay
+	pose.y=pelvis_height
 	sk.set_bone_pose_position(hips,pose)
 	for i in 2:
 		var ids=legs[i]
@@ -163,5 +180,5 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 		var desired=clampf(-goals[i].z*.97+.11*run-.09*inertia,-.61,.62)
 		hem_rate[i]+=dt*(210.*(desired-hem[i])-23.*hem_rate[i])
 		hem[i]=clampf(hem[i]+dt*hem_rate[i],-.66,.66)
-		var follow=.63*desired+.37*hem[i]
+		var follow=lerpf(.63*desired+.37*hem[i],sk.get_bone_pose_rotation(ids[3]).get_euler().x,moving*.48)
 		sk.set_bone_pose_rotation(ids[3],Quaternion.from_euler(Vector3(follow,-.13*yaw_lag,.036*side*moving-.075*lean)))

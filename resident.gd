@@ -8,6 +8,8 @@ const MODELS=[
 	preload("res://hero/Resident3.glb"),
 	preload("res://hero/Resident4.glb")
 ]
+const Stride = preload("res://stride.gd")
+var gait_ids=PackedInt32Array()
 var variant=0
 var female=false
 var speaking=0.
@@ -32,6 +34,7 @@ func outfit(i,street):
 	actor.scale=Vector3(height*build,height,height*lerpf(1.,build,.65))
 	sk=actor.find_children("*","Skeleton3D",true,false)[0]
 	for k in sk.get_bone_count():bones[sk.get_bone_name(k)]=k
+	for joint in Stride.Keys.JOINTS:gait_ids.append(bones[joint])
 	var mesh=sk.get_child(0)
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://resident.gdshader")
@@ -54,36 +57,27 @@ func pose(bone,x,y=0.,z=0.):
 
 func animate(dt,speed,look,clock,distance):
 	var sprint=smoothstep(1.7,3.8,speed)
-	phase=fposmod(phase+dt*speed/((1.37+.68*sprint)*height),1.)
+	var step=lerpf(Stride.STEP_WALK[variant+1],Stride.STEP_RUN[variant+1],sprint)
+	phase=fposmod(phase+dt*speed/(2.*step*height),1.)
 	weight=lerpf(weight,minf(1.,speed),1.-exp(-12.*dt))
 	gaze=lerpf(gaze,look,1.-exp(-7.*dt))
 	if not visible or clock<next_pose:return
 	next_pose=clock+(.16 if distance>31 else (.10 if distance>19 else (.04 if distance>9 else 0.)))
-	var wave=cos(TAU*phase)*weight
+	Stride.pedestrian(sk,gait_ids,variant,phase,sprint,weight)
 	var talk=clampf(speaking,0.,1.)*(1.-fear)
 	var shiver=cold*(.025+.015*sin(clock*16.))
 	var gesture=sin(clock*4.5+variant)
-	var rise=.955-weight*(.045+.019*cos(2.*TAU*phase))
-	sk.set_bone_pose_position(bones.Hips,Vector3(.019*sin(TAU*phase)*weight,rise,0))
-	pose("Hips",0,-wave*.09,.03*weight*sin(TAU*phase))
-	pose("Chest",.045+.023*weight+.21*sprint+shiver,.19*wave+.2*gaze+.08*talk*gesture,.025*wave)
-	pose("Head",-.04+.034*sin(2.*clock+TAU*phase)+.074*talk*sin(clock*5.)+.08*cold,gaze-.09*wave+.06*talk*gesture)
+	overlay("Chest",shiver,.2*gaze+.08*talk*gesture)
+	overlay("Head",.034*sin(2.*clock+TAU*phase)+.074*talk*sin(clock*5.)+.08*cold,gaze+.06*talk*gesture)
 	for side in ["L","R"]:
 		var d=1. if side=="L" else -1.
-		var u=fposmod(phase+(.5 if d<0 else 0.),1.)
-		var t=maxf(0.,2.*u-1.)
-		var reach=(.5-2.*u if u<.5 else smoothstep(0.,1.,t)-.5)*(.685+.21*sprint)*weight
-		var lift=sin(t*PI)*weight
-		var leg=rise-.09-(.115+.176*sprint)*lift
-		var knee=2.*acos(clampf(Vector2(leg,reach).length()/.864,0.,1.))
-		var thigh=-atan2(reach,leg)-knee*.48
-		pose("Thigh"+side,thigh)
-		pose("Shin"+side,knee)
-		pose("Foot"+side,-thigh-knee+.21*lift)
 		var signal_strength=talk*(.5+.5*gesture*d)
-		pose("Arm"+side,.11+(.35+.42*sprint)*wave*d-.31*signal_strength-.46*fear,0,(.082+.17*signal_strength+.26*fear)*d)
-		pose("Elbow"+side,-.23-.13*weight-.74*signal_strength-.57*fear-.42*sprint-.21*cold)
-		pose("Tail"+side,thigh*.56+knee*.21,0,.025*d)
+		overlay("Arm"+side,-.31*signal_strength-.46*fear,0,(.082*(1.-weight)+.17*signal_strength+.26*fear)*d)
+		overlay("Elbow"+side,-.23*(1.-weight)-.74*signal_strength-.57*fear-.21*cold)
+
+func overlay(joint,x,y=0.,z=0.):
+	var id=bones[joint]
+	sk.set_bone_pose_rotation(id,sk.get_bone_pose_rotation(id)*Quaternion.from_euler(Vector3(x,y,z)))
 
 func fall_pose(amount,fall,direction):
 	# Lower the pelvis as the torso rolls; keep the contact shadow on the street.

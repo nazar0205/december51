@@ -15,6 +15,7 @@ const SLOTS=["Oxide","Nickel","Rubber","Leather","Ivory","Tail","Snow","Rider"]
 var glass_mesh=ImmediateMesh.new()
 var factory_glass=ShaderMaterial.new()
 var fleet=[]
+var district=[]
 var exclude:Array[RID]=[]
 var hulls={}
 var opaque
@@ -27,6 +28,8 @@ class CarState:
 	var coating
 	var driver
 	var lane
+	var wear=0.
+	var engine_fx
 	var holes=0
 	var flats=0
 	var shapes=[]
@@ -139,7 +142,7 @@ func trace(start,end):
 	var limit=delta.length()
 	if limit<.001:return best
 	var line=delta/limit
-	for car in fleet:
+	for car in fleet+district:
 		var node=car.node
 		if not node.is_visible_in_tree():continue
 		var offset=node.global_position-start
@@ -191,4 +194,17 @@ func impact(hit):
 			car.coating.set_shader_parameter("flats",car.flats)
 			if car.lane:car.lane.cruise=minf(car.lane.cruise,2.4)
 		return "tyre"
+	if not car.driver:dent(car,.19)
 	return ""
+
+func dent(car,amount):
+	if car.driver:return
+	car.wear=minf(1.,car.wear+amount)
+	car.coating.set_shader_parameter("wear",car.wear)
+	if car.wear>=.7 and not car.engine_fx:
+		car.engine_fx=preload("res://carfire98.gd").new()
+		car.node.add_child(car.engine_fx)
+		car.engine_fx.setup()
+	if car.lane:
+		car.lane.alarm=2.1
+		if car.wear>=.94:car.lane.cruise=0.

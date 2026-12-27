@@ -102,7 +102,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     009.8"
+	sub.text="ЭШФОРД     /     БОЙ И ФИЗИКА     •     009.9"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -120,6 +120,10 @@ func _ready():
 	fight.setup(self)
 	add_child(events)
 	events.setup(self)
+	var activities=preload("res://sidewalk99.gd").new()
+	activities.process_mode=Node.PROCESS_MODE_PAUSABLE
+	add_child(activities)
+	activities.setup(self)
 	pause_game()
 
 func cycle(key):
@@ -155,6 +159,8 @@ func apply():
 	env.glow_enabled=quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
 	env.glow_intensity=.32
 	env.glow_bloom=.035
+	winter.sun.shadow_bias=.07
+	winter.sun.shadow_normal_bias=1.3
 	winter.sun.shadow_enabled=setting("Тени")==1
 	winter.snow.amount=[300,510,720,980][setting("Качество")] if setting("Снег")==2 else [180,300,410,510][setting("Качество")]
 	winter.flakes_enabled=setting("Снег")>0

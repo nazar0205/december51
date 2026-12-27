@@ -39,7 +39,7 @@ func start(root,impulse,brace=false):
 		velocity.append(impulse*carry+Vector3.UP*.92*carry)
 	before=points.duplicate()
 	if active:stance=points.duplicate()
-	query.collision_mask=1
+	query.collision_mask=1|32
 	pairs.clear()
 	lengths.clear()
 	limit.clear()
@@ -78,7 +78,9 @@ func advance(dt):
 			query.from=before[i]
 			query.to=points[i]+v.normalized()*RADII[i]
 			var contact=space.intersect_ray(query)
-			if not contact.is_empty() and absf(contact.normal.y)<.8:
+			if not contact.is_empty() and contact.collider.has_method("burst") and v.length_squared()>7. and contact.collider.get("kind") in ["crate","barrel","bench","fence"]:
+				contact.collider.burst(v)
+			if not contact.is_empty() and (absf(contact.normal.y)<.8 or contact.position.y>.024):
 				points[i]=contact.position+contact.normal*RADII[i]
 	for it in 5:
 		for k in pairs.size():

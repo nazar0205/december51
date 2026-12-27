@@ -150,6 +150,7 @@ func claim(c):
 	var slot=street.parking.back()
 	slot.state.node.transform=origin
 	slot.state.coating.set_shader_parameter("paint",c.material.get_shader_parameter("paint"))
+	slot.damage=old_state.wear
 	slot.state.holes=old_state.holes
 	slot.state.flats=old_state.flats
 	c.body.queue_free()
@@ -214,7 +215,13 @@ func take(slot):
 	var weather=car.dynamics.storm
 	car.dynamics=preload("res://chassis.gd").new()
 	car.dynamics.index_lanes(scene.street.district.paths)
-	car.dynamics.damage=slot.damage
+	car.dynamics.damage=maxf(slot.damage,state.wear)
+	state.wear=0.
+	if state.engine_fx:
+		state.engine_fx.queue_free()
+		state.engine_fx=null
+	state.coating.set_shader_parameter("wear",0.)
+	if damage>0.:scene.street.garage.dent(state,damage)
 	car.dynamics.engine_factor=[1.,.84,1.18][car.model_type]
 	car.dynamics.grip_factor=[1.,.94,1.05][car.model_type]
 	car.dynamics.storm=weather

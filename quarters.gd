@@ -9,6 +9,9 @@ var clock
 var city
 var trims=[]
 var tick=0
+var routes=[]
+var previous_zone=Vector3.INF
+var walkers=[]
 var visits=0
 const UP=Vector3.UP
 const R=Vector3.RIGHT
@@ -16,7 +19,9 @@ const B=Vector3.BACK
 
 func setup(scene):
 	town=scene.street
+	scene.driving.car.collision_alert.connect(crash)
 	city=scene.city
+	build_routes()
 	clock=scene.winter.calendar
 	shops=town.district.doors
 	city.traffic.district_cars=vans
@@ -64,15 +69,13 @@ func setup(scene):
 			model.material_override=mat
 			body.add_child(model)
 			fit(model,k,mat)
-			var glass=MeshInstance3D.new()
-			glass.mesh=town.garage.glass_mesh
-			glass.material_override=town.garage.factory_glass
-			glass.cast_shadow=0
-			body.add_child(glass)
+			var state=town.garage.register(model,body,mat)
+			town.garage.fleet.erase(state)
+			town.garage.district.append(state)
 			town.shade(UP*.021,2.95,6.12).reparent(body,false)
 			var start=fposmod(i*67.+side*49.,258.)-129.
 			body.position=base+dir*start
-			vans.append({"body":body,"base":base,"dir":dir,"s":start,"speed":0.,"mat":mat})
+			vans.append({"state":state,"incident":0.,"body":body,"base":base,"dir":dir,"s":start,"speed":0.,"mat":mat})
 
 func fit(parent,k,mat):
 	var trim=MeshInstance3D.new()
@@ -204,7 +207,10 @@ func roll(v,dt):
 	if near!=v.body.visible:
 		v.body.visible=near
 		v.body.collision_layer=4 if near else 0
-	var pace=6.2-city.storm*1.9
+	v.incident=maxf(0.,v.incident-dt)
+	var pace=(6.2-city.storm*1.9)*(1.-v.state.wear*.65)
+	if v.state.flats:pace=minf(2.2,pace)
+	if v.incident>0. or v.state.wear>=.94:pace=0.
 	var limit=145.-v.s
 	if near:
 		for obstacle in [city.player,city.private_car]:
@@ -239,10 +245,19 @@ func roll(v,dt):
 
 func _physics_process(dt):
 	tick+=1
-	if tick%15==1:assign()
+	if tick%15==1:
+		assign()
+		distribute()
+	for w in walkers:
+		if w.route>=0:patrol(w,dt)
+	for state in town.garage.district+town.garage.fleet:
+		if state.engine_fx and state.engine_fx.tick(dt,state.wear,state.node.is_visible_in_tree() and state.node.global_position.distance_squared_to(city.player.position)<900.):
+			state.coating.set_shader_parameter("paint",Color("292725"))
+			get_parent().fight.panic(state.node.global_position,14.)
 	for a in locals:
 		if a.id>=0:visit(a,dt)
 	for v in vans:roll(v,dt)
+	incidents(dt)
 
 func _exit_tree():
 	for shop in shops:shop.guest=null
@@ -250,3 +265,161 @@ func _exit_tree():
 	town=null
 	clock=null
 	city=null
+
+# Short sidewalk segments between intersections, valid around the clock.
+func build_routes():
+	var roads=preload("res://chassis.gd")
+	var cuts=[-146.,-106.,-52.,0.,52.,106.,146.]
+	for axis in 2:
+		var along=B if axis==0 else R
+		var across=R if axis==0 else B
+		for i in 5:
+			var width=roads.WIDTH_X[i] if axis==0 else roads.WIDTH_Z[i]
+			for j in 6:
+				if i==2 and j in [2,3]:continue
+				for sign_side in [-1,1]:
+					var center=across*(roads.SPINES[i]+sign_side*(width*.5+1.36))
+					routes.append([center+along*(cuts[j]+8.),center+along*(cuts[j+1]-8.)])
+	for i in 16:
+		var w=preload("res://living.gd").Walker.new()
+		w.index=32+i
+		w.style=i%4
+		w.body=CharacterBody3D.new()
+		w.body.collision_layer=0
+		w.body.collision_mask=13
+		w.body.motion_mode=CharacterBody3D.MOTION_MODE_FLOATING
+		var c=CollisionShape3D.new()
+		c.shape=CapsuleShape3D.new()
+		c.shape.height=1.65
+		c.shape.radius=.29
+		c.position.y=.9
+		w.body.add_child(c)
+		add_child(w.body)
+		w.visual=preload("res://resident.gd").new()
+		add_child(w.visual)
+		w.visual.outfit(w.index,town)
+		w.visual.hide()
+		walkers.append(w)
+	city.extras=walkers
+
+func distribute():
+	if city.player.position.distance_squared_to(previous_zone)<9.:return
+	previous_zone=city.player.position
+	var here=city.player.position
+	var taken={}
+	for w in walkers:
+		if w.route<0:continue
+		if w.visual.position.distance_squared_to(here)>(city.radius+14.)**2 and not w.engaged and not w.rig:
+			w.visual.hide()
+			w.route=-1
+		else:taken[w.route]=true
+	var near=[]
+	for i in routes.size():
+		var pair=routes[i]
+		var distance=Geometry3D.get_closest_point_to_segment(here,pair[0],pair[1]).distance_squared_to(here)
+		if distance<city.radius**2:near.append([distance,i])
+	near.sort_custom(func(a,b):return a[0]<b[0])
+	for n in near:
+		for slot in 3:
+			var id=n[1]*3+slot
+			if taken.has(id):continue
+			var pair=routes[n[1]]
+			var pos=pair[0].lerp(pair[1],[.18,.52,.84][slot])
+			if pos.distance_squared_to(here)>city.radius**2 or pos.distance_squared_to(here)<3.:continue
+			var q=PhysicsShapeQueryParameters3D.new()
+			q.shape=walkers[0].body.get_child(0).shape
+			q.collision_mask=13
+			q.transform=Transform3D(Basis.IDENTITY,pos+UP*.9)
+			if not get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():continue
+			var w=null
+			for candidate in walkers:
+				if candidate.route<0:
+					w=candidate
+					break
+			if not w:return
+			w.route=id
+			w.axis=(pair[1]-pair[0]).normalized()
+			w.lateral=w.axis.cross(UP)
+			w.sign_dir=1. if slot%2==0 else -1.
+			w.hp=100
+			w.death=0.
+			w.recovery=0.
+			w.wound=0.
+			w.fear=0.
+			w.memory_until=0.
+			w.stalled=0.
+			w.visual.position=pos
+			w.body.position=pos
+			w.visual.show()
+
+func patrol(w,dt):
+	if w.hp<=0:
+		city.settle(w,dt)
+		return
+	if w.recovery>0.:
+		city.recover(w,dt)
+		return
+	if w.engaged:return
+	var pair=routes[w.route/3]
+	var pos=w.visual.position
+	var dist=pos.distance_to(city.player.position)
+	w.fear=maxf(0.,w.fear-dt)
+	if dist<3. and city.time<w.memory_until:w.fear=1.
+	if w.fear>0. and dist<6.:
+		w.sign_dir=1. if (pos-city.player.position).dot(w.axis)>0 else -1.
+	var goal=pair[1 if w.sign_dir>0 else 0]
+	if pos.distance_squared_to(goal)<.25 or w.stalled>1.:
+		w.sign_dir=-w.sign_dir
+		w.stalled=0.
+		return
+	var dir=(goal-pos).normalized()
+	var pace=2.95 if w.fear>0 else 1.06+.11*w.style
+	if dist<.94 and dir.dot(city.player.position-pos)>0.:pace=0.
+	for other in walkers:
+		if other==w or other.route<0:continue
+		var delta=other.visual.position-pos
+		if delta.length_squared()<1.6 and delta.dot(dir)>.05:dir=(dir+dir.cross(UP)*.85).normalized()
+	var step=city.sweep(w,dir*dt*pace)
+	w.stride=step.length()/dt
+	w.stalled=w.stalled+dt if w.stride<.1 else 0.
+	w.visual.rotation.y=rotate_toward(w.visual.rotation.y,atan2(-dir.x,-dir.z),dt*5.)
+	w.visual.fear=minf(1.,w.fear)
+	w.visual.animate(dt,w.stride,0.,city.time,dist)
+	if w.hp<100:city.injury(w,dt)
+
+func crash(body,severity):
+	for v in vans:
+		if v.body==body:
+			v.incident=3.
+			town.garage.dent(v.state,severity*.085)
+			return
+	for state in town.garage.fleet:
+		if state.lane and state.lane.body==body:
+			town.garage.dent(state,severity*.085)
+			return
+	for slot in town.parking:
+		if slot.hull==body:
+			town.garage.dent(slot.state,severity*.085)
+			return
+
+# A side impact requires physical contact, not just concurrent reservations.
+var cooldown99=0.
+var collisions99=0
+func incidents(dt):
+	cooldown99=maxf(0.,cooldown99-dt)
+	if cooldown99>0.:return
+	for a in vans:
+		if not a.body.visible or a.speed<2.5:continue
+		for b in vans:
+			if not b.body.visible or b.dir.dot(a.dir)!=0.:continue
+			var gap=b.body.position-a.body.position
+			if absf(gap.x)>3.31 or absf(gap.z)>3.31:continue
+			if gap.dot(a.dir*a.speed-b.dir*b.speed)<=0.:continue
+			for v in [a,b]:
+				town.garage.dent(v.state,.37)
+				v.incident=4.
+				v.speed=0.
+			get_parent().fight.panic(a.body.position,12.)
+			collisions99+=1
+			cooldown99=9.
+			return

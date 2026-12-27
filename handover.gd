@@ -11,6 +11,7 @@ var reach_error=0.
 var hand_samples=0
 var previous=0.
 var resistance=0.
+var struggle=0.
 
 func setup(d,index):
 	process_mode=Node.PROCESS_MODE_PAUSABLE
@@ -67,6 +68,8 @@ func play(d,t,dt):
 	var clear=smoothstep(1.47,2.21,t)
 	var effort=sin(PI*smoothstep(.73,1.43,t))
 	var door=car.shell.get_node("DoorL")
+	struggle=resistance*sin(PI*smoothstep(.45,1.06,t))
+	opening*=1.-.21*struggle
 	door.rotation.y=-1.18*opening-.055*flinch+.05*clear
 	car.glazing.tint.set_shader_parameter("doors",Vector2(door.rotation.y,0))
 	pose(t)
@@ -89,6 +92,7 @@ func play(d,t,dt):
 		var bone=rider.bones.ArmL if i==0 else rider.bones.ArmR
 		var shoulder=rider.sk.to_global(rider.sk.get_bone_global_pose(bone).origin)
 		var socket=shoulder.lerp(rider.sk.to_global(rider.sk.get_bone_global_pose(rider.bones.Chest).origin),.23)
+		if i==0 and struggle>.12:rider.pose("ArmL",-.92-.65*struggle,0,.32)
 		var weight=grip
 		if i==1:
 			weight=maxf(weight,smoothstep(.01,.17,t)*(1.-smoothstep(.59,.87,t)))

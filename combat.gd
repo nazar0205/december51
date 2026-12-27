@@ -11,6 +11,12 @@ var cam
 var panel
 var buttons={}
 var fingers={}
+var moves={}
+var effects=preload("res://impact99.gd").new()
+var counter=0.
+var grapple=0.
+var grabbed
+var recoil_stack=0.
 var keys={KEY_Q:"swap",KEY_R:"load",KEY_SPACE:"fist",KEY_X:"block",KEY_C:"cover",KEY_ALT:"dodge",KEY_Z:"aim",KEY_J:"gun"}
 var idle=0.
 var last_victim
@@ -79,6 +85,12 @@ func setup(scene):
 	button("gun","Пистолет",319,107)
 	button("load","Зарядить",487,107)
 	button("fist","Кулак",319,202)
+	add_child(effects)
+	for spec in [["block","Блок",490,202],["dodge","Уклон",660,202],["grab","Захват",660,107]]:
+		button(spec[0],spec[1],spec[2],spec[3])
+		moves[spec[0]]=buttons[spec[0]]
+		buttons.erase(spec[0])
+		moves[spec[0]].hide()
 	for i in 4:
 		var g=Sidearm.new()
 		add_child(g)
@@ -242,6 +254,11 @@ func route(e):
 		fingers.erase(finger)
 		return true
 	if not panel.visible or not allowed():return false
+	for id in moves:
+		if moves[id].visible and moves[id].get_global_rect().has_point(e.position):
+			fingers[finger]=id
+			action(id)
+			return true
 	for id in buttons:
 		if buttons[id].visible and buttons[id].get_global_rect().has_point(e.position):
 			fingers[finger]=id
@@ -256,6 +273,10 @@ func cancel_input():
 	queued=false
 
 func reset():
+	grapple=0.
+	grabbed=null
+	counter=0.
+	for b in moves.values():b.hide()
 	if down>0.:hp=100
 	down=0.
 	flinch=0.
@@ -294,7 +315,19 @@ func action(id):
 		grip.close(p.skeleton)
 		blend=0.
 	idle=2.1
+	if grapple>0.:return
 	if trigger>0.:return
+	if id=="grab":
+		for f in foes:
+			if not f.ranged and f.w.visual.position.distance_to(p.position)<1.65 and not ray(p.position+W,f.w.visual.position+W):
+				grabbed=f.w
+				grapple=.58
+				f.stun=.38
+				f.clock=1.2
+				block=false
+				tell("Захват")
+				break
+		return
 	if id=="cover":cover()
 	if loading>0. or dodge>0.:return
 	if id in ["hit","fist"] and punch>0.:
@@ -387,7 +420,7 @@ func cover():
 	refresh()
 
 func panic(pos,radius):
-	for w in city.walkers:
+	for w in city.walkers+city.extras:
 		if w.hp==0 or w.engaged or w.recovery>0. or w.visual.position.distance_squared_to(pos)>radius*radius:continue
 		w.danger=pos
 		w.memory_until=city.time+22.
@@ -404,7 +437,7 @@ func panic(pos,radius):
 
 func targets():
 	if world.life.inside:return [world.life.seller]
-	return city.walkers
+	return city.walkers+city.extras
 
 func assist():
 	# Do not pull a carefully placed wheel or window shot onto a bystander.
@@ -446,6 +479,14 @@ func fire():
 	var eye=cam.project_ray_origin(get_viewport().get_visible_rect().size*.5)
 	var end=eye+line*57.
 	var wall=bullet_wall(eye,end)
+	var through=null
+	if wall and wall.collider.get("kind")=="crate":
+		through=wall.collider
+		var q=PhysicsRayQueryParameters3D.create(wall.position+line*.01,end,13|128)
+		var skip=world.street.garage.exclude.duplicate()
+		skip.append(through.get_rid())
+		q.exclude=skip
+		wall=get_world_3d().direct_space_state.intersect_ray(q)
 	if wall:end=wall.position
 	var target=null
 	var best=eye.distance_to(end)
@@ -473,6 +514,13 @@ func fire():
 			target=null
 			end=vehicle.position
 	var barrier=bullet_wall(muzzle,end)
+	if through and barrier and barrier.collider==through:
+		through.burst(line)
+		var q=PhysicsRayQueryParameters3D.create(muzzle,end,13|128)
+		var skip=world.street.garage.exclude.duplicate()
+		skip.append(through.get_rid())
+		q.exclude=skip
+		barrier=get_world_3d().direct_space_state.intersect_ray(q)
 	if barrier:
 		target=null
 		vehicle={}
@@ -486,6 +534,7 @@ func fire():
 	if vehicle:
 		var kind=fleet.impact(vehicle)
 		if vehicle.car.driver and kind=="":vehicle.car.driver.dynamics.damage=minf(1.,vehicle.car.driver.dynamics.damage+.085)
+		if kind=="":effects.mark(vehicle.car.node,vehicle.position,-line,true)
 		if kind=="glass":
 			shards.global_position=vehicle.position
 			shards.direction=line+W*.52
@@ -499,6 +548,8 @@ func fire():
 			reticle=.17
 	if not vehicle and target==null and not world.life.inside:
 		var hit=barrier if barrier else wall
+		if hit and hit.position.distance_to(end)<.04 and not hit.collider.has_method("shatter"):
+			effects.mark(hit.collider,hit.position,hit.normal,hit.collider.has_method("burst") and not hit.collider.water)
 		if hit and hit.collider.has_method("shatter") and hit.position.distance_to(end)<.04:
 			hit.collider.shatter()
 			shards.global_position=hit.position
@@ -519,10 +570,15 @@ func fire():
 	cooldown=.27 if weapon==1 else .49
 	recoil=1.
 	guns[weapon-1].timer=.097
-	p.pending.y-=7. if weapon==1 else 12.
+	recoil_stack=minf(2.4,recoil_stack+.65)
+	p.pending.y-=(7. if weapon==1 else 12.)*(1.+recoil_stack*.15)
+	p.pending.x+=sin(shots*2.39)*recoil_stack*2.8
 	sound(weapon,p.position)
 	panic(p.position,23.)
-	if target!=null:damage(target,49 if weapon==1 else 74,true)
+	if target!=null:
+		var y=end.y-target.visual.global_position.y
+		target.zone="leg" if y<.84 else ("head" if y>1.48 else "body")
+		damage(target,49 if weapon==1 else 74,true)
 	refresh()
 
 func jab():
@@ -540,14 +596,20 @@ func strike():
 	var best=1.35
 	var target=null
 	for w in targets():
-		if w.hp<=0 or w.recovery>0.:continue
+		if w.hp<=0 or w.recovery>0. or (w.route<0 and w.index>=32):continue
 		var diff=w.visual.global_position-p.position
 		if diff.length()<best and diff.normalized().dot(-p.model.basis.z)>.47 and not ray(p.position+W,w.visual.global_position+W):
 			target=w
 			best=diff.length()
 	panic(p.position,9.)
 	if target!=null:
-		damage(target,[0,24,32,55][combo])
+		if counter>0.:
+			for f in foes:
+				if f.w==target:f.stun=.31
+			damage(target,43)
+			counter=0.
+			tell("Контрудар")
+		else:damage(target,[0,24,32,55][combo])
 		sound(0,target.visual.position)
 
 func damage(w,amount,shot=false):
@@ -693,7 +755,7 @@ func enemy(f,dt):
 	var actor=w.visual
 	var pos=actor.position
 	var gap=p.position.distance_to(pos)
-	if gap>32. or w.recovery>0. or maxf(absf(pos.x),absf(pos.z))>city.END:
+	if gap>32. or w.recovery>0. or (w.route<0 and maxf(absf(pos.x),absf(pos.z))>city.END):
 		release(f)
 		foes.erase(f)
 		refresh()
@@ -721,7 +783,7 @@ func enemy(f,dt):
 		var dest=p.position+W*(1.23-crouch*.62)+peek*lean
 		if not ray(eye,dest):
 			f.kick=1.
-			f.clock=2.76 if f.ranged else 1.18+.09*(w.index%5)
+			f.clock=2.76 if f.ranged else [1.32,1.12,.96,1.52][w.style]+.03*(w.index%3)
 			f.energy-=.26
 			attacks+=1
 			f.swings+=1
@@ -769,7 +831,8 @@ func hurt(dir,ranged,power=2):
 		tell("Уклонение")
 		return
 	if block and not ranged and dir.dot(p.model.basis.z)>.23:
-		tell("Блок")
+		counter=.64
+		tell("Блок • Ответьте ударом")
 		return
 	hp=maxi(0,hp-(16 if ranged else 9+power))
 	flinch=1.
@@ -784,6 +847,21 @@ func hurt(dir,ranged,power=2):
 		cancel_input()
 
 func _physics_process(dt):
+	recoil_stack=maxf(0.,recoil_stack-dt*1.35)
+	counter=maxf(0.,counter-dt)
+	for b in moves.values():b.visible=active and weapon==0 and not world.life.inside and down<=0. and allowed() and not world.pad.clean
+	if grapple>0.:
+		grapple=maxf(0.,grapple-dt)
+		if not grabbed or not grabbed.engaged or grabbed.recovery>0. or down>0.:grapple=0.
+		elif grapple<=0.:
+			grabbed.recovery=2.45
+			grabbed.fall=.6
+			grabbed.impulse=(grabbed.visual.position-p.position).normalized()*4.6
+			grabbed.push=1.
+			sound(0,grabbed.visual.position)
+		else:
+			var dir=(grabbed.visual.position-p.position).normalized()
+			city.sweep(grabbed,dir*dt*(2.5 if grapple<.19 else -.38))
 	if foes.is_empty() and down<=0. and hp<100 and Engine.get_physics_frames()%12==0:hp+=1
 	if panel.visible!=(allowed() and not world.pad.clean):refresh()
 	if not active:return
@@ -889,6 +967,10 @@ func pose(dt):
 			target=target.lerp(Vector3(.057*d,1.32-(.27*sin(TAU*reload_phase) if i==0 else 0.),.24),reload_arc)
 		elif (i==0)==(combo!=2):
 			target+=Vector3(-d*.21*reach+.21*d*hook*pull,.14*reach-.11*pull,.45*reach-.15*pull-.11*hook*reach)
+		if grapple>0.:target=Vector3(.19*d,1.38,.42+.23*smoothstep(.32,.54,.58-grapple))
+		if loading>0. and i==0:
+			target.x+=.14*sin(PI*reload_phase)
+			target.y-=.22*sin(PI*smoothstep(.12,.58,reload_phase))
 		target.y-=.5*crouch+.113*absf(slip)
 		target.x-=.21*slip
 		world.driving.reach(i,sk.to_global(target)+peek*lean*.79,blend*(1.-fall))

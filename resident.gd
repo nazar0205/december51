@@ -50,7 +50,7 @@ func outfit(i,street):
 	mat.set_shader_parameter("skin",Color(["c18768","b17b62","dfa781","8d5c43","bb8368"][(i*3+i/5)%5]))
 	fabric=mat
 	mesh.material_override=mat
-	mesh.lod_bias=.86
+	mesh.lod_bias=1.18
 	mesh.cast_shadow=0
 	var shadow=street.shade(Vector3.UP*.021,.91,.72)
 	shadow.reparent(self,false)

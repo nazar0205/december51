@@ -20,6 +20,7 @@ const CORNER=8.38
 const END=41.
 var junction=preload("res://junction.gd").new()
 var traffic=preload("res://traffic.gd").new()
+var extras=[]
 var walkers:Array[Walker]=[]
 var player:CharacterBody3D
 var time=0.
@@ -37,6 +38,8 @@ var count=20
 const Resident=preload("res://resident.gd")
 class Walker:
 	var body:CharacterBody3D
+	var route=-1
+	var zone="body"
 	var anger:=0.
 	var contact_until:=0.
 	var lean:=Vector3.ZERO
@@ -352,8 +355,8 @@ func car_contacts(before,car):
 	var inverse=car.basis.transposed()
 	var motion=inverse*(car.position-before)
 	var count_hits:=0
-	for w in walkers:
-		if w.hp==0 or w.recovery>0. or w.visual.position.distance_squared_to(car.position)>12.:continue
+	for w in walkers+extras:
+		if (w.route>=0 and not w.visual.visible) or w.hp==0 or w.recovery>0. or w.visual.position.distance_squared_to(car.position)>12.:continue
 		var point=inverse*(w.visual.position-before)
 		var t=clampf(point.dot(motion)/maxf(.000001,motion.length_squared()),0.,1.)
 		var local=point-motion*t
@@ -448,9 +451,10 @@ func injury(w,dt):
 	var jerk=smoothstep(.0,.18,t)*(1.-smoothstep(.18,.69,t))
 	var brace=smoothstep(.18,.77,t)
 	var limp=sin(root.phase*TAU)*root.weight
+	if w.zone=="leg":root.pose("ShinL",.48+.85*jerk)
 	var bend=.095+.0013*(100-w.hp)
 	root.pose("Chest",bend+.078*limp-.39*jerk,.28*jerk*w.push,(.056+.056*brace)*w.push)
-	root.pose("Head",.065-.32*jerk,.128*w.push*jerk,-.091*w.push*brace)
+	root.pose("Head",.065-(.68 if w.zone=="head" else .32)*jerk,.128*w.push*jerk,-.091*w.push*brace)
 	var side="R" if w.push>0 else "L"
 	root.pose("Arm"+side,-.31-.23*brace-.17*jerk,.45*w.push*brace)
 	root.pose("Elbow"+side,-.75-.76*brace)

@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://lacquer.gdshaderinc"
 uniform int flats=0;
+uniform float wear=0.;
 varying vec3 local;
 varying float snowcap;
 uniform vec3 paint:source_color;
@@ -25,6 +26,8 @@ void vertex(){
    if((flats & (1<<corner))!=0)VERTEX.y-=.04*smoothstep(.0,.73,abs(VERTEX.x))*smoothstep(.0,1.46,abs(VERTEX.z));
   }
  }
+ VERTEX.z+=wear*.37*smoothstep(1.64,2.38,-VERTEX.z);
+ VERTEX.y+=wear*.19*smoothstep(1.7,2.3,-VERTEX.z)*smoothstep(.42,.88,VERTEX.y);
  local=VERTEX;
  snowcap=float(key==6);
  tint=paint;
@@ -47,7 +50,7 @@ void vertex(){
  if(key==6){ tint=vec3(.55,.65,.76); metal=0.; gloss=.85; }
 }
 void fragment(){
- ALBEDO=tint;
+ ALBEDO=tint*(1.-wear*.57*smoothstep(.55,2.2,-local.z));
  METALLIC=metal;
  ROUGHNESS=gloss;
  float fresnel=1.-clamp(dot(NORMAL,VIEW),0.,1.);

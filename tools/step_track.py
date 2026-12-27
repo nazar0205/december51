@@ -5,7 +5,7 @@ from pathlib import Path
 from math import floor
 
 rate = 22050
-mix = [0.] * (15*rate)
+mix = [0.] * (25*rate)
 samples = {}
 for key in ('heel.wav','slush.wav'):
     with wave.open('audio/'+key,'rb') as src:

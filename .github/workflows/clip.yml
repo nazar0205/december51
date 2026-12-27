@@ -1,0 +1,23 @@
+name: Release gameplay clip
+on:
+  push:
+    branches: [clip-009-1]
+permissions:
+  contents: write
+jobs:
+  clip:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: End the gameplay clip before the blocked camera angle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          gh release download v0.0.9.1 -p Combat-009.1.mp4
+          ffmpeg -v error -i Combat-009.1.mp4 -t 10 -c:v libx264 -crf 16 -c:a aac -movflags +faststart Street-009.1.mp4
+          ffmpeg -xerror -v error -i Street-009.1.mp4 -f null -
+          gh release upload v0.0.9.1 Street-009.1.mp4
+          gh release download v0.0.9.1 -p Street-009.1.mp4 -D verify
+          cmp Street-009.1.mp4 verify/Street-009.1.mp4

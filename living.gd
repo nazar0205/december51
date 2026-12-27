@@ -31,6 +31,7 @@ var count=20
 
 const Resident=preload("res://resident.gd")
 class Walker:
+	var engaged=false
 	var visual:Resident
 	var line:int
 	var index:int
@@ -301,6 +302,7 @@ func recover(w:Walker,dt):
 		w.blocked_corner=false
 
 func walk(w:Walker,dt:float):
+	if w.engaged and w.recovery<=0.:return
 	if w.recovery>0.:
 		recover(w,dt)
 		return

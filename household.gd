@@ -278,7 +278,7 @@ func _physics_process(dt):
 		room.update(dt,p.position-ORIGIN,scene.winter.calendar.daylight)
 		sync_radio()
 	commands=nearby()
-	var shown=not scene.pad.clean and scene.driving.mode==scene.driving.WALK
+	var shown=not scene.fight.active and not scene.pad.clean and scene.driving.mode==scene.driving.WALK
 	for i in 2:
 		buttons[i].visible=shown and i<commands.size()
 		if i<commands.size():buttons[i].text=commands[i][1]

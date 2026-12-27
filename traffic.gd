@@ -40,6 +40,7 @@ class Vehicle:
 	var lateral:Vector3
 	var s:float
 	var speed:float
+	var alarm=0.
 	var cruise:float
 	var entry:=false
 	var stop_light:=false
@@ -364,6 +365,9 @@ func drive(dt:float):
 		var cruise=c.cruise*(1.-.33*storm)*(.94+.06*daylight)
 		if c.turn!=0 and absf(c.s)<8.:cruise=minf(cruise,5.6)
 		var target=minf(cruise,sqrt(2.*4.2*maxf(0.,room)))
+		if c.alarm>0.:
+			c.alarm=maxf(0.,c.alarm-dt)
+			target=0.
 		if c.speed<.2 and room<1.:queued+=1
 		var slow=target<c.speed-.03 or target<.3
 		if slow!=c.stop_light:

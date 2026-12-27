@@ -3,6 +3,8 @@ extends RefCounted
 # Targets are in skeleton space. +Z points along Arthur's actual heading.
 var sk:Skeleton3D
 var legs=[]
+var goals=[]
+var bases=[]
 var hips:int
 var chest:int
 var head:int
@@ -84,8 +86,8 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 	var stance=lerpf(.473,.36,smoothstep(1.35,3.,speed))
 	stance=lerpf(stance,.224,run)-.043*sprint
 	var extent=stride*stance*moving
-	var goals=[]
-	var bases=[]
+	goals.clear()
+	bases.clear()
 	var xf=sk.global_transform
 	var inv=xf.affine_inverse()
 	var space=sk.get_world_3d().direct_space_state

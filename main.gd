@@ -1,4 +1,5 @@
 extends Node3D
+var fight=preload('res://combat.gd').new()
 var life=preload("res://household.gd").new()
 var street=preload("res://street.gd").new()
 var driving=preload("res://drive.gd").new()
@@ -96,7 +97,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     WINTER LIGHT     •     008.1"
+	sub.text="ASHFORD     /     COMBAT & CRIME     •     009"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -110,6 +111,8 @@ func _ready():
 	apply()
 	add_child(life)
 	life.setup(self)
+	add_child(fight)
+	fight.setup(self)
 	pause_game()
 
 func cycle(key):
@@ -174,7 +177,7 @@ func apply():
 # Track the run finger independently, including cancellation outside the button.
 func _input(e):
 	if get_tree().paused or not pad.visible:return
-	if life.route(e) or driving.route(e):
+	if fight.route(e) or life.route(e) or driving.route(e):
 		get_viewport().set_input_as_handled()
 		return
 	if driving.mode!=driving.WALK:return
@@ -206,6 +209,7 @@ func toggle_run():
 	run.set_pressed_no_signal(pad.running)
 
 func pause_game():
+	fight.cancel_input()
 	life.tap=-1
 	driving.reset()
 	end_run()

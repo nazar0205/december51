@@ -31,7 +31,10 @@ func surface(color):
 	elif color==IRON:kind=6
 	elif color in [STONE,"858896","6b5150"]:kind=7
 	var mat
-	if color=="window_pane":
+	if color=="halo":
+		mat=ShaderMaterial.new()
+		mat.shader=preload("res://corona.gdshader")
+	elif color=="window_pane":
 		mat=ShaderMaterial.new()
 		mat.shader=preload("res://glazing.gdshader")
 		mat.set_shader_parameter("grain",grain)
@@ -45,7 +48,7 @@ func surface(color):
 		mat.set_shader_parameter("tint",Color(color))
 		mat.set_shader_parameter("grain",grain)
 		mat.set_shader_parameter("spill",preload("res://dusk.png"))
-		mat.set_shader_parameter("relief",preload("res://brick.png") if kind==1 else grain)
+		mat.set_shader_parameter("relief",preload("res://brick.png") if kind==1 else (preload("res://aggregate.png") if kind in [2,3] else grain))
 		mat.set_shader_parameter("kind",kind)
 	else:
 		mat=StandardMaterial3D.new()
@@ -72,6 +75,9 @@ func solid_box(p,s,layer=1):
 	body.position=p
 
 func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
+	# Keep all sash quads in one batch. Black marks an unlit room.
+	var dark_pane=shape=="pane" and color in GLASS.slice(3)
+	if dark_pane:color=GLASS[0]
 	var material=surface(color)
 	var plain=material is StandardMaterial3D
 	var family=color
@@ -108,7 +114,8 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 					mesh.cap_bottom=false
 		mesh.material=material
 		batches[key]=[mesh,[],0 if large else (40 if detail else 112),family in ["masonry",STONE,WOOD,"6b5150"]]
-	batches[key][1].append([Transform3D(rot.scaled_local(s),p),Color(color) if plain or color in BRICK or color in GLASS else Color.WHITE])
+	var tint=Color(color) if plain or color in BRICK or color in GLASS else Color.WHITE
+	batches[key][1].append([Transform3D(rot.scaled_local(s),p),Color.BLACK if dark_pane else tint])
 	if solid:solid_box(p,s)
 
 func rod(a,b,r,c):
@@ -241,6 +248,13 @@ func _ready():
 		car(Vector3(-3.58,0,z-3),true)
 	flush()
 
+func polished(shader):
+	var m=ShaderMaterial.new()
+	m.shader=shader
+	m.set_shader_parameter("avenue",preload("res://avenue.png"))
+	m.set_shader_parameter("salt",grain)
+	return m
+
 func car(p,reverse):
 	contact_patch(p+Vector3.UP*.021,2.94,6.18)
 	var instance=MeshInstance3D.new()
@@ -248,12 +262,16 @@ func car(p,reverse):
 	instance.position=p
 	if reverse:
 		instance.rotation.y=PI
-		for i in sedan.get_surface_count():
-			var m=sedan.surface_get_material(i)
-			if m.resource_name=="Oxide":
-				var paint=m.duplicate()
-				paint.albedo_color=Color("193841")
-				instance.set_surface_override_material(i,paint)
+	for i in sedan.get_surface_count():
+		var key=sedan.surface_get_material(i).resource_name
+		if key=="Oxide":
+			var paint=polished(preload("res://bodywork.gdshader"))
+			paint.set_shader_parameter("paint",Color(["193841","59232b","354450","705839"][posmod(roundi(p.z),4)]))
+			instance.set_surface_override_material(i,paint)
+		elif key in ["Nickel","Snow"]:
+			var m=polished(preload("res://coachfinish.gdshader"))
+			m.set_shader_parameter("snow",key=="Snow")
+			instance.set_surface_override_material(i,m)
 	instance.visibility_range_end=69
 	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
@@ -265,6 +283,21 @@ func car(p,reverse):
 	caster.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	caster.visibility_range_end=35
 	add_child(caster)
+
+func reveal(p,normal,w,h,variant):
+	var along=normal.cross(Vector3.UP)
+	var up=Vector3.UP
+	var rotation=Basis(up,atan2(normal.x,normal.z))
+	block(p+normal*.092,Vector3(w,h,1.),GLASS[variant],false,"pane",rotation)
+	detail=true
+	var wide=normal.x==0
+	var sill=Vector3(w+.24,.129,.312) if wide else Vector3(.312,.129,w+.24)
+	block(p+normal*.138-up*(h*.5),sill,STONE)
+	block(p+normal*.154-up*(h*.5-.084),sill*Vector3(1,.51,1),SNOW)
+	block(p+normal*.12+up*(h*.5),sill,STONE)
+	for j in [-1,1]:
+		block(p+normal*.08+along*w*.506*j,Vector3(.138,h,.138),WOOD)
+	detail=false
 
 func outer(x,z,w=11,d=8):
 	var h=rng.randi_range(2,4)*3
@@ -280,9 +313,21 @@ func outer(x,z,w=11,d=8):
 				if y==2 and abs(i)<1.5:continue
 				var p=Vector3(x+i,y,z+side*d*.5)
 				if abs(z+side*d*.5)<10:side_window(p,side)
-				else:block(p,Vector3(1.3,1.5,.12),GLASS[rng.randi()%5])
+				else:
+					var pick=rng.randi()%5
+					if abs(z)<68 and abs(x)<55:reveal(p,Vector3.BACK*side,1.28,1.66,pick)
+					else:block(p,Vector3(1.3,1.5,.12),GLASS[pick])
 			for i in range(-int(d/2)+1,int(d/2),3):
-				block(Vector3(x+side*w*.5,y,z+i),Vector3(.12,1.5,1.3),IRON)
+				var center=Vector3(x+side*w*.5,y,z+i)
+				if abs(x)<55 and abs(z)<68:reveal(center,Vector3.RIGHT*side,1.31,1.62,posmod(i*7+y+int(z),5))
+				else:block(center,Vector3(.12,1.5,1.3),IRON)
+		if abs(x)<55 and abs(z)<68:
+			var face=Vector3(x+side*w*.5,0,z)
+			for k in [-1,1]:
+				block(face+Vector3(0,h*.5,k*(d*.5-.21)),Vector3(.36,h,.41),STONE)
+			for height in [.33,3.09,h-.27]:
+				block(face+Vector3.UP*height,Vector3(.53,.237,d),STONE)
+				block(face+Vector3.UP*(height+.16),Vector3(.61,.091,d),SNOW)
 	occlude(Vector3(x,h*.5,z),Vector3(w,h,d))
 
 func occlude(center,size):
@@ -339,6 +384,18 @@ func front(side,z,j):
 					side_window(flank+out*bay+up*(level+2.01),k)
 			for bay in [-4.18,-1.53,1.53,4.18]:
 				block(flank+out*bay+up*h*.5,Vector3(.32,h,.31),trim)
+	# Recessed entrance surround, transom and stone plinths.
+	for k in [-1,1]:
+		var pier=base+along*k*.95
+		block(pier+up*1.51,Vector3(.42,3.02,.198),paint)
+		for y in [.21,2.83]:
+			block(pier+up*y,Vector3(.57,.32,.32),trim)
+		block(base+along*k*4.23+up*.37,Vector3(.81,.74,.548),STONE)
+		for layer in [2.91,3.04,4.32]:
+			block(base+up*layer+along*k*2.52+out*.25,Vector3(.55,.079,3.11),trim)
+	if index in [1,3,6,8]:
+		for offset in [3.21,3.882]:
+			block(base+out*.368+up*offset,Vector3(.046,.036,7.86),"ffc379")
 	rod(base+out*.27+along*4.07,base+out*.27+along*4.07+up*h,.118,IRON)
 	for y in [4.1,h-.45,h]:
 		block(base+up*y,Vector3(.65,.24,9),trim)
@@ -349,7 +406,7 @@ func front(side,z,j):
 			var center=base+up*(y+.65)+along*((i+.5)/bays-.5)*8.18
 			var w=1.54 if bays==3 else 1.24
 			block(center,Vector3(.19,2.13,w+.22),trim)
-			block(center+out*.11,Vector3(.06,1.92,w),GLASS[rng.randi()%5])
+			block(center+out*.145,Vector3(w,1.92,1.),GLASS[rng.randi()%5],false,"pane",Basis(up,-side*PI/2))
 			detail=true
 			for k in [-1,0,1]:
 				block(center+out*.17+along*k*w*.47,Vector3(.09,1.94,.057),WOOD)
@@ -442,6 +499,7 @@ func front(side,z,j):
 	detail=false
 
 func lamp(p):
+	block(p+Vector3.UP*3.86,Vector3(3.21,3.21,1.),"halo",false,"pane")
 	contact_patch(p+Vector3.UP*.004,1.08,1.08)
 	block(p+Vector3.UP*1.81,Vector3(.113,3.62,.113),IRON,true,"round")
 	block(p+Vector3.UP*.19,Vector3(.32,.38,.32),IRON,false,"round")
@@ -542,7 +600,7 @@ func shade(p,w,d):
 func side_window(p,side):
 	var n=Vector3.BACK*side
 	block(p,Vector3(1.43,1.87,.17),STONE)
-	block(p+n*.1,Vector3(1.22,1.64,.09),GLASS[rng.randi()%5])
+	block(p+n*.147,Vector3(1.22,1.64,1.),GLASS[rng.randi()%5],false,"pane",Basis(Vector3.UP,0. if side==1 else PI))
 	detail=true
 	block(p+n*.17,Vector3(.06,1.65,.06),IRON)
 	block(p+n*.17+Vector3.UP*.16,Vector3(1.22,.07,.07),IRON)
@@ -733,6 +791,7 @@ func rail(a,b):
 		if post:block(p+up*1.13,Vector3.ONE*.143,"ad8754",false,"oval")
 
 func quality(level):
+	surface("66788c").set_shader_parameter("rich",level>=2)
 	for group in detail_groups:
 		group.visibility_range_end=[19,23,29,36][level]
 	for tree in tree_groups:
@@ -801,10 +860,11 @@ func facade(base,side,h,index,trim,paint):
 func illumination(night):
 	for light in lights:
 		light.visible=night>.015
-		light.light_energy=2.65*night
+		light.light_energy=3.36*night
 	for mat in materials.values():
 		if mat is ShaderMaterial and mat.shader in [preload("res://surface.gdshader"),preload("res://apartment.gdshader")]:
 			mat.set_shader_parameter("night",night)
 		elif mat is StandardMaterial3D and mat.emission_enabled:
 			mat.emission_energy_multiplier=night*1.28
+	surface("halo").set_shader_parameter("night",night)
 	beads.set_shader_parameter("night",night)

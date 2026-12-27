@@ -1,4 +1,5 @@
 shader_type sky;
+uniform sampler2D sky_noise : repeat_enable,filter_linear_mipmap;
 uniform sampler2D panorama : source_color, filter_linear_mipmap,repeat_enable;
 uniform vec3 phase;
 uniform vec3 solar;
@@ -18,5 +19,9 @@ void sky(){
  float halo=pow(facing,96.)*.38+smoothstep(.9998,.99996,facing)*1.9;
  base+=halo*mix(vec3(.99,.88,.67),vec3(1.,.51,.19),phase.y)*phase.x*roof;
  vec3 overcast=mix(vec3(.047,.075,.123),vec3(.5,.59,.69),phase.x);
- COLOR=mix(base,overcast*(.64+.4*haze),phase.z*roof*.81);
+ vec2 planar=EYEDIR.xz/(.12+h);
+ float cloud=texture(sky_noise,planar*vec2(.073,.135)).a*.64+texture(sky_noise,planar*vec2(.14,.37)).a*.36;
+ float veil=smoothstep(.35,.68,cloud)*roof;
+ vec3 bank=mix(overcast,vec3(.69,.43,.31),phase.y*.49);
+ COLOR=mix(base,bank*(.64+.4*haze),clamp(phase.z*roof*.68+veil*.32,0.,1.));
 }

@@ -127,8 +127,7 @@ func setup(street,p,junction):
 			c.mesh.cast_shadow=0
 			c.mesh.lod_bias=.56
 			c.body.add_child(c.mesh)
-			c.material=ShaderMaterial.new()
-			c.material.shader=preload("res://coach.gdshader")
+			c.material=street.polished(preload("res://coach.gdshader"))
 			c.material.set_shader_parameter("paint",Color(PALETTE[c.index%6]))
 			c.mesh.material_override=c.material
 			var patch=street.shade(Vector3.UP*.021,2.95,6.12)

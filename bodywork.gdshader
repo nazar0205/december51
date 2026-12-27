@@ -1,4 +1,7 @@
 shader_type spatial;
+#include "res://lacquer.gdshaderinc"
+varying vec3 local;
+
 uniform float front=0.0;
 uniform float flank_l=0.;
 uniform float flank_r=0.;
@@ -6,6 +9,7 @@ uniform float rear=0.0;
 uniform vec3 paint:source_color;
 varying float scuff;
 void vertex(){
+ local=VERTEX; local.y+=step(.5,MODEL_MATRIX[3].y)*.81;
  float dent=front*smoothstep(1.43,2.4,-VERTEX.z)+rear*smoothstep(1.43,2.4,VERTEX.z);
  float flank=(VERTEX.x<0.?flank_l:flank_r)*smoothstep(.64,.89,abs(VERTEX.x))*(1.-smoothstep(.4,1.8,abs(VERTEX.z)));
  VERTEX.x-=sign(VERTEX.x)*flank*.156;
@@ -16,5 +20,13 @@ void vertex(){
 void fragment(){
  ALBEDO=mix(paint,vec3(.105,.079,.065),scuff*.9);
  ROUGHNESS=.28+.53*scuff;
- METALLIC=.54;
+ METALLIC=.47;
+ float fresnel=1.-clamp(dot(NORMAL,VIEW),0.,1.);
+ vec3 city=reflect_city(NORMAL,VIEW,mat3(INV_VIEW_MATRIX),1.12);
+ vec2 panel=vec2(local.x+local.z,local.y);
+ float dust=texture(salt,panel*vec2(.36,.97)).b;
+ float filth=(1.-smoothstep(.26,.64,local.y+.23*(dust-.55)))*smoothstep(.28,.76,dust);
+ ALBEDO=mix(ALBEDO,vec3(.13,.105,.086),filth*.78);
+ ROUGHNESS+=filth*.26;
+ EMISSION=city*(.091+.38*fresnel*fresnel)*(1.-filth)*(1.-scuff*.77);
 }

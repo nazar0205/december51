@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform sampler2D weave: filter_linear_mipmap,repeat_enable;
 uniform vec3 wool:source_color;
 uniform vec3 hair:source_color;
 uniform float soften;
@@ -27,8 +28,11 @@ void fragment(){
   vec3 tone=texture(complexion,UV).rgb;
   vec3 complexion_tone=mix(tone*skin*3.,tone,.48)*.84;
   ALBEDO=mix(mix(complexion_tone,skin,soften),vec3(.37,.04,.05),COLOR.b*.65);
- }else{ALBEDO=tint;}
+ }else{
+   vec4 fibres=texture(weave,UV*.79);
+   ALBEDO=tint*(.52+.58*fibres.a);
+ }
  ROUGHNESS=.84;
- RIM=.16;
+ RIM=.27;
  EMISSION=tint*.055;
 }

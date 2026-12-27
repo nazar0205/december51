@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 26aa36d20f150975ef3639dc25b8d047b1d6932d
+          ref: 7c81e1edd807a98ceb36bc451db213e130d0aada
           path: .control
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -23,7 +23,7 @@ jobs:
           java-version: '21'
       - name: Toolchain
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.1.0' 
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.1.0'
           base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable
           curl --retry 3 -fLsS "${base}_linux.x86_64.zip" -o /tmp/editor.zip
           curl --retry 3 -fLsS "${base}_export_templates.tpz" -o /tmp/templates.tpz
@@ -62,9 +62,9 @@ jobs:
           grep -q "^VIEW 7 " out/render.log
           test "$(find out -name 'frame*.png' | wc -l)" -eq 400
           python3 tools/step_track.py
-          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/steps.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/World-008.mp4
-          ffmpeg -xerror -v error -i out/World-008.mp4 -f null -
-          cp out/control/street4.png out/Before-007.png
+          ffmpeg -loglevel error -framerate 16 -i out/frame%03d.png -i out/steps.wav -c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac -movflags +faststart out/World-008.1.mp4
+          ffmpeg -xerror -v error -i out/World-008.1.mp4 -f null -
+          cp out/control/street4.png out/Before-008.png
       - name: Vulkan Mobile stills
         run: |
           set -o pipefail
@@ -75,13 +75,17 @@ jobs:
           }
           (cd .control && ultra) 2>&1 | tee out/previous-ultra.log
           grep -q '^VIEW 4 ' out/previous-ultra.log
-          cp .control/out/street4.png out/Ultra-007.png
+          cp .control/out/street4.png out/Ultra-008.png
+          for i in 0 4 9 10 11 15 17; do cp .control/out/street$i.png out/Old$i.png; done
           ultra 2>&1 | tee out/mobile.log
           grep -q Vulkan out/mobile.log
           grep -q '^VIEW 7 ' out/mobile.log
           if grep -E "SHADER ERROR|SCRIPT ERROR|^ERROR:" out/mobile.log; then exit 1; fi
           for i in {0..19}; do mv out/street$i.png out/mobile/mobile$i.png; done
           cp /tmp/street*.png out/
+          for i in 0 4 9 10 11 15 17; do
+            ffmpeg -loglevel error -i out/Old$i.png -i out/mobile/mobile$i.png -filter_complex vstack -frames:v 1 out/Pair$i.png
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -90,14 +94,15 @@ jobs:
             out/*.log
             out/HUD.png
             out/street*.png
-            out/Before-007.png
-            out/Ultra-007.png
+            out/Before-008.png
+            out/Ultra-008.png
+            out/Pair*.png
             out/mobile/*.png
             out/control/*.png
-            out/World-008.mp4
-            out/December51-008.apk*
+            out/World-008.1.mp4
+            out/December51-008.1.apk*
   release:
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 008')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release 008.1')
     needs: build
     permissions:
       contents: write
@@ -108,10 +113,10 @@ jobs:
           name: Foundation
       - name: Publish and verify release assets
         run: |
-          sha256sum -c December51-008.apk.sha256
-          gh release create v0.0.8 December51-008.apk December51-008.apk.sha256 World-008.mp4 Before-007.png Ultra-007.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log life8.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "008 Home & Hearth" --notes "Android ARM64 · Квартира над BLUE NOTE и пекарня BAKERY. Встаньте рядом с дверью на тротуаре. Автосохранение после действий. При смене тестового ключа установка поверх 007 может не пройти. Удаление приложения стирает данные. Ролик с монтажными склейками записан в Godot Compatibility при 16 кадрах/с. Снимки mobile сделаны через Vulkan Mobile на Linux."
-          gh release download v0.0.8 --repo "$GITHUB_REPOSITORY" -D verify
-          for asset in December51-008.apk December51-008.apk.sha256 World-008.mp4 Before-007.png Ultra-007.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log life8.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log; do
+          sha256sum -c December51-008.1.apk.sha256
+          gh release create v0.0.8.1 December51-008.1.apk December51-008.1.apk.sha256 World-008.1.mp4 Before-008.png Ultra-008.png Pair*.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log life8.log light81.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "008.1 Winter Light" --notes "Android ARM64 · Зимний свет, дорожные материалы, витрины, автомобили и интерьеры. Pair — прямое сравнение Vulkan Mobile с 008 сверху и 008.1 снизу. Кадры сняты на Linux. Видео Compatibility 16 кадров/с с постановочными переходами. На POCO не измерено. Тестовая подпись может отличаться. Удаление прежней версии стирает сохранения."
+          gh release download v0.0.8.1 --repo "$GITHUB_REPOSITORY" -D verify
+          for asset in December51-008.1.apk December51-008.1.apk.sha256 World-008.1.mp4 Before-008.png Ultra-008.png Pair*.png previous-ultra.log budget.log character.log gait.log living.log driving.log *7.log life8.log light81.log street*.png mobile/mobile*.png tests.log world.log square.log HUD.png render.log mobile.log control.log; do
             cmp "$asset" "verify/${asset##*/}"
           done
         env:

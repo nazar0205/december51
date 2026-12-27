@@ -7,6 +7,7 @@ func _ready():
 	var env=Environment.new()
 	env.background_mode=Environment.BG_SKY
 	sky_mat.shader=preload("res://ashford_sky.gdshader")
+	sky_mat.set_shader_parameter("sky_noise",preload("res://aggregate.png"))
 	sky_mat.set_shader_parameter("panorama",preload("res://skyline.jpg"))
 	env.sky=Sky.new()
 	env.sky.radiance_size=Sky.RADIANCE_SIZE_64
@@ -26,6 +27,9 @@ func _ready():
 	sun.light_energy=.38
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance=25
+	sun.shadow_blur=1.48
+	sun.shadow_normal_bias=.87
+	sun.shadow_bias=.046
 	snow.mesh=QuadMesh.new()
 	snow.mesh.size=Vector2(.021,.029)
 	snow.scale_amount_min=.38
@@ -78,12 +82,17 @@ func sync_world(scene,dt):
 	var twilight=c.twilight
 	var env=get_child(0).environment
 	sun.rotation_degrees=c.sun_angle
-	sun.light_energy=(.11+day*1.12+.14*twilight)*(1.-.65*c.weather.w)
-	sun.light_color=color_filter*Color("99bbff").lerp(Color("fff7e2"),day).lerp(Color("ffb07a"),twilight*.79)
-	env.ambient_light_color=Color("7896c8").lerp(Color("d3e2f1"),day)
-	env.ambient_light_energy=.42+day*.28+fog*.09
-	env.fog_density=.009+.052*fog
-	env.fog_light_color=Color("233453").lerp(Color("c3d1db"),day).lerp(Color("626887"),twilight*.56)
+	sun.light_energy=(.176+day*.984+.25*twilight)*(1.-.65*c.weather.w)
+	sun.light_color=color_filter*Color("bbd1ff").lerp(Color("fff1d2"),day).lerp(Color("ffa96c"),twilight*.72)
+	env.ambient_light_color=Color("849fc6").lerp(Color("bdd2e5"),day)
+	env.ambient_light_energy=.36+day*.185+fog*.052
+	var target=[.82,1.,1.24][scene.setting("Экспозиция")]*(1.09-.155*day+.064*twilight)
+	env.tonemap_exposure=lerpf(env.tonemap_exposure,target,1.-exp(-dt*11.))
+	env.adjustment_enabled=true
+	env.adjustment_contrast=1.066
+	env.adjustment_saturation=.837+.052*twilight
+	env.fog_density=.006+.054*fog
+	env.fog_light_color=Color("172331").lerp(Color("a2b8c5"),day).lerp(Color("6b6779"),twilight*.47)
 	env.fog_sky_affect=.16+fog*.65
 	sky_mat.set_shader_parameter("phase",Vector3(day,twilight,c.weather.w))
 	sky_mat.set_shader_parameter("solar",sun.basis.z)

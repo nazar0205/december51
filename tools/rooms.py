@@ -156,6 +156,45 @@ for z in [-.79,1.23]:
     box(3.075,1.073,z+(.25 if z>0 else -.25),.59,.131,.054,dark)
 cyl(3,.83,.21,.23,.023,cream)
 for j in range(4):cyl(2.89+.144*(j%2),.858,.14+.156*(j//2),.068,.064,red,10)
+# Record sleeves, stacked books, period receiver cabinet and framed keepsakes.
+for j in range(10):
+    h=.291+.024*cos(j*2.7)
+    box(-.891+j*.022,.86+h/2,-3.22,.021,h,.27,[red,green,dark,cream][j%4])
+for j in range(4):
+    box(.787,.881+j*.046,-3.18,.27,.046,.2,[green,red,dark,cream][j])
+    box(.787,.881+j*.046,-3.077,.252,.029,.012,cream)
+for a,y,w,h in [(-.09,2.29,1.3,.848),(-1.22,2.05,.48,.68),(1.24,2.38,.67,.52)]:
+    for j,c in enumerate([dark,trim,gold,cream,black]):
+        box(a,y,-3.899+.024*j,w-.051*j,h-.051*j,.033,c)
+# Kitchen shelves, china, tins and a towel rail.
+for j in range(2):
+    y=1.61+j*.425
+    box(4.677,y,.04,.47,.058,2.01,oak)
+    for k in range(7):
+        z=-.778+.251*k
+        if k<4:
+            cyl(4.642,y+.03,z,.093,.231,green if j else red)
+            cyl(4.642,y+.081,z,.095,.117,cream)
+            cyl(4.642,y+.249,z,.098,.029,gold)
+        else:
+            for n in range(2+k%3):
+                lathe(4.64,y+.036+n*.044,z,[(0,.063),(.028,.114),(.04,.113)],cream)
+for z in [-.76,.76]:
+    box(4.824,1.8,z,.105,1.37,.103,dark)
+for x,z in [(3.313,.454),(3.262,-.14)]:
+    cyl(x,.831,z,.103,.015,cream)
+    lathe(x,.847,z,[(0,.044),(.082,.069),(.103,.07)],cream)
+    cyl(x,.951,z,.056,.005,dark)
+    box(x+.078,.899,z,.044,.055,.018,cream)
+box(2.927,.85,-.216,.594,.024,.288,red)
+for k in range(4):
+    box(2.915,.866+k*.012,-.207,.55-.031*k,.012,.247,cream)
+for z in [-2.87,-2.61]:
+    box(-1.46,.75,z,.193,.041,.203,green)
+# Bed-end turned spindle rail.
+for j in range(13):
+    lathe(-4.207+j*.154,0,-.52,[(.24,.024),(.35,.03),(.49,.019),(.61,.037),(.7,.02),(.805,.029)],oak,8)
+box(-3.28,.815,-.52,2.13,.067,.093,trim)
 export('Flat')
 shell(True)
 # Enamel bread counter with walnut trim and brass rails.
@@ -165,12 +204,32 @@ box(0,1.063,-.72,6.95,.104,1.112,cream)
 box(0,1.04,-.149,6.95,.033,.036,gold)
 for row in range(4):
     box(0,.614+row*.48,-3.329,3.78,.086,.635,oak)
-    for j in range(17):bottle(-1.64+.205*j,.66+row*.48,-3.225,[green,red,oak][(j+row)%3])
+    for j in range(17):
+        x=-1.64+.205*j
+        y=.66+row*.48
+        if (row+j//4)%3==0:
+            box(x,y+.164,-3.226,.184,.324,.192,trim)
+            box(x,y+.187,-3.125,.141,.156,.016,cream)
+            box(x,y+.183,-3.112,.081,.035,.014,red)
+        elif (row+j//4)%3==1:
+            cyl(x,y,-3.217,.089,.235,red if j%3 else green,10)
+            cyl(x,y+.22,-3.217,.091,.022,gold,10)
+        else:bottle(x,y,-3.225,[green,red,oak][row%3])
+for edge in [-1,1]:
+    box(edge*1.76,1.426,-3.623,.087,1.943,.096,oak)
+    box(edge*1.76,2.364,-3.623,.143,.122,.15,gold)
+box(0,2.46,-3.637,3.83,.12,.19,dark)
+for j in range(9):box(j*.432-1.727,2.373,-3.606,.096,.073,.118,trim)
 for x in [-1.936,1.936]:box(x,1.176,-3.33,.116,2.34,.658,dark)
 for x in [-2.62,-1.31,1.31,2.62]:
     box(x,1.141,-.71,1.18,.051,.837,dark)
     for k in range(9):
+        if abs(x)>2 and k>=3:continue
         a=x-.367+.365*(k%3);z=-.97+.267*(k//3)
+        if abs(x)>2:
+            lathe(a,1.171,-.72,[(0,.126),(.065,.15),(.137,.099),(.179,.033)],'b26932',12,2.33)
+            for g in range(5):box(a,1.327-.008*(g-2)**2,-.92+.094*g,.15,.019,.022,trim)
+            continue
         lathe(a,1.171,z,[(0,.143),(.054,.167),(.105,.127),(.135,.059)],trim if x<0 else 'df9746',10,.68)
         for g in [-1,0,1]:box(a+.067*g,1.294,z,.021,.014,.078,cream)
 box(-.26,1.19,-.681,.664,.15,.61,dark)

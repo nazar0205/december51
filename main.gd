@@ -96,7 +96,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ASHFORD     /     HOME LIVING WORLD     •     007 HEARTH     •     008"
+	sub.text="ASHFORD     /     WINTER LIGHT     •     008.1"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)

@@ -1,0 +1,31 @@
+name: District review
+on:
+  push:
+    branches: [tour-mesa-0094]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eo pipefail
+          curl --retry 3 -fLsS https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/editor.zip
+          echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  /tmp/editor.zip' | sha256sum -c
+          unzip /tmp/editor.zip -d /tmp
+          sudo install /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers xvfb xauth
+          mkdir -p out
+          godot --headless --editor --import >out/import.log
+          MESA_SHADER_CACHE_DISABLE=true LP_NUM_THREADS=2 timeout -k 5 200 xvfb-run -a godot --render-thread separate --single-threaded-scene --fixed-fps 16 --resolution 960x540 --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy -s tests/tour94.gd 2>&1 | tee out/review.log
+          grep -q '^TOUR COMPLETE' out/review.log
+          test "$(grep -c '^SHOT View' out/review.log)" -eq 12
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Districts
+          path: out/
+

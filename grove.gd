@@ -72,7 +72,13 @@ func build(species):
 				var side=dir.cross(Vector3.UP)
 				var length=(1.03-y)*rng.randf_range(.24,.34)
 				var a=Vector3.UP*y
-				var b=a+dir*length+Vector3.UP*(.04-length*.29)
+				var droop=length*(.28+.17*sin(j*.7+i*2.35))
+				var b=a+dir*length+side*length*.14*cos(i+j)+Vector3.UP*(.035-droop)
+				if length>.086 and i%2==0:
+					# Woody spurs are omitted from the far index buffer.
+					var elbow=a.lerp(b,.73)-Vector3.UP*length*.113
+					twig(a,elbow,.0056,.0023,BARK,false)
+					face(elbow+side*.002,elbow-side*.002,b,BARK,false)
 				var w=side*length*.46
 				var ridge=Vector3.UP*(.023+length*.16)
 				var tint=Color.WHITE.darkened(rng.randf_range(.04,.31))

@@ -12,6 +12,7 @@ var materials={}
 var rng=RandomNumberGenerator.new()
 var trees=[]
 var sedan
+var garage=preload("res://glazing92.gd").new()
 var grain=preload("res://grit.png")
 var detail=false
 var detail_groups=[]
@@ -45,6 +46,7 @@ func surface(color):
 	elif kind:
 		mat=ShaderMaterial.new()
 		mat.shader=preload("res://surface.gdshader")
+		mat.set_shader_parameter("flecks",preload("res://road_grain.png"))
 		mat.set_shader_parameter("tint",Color(color))
 		mat.set_shader_parameter("grain",grain)
 		mat.set_shader_parameter("spill",preload("res://dusk.png"))
@@ -73,6 +75,7 @@ func solid_box(p,s,layer=1):
 	body.add_child(col)
 	add_child(body)
 	body.position=p
+	return body
 
 func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 	# Keep all sash quads in one batch. Black marks an unlit room.
@@ -182,7 +185,8 @@ func _ready():
 	contact.shader=preload("res://contact.gdshader")
 	for i in 3:trees.append(preload("res://grove.gd").new().build(i))
 	var asset=preload("res://sedan.glb").instantiate()
-	sedan=asset.find_children("*","MeshInstance3D",true,false)[0].mesh
+	garage.prepare(asset.find_children("*","MeshInstance3D",true,false)[0].mesh)
+	sedan=garage.opaque
 	asset.free()
 	block(Vector3(0,-.51,0),Vector3(300,1,300),SNOW,true)
 	for axis in [-106,-52,0,52,106]:
@@ -262,20 +266,15 @@ func car(p,reverse):
 	instance.position=p
 	if reverse:
 		instance.rotation.y=PI
-	for i in sedan.get_surface_count():
-		var key=sedan.surface_get_material(i).resource_name
-		if key=="Oxide":
-			var paint=polished(preload("res://bodywork.gdshader"))
-			paint.set_shader_parameter("paint",Color(["193841","59232b","354450","705839"][posmod(roundi(p.z),4)]))
-			instance.set_surface_override_material(i,paint)
-		elif key in ["Nickel","Snow"]:
-			var m=polished(preload("res://coachfinish.gdshader"))
-			m.set_shader_parameter("snow",key=="Snow")
-			instance.set_surface_override_material(i,m)
+	var paint=polished(preload("res://coach.gdshader"))
+	paint.set_shader_parameter("paint",Color(["193841","59232b","354450","705839"][posmod(roundi(p.z),4)]))
+	paint.set_shader_parameter("lamps",0.)
+	instance.material_override=paint
 	instance.visibility_range_end=69
 	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
-	solid_box(p+Vector3.UP*.61,Vector3(1.86,.94,4.72))
+	var hull=solid_box(p+Vector3.UP*.61,Vector3(1.86,.94,4.72))
+	garage.register(instance,hull,paint)
 	var caster=MeshInstance3D.new()
 	caster.mesh=BoxMesh.new()
 	caster.mesh.size=Vector3(1.77,1.02,4.43)

@@ -6,6 +6,7 @@ uniform vec4 sedan;
 uniform sampler2D spill : repeat_disable,filter_linear;
 
 uniform sampler2D relief : repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D flecks : repeat_enable,filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform vec3 tint : source_color;
 varying vec3 pos;
@@ -30,7 +31,7 @@ void fragment(){
  float grazing=sky_angle*sky_angle*sky_angle;
  vec3 amber=night*vec3(1.,.51,.19);
 
- float grit=texture(grain,uv*.54).b;
+ float grit=(kind==2 || kind==3)?texture(flecks,uv*.51).r:texture(grain,uv*.54).b;
  vec4 detail=texture(relief,uv*(kind==1?vec2(.445,.72):vec2(.381)));
  if(kind==2) detail.a=.48+.27*detail.a;
  vec3 bump=vec3(detail.rg-.5,0.);
@@ -82,7 +83,10 @@ void fragment(){
   float grain_line=texture(grain,uv*vec2(.65,3.)).b;
   float melt=(1.-slush)*clamp(.24+wet*.45+ice*.65,0.,1.);
   ALBEDO*=1.-.24*melt-.17*groove;
-  ROUGHNESS=max(.09,ROUGHNESS-.075*groove);
+  float salt=smoothstep(.57,.84,grit)*(.12+.88*frost);
+  ALBEDO+=vec3(.21,.199,.17)*salt*(1.-wet);
+  ALBEDO*=.85+.30*grit;
+  ROUGHNESS=clamp(ROUGHNESS-.075*groove+.17*(grit-.5),.09,1.);
   EMISSION=vec3(.113,.148,.217)*grazing*melt*(.36+grain_line);
   float glint=max(0.,1.-abs(x-3.68+.72*(grit-.5)+.68*(detail.b-.5))*.86);
   EMISSION+=amber*lamp*(.054+glint*glint*(.29+ice+wet*.45)*grain_line*grain_line);
@@ -137,7 +141,10 @@ void fragment(){
    ALBEDO*=1.-.46*light_field.b;
    EMISSION=amber*(light_field.r*.19+light_field.g*.235)*(.48+detail.b*.7);
   }
-  ROUGHNESS=.89-.24*path;
+  float crystals=smoothstep(.69,.86,grit);
+  ALBEDO*=.84+.32*grit;
+  EMISSION+=vec3(.071,.083,.101)*crystals*grazing;
+  ROUGHNESS=.89-.24*path-.165*crystals;
  }else if(kind==5){
   float board=fract(uv.x*5.);
   float joint=smoothstep(.44,.5,abs(board-.5));

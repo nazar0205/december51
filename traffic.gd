@@ -63,30 +63,6 @@ class Vehicle:
 	var blink_time:=0.
 
 
-# Flatten the seven material slots once. Red encodes the material for the shader.
-func traffic_mesh(sedan):
-	var vertices=PackedVector3Array()
-	var normals=PackedVector3Array()
-	var colors=PackedColorArray()
-	var indices=PackedInt32Array()
-	for i in sedan.get_surface_count():
-		var a=sedan.surface_get_arrays(i)
-		var base=vertices.size()
-		var slot=["Oxide","Nickel","Rubber","Glass","Ivory","Tail","Snow"].find(sedan.surface_get_material(i).resource_name)
-		vertices.append_array(a[Mesh.ARRAY_VERTEX])
-		normals.append_array(a[Mesh.ARRAY_NORMAL])
-		for vertex in a[Mesh.ARRAY_VERTEX]:colors.append(Color(.1*slot,0.,0.))
-		for id in a[Mesh.ARRAY_INDEX]:indices.append(base+id)
-	var data=[]
-	data.resize(Mesh.ARRAY_MAX)
-	data[Mesh.ARRAY_VERTEX]=vertices
-	data[Mesh.ARRAY_NORMAL]=normals
-	data[Mesh.ARRAY_COLOR]=colors
-	data[Mesh.ARRAY_INDEX]=indices
-	var merged=ArrayMesh.new()
-	merged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
-	return merged
-
 func setup(street,p,junction):
 	player=p
 	signal_box=junction
@@ -98,7 +74,7 @@ func setup(street,p,junction):
 	var motor_clip=preload("res://audio/motor.wav")
 	motor_clip.loop_mode=AudioStreamWAV.LOOP_FORWARD
 	motor_clip.loop_end=motor_clip.get_length()*motor_clip.mix_rate
-	var sedan=traffic_mesh(street.sedan)
+	var sedan=street.garage.moving
 	for lane in 4:
 		var first=cars.size()
 		for j in 4:
@@ -131,6 +107,7 @@ func setup(street,p,junction):
 			c.material=street.polished(preload("res://coach.gdshader"))
 			c.material.set_shader_parameter("paint",Color(PALETTE[c.index%6]))
 			c.mesh.material_override=c.material
+			street.garage.register(c.mesh,c.body,c.material,null,c)
 			var patch=street.shade(Vector3.UP*.021,2.95,6.12)
 			patch.reparent(c.body,false)
 			c.motor=AudioStreamPlayer3D.new()

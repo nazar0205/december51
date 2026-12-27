@@ -13,6 +13,8 @@ var clock=0.
 var still=0.
 var lean=0.
 var yaw_lag=0.
+var pivot_phase=0.
+var pivot_weight=0.
 var hem=[0.,0.]
 var hem_rate=[0.,0.]
 var planted=[false,false]
@@ -67,6 +69,8 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 	var run=smoothstep(3.,6.,speed)
 	var sprint=smoothstep(6.,7.4,speed)
 	var spin=clampf(turn/9.,-1.,1.)
+	pivot_phase=fposmod(pivot_phase+absf(turn)*dt*2.,TAU)
+	pivot_weight=move_toward(pivot_weight,smoothstep(.35,5.,absf(turn))*(1.-moving),dt*10.)
 	var blend=1.-exp(-12.*dt)
 	yaw_lag=lerpf(yaw_lag,spin,blend)
 	lean=lerpf(lean,spin*moving,blend)
@@ -82,8 +86,10 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 	var rib=sk.get_bone_rest(chest).origin
 	sk.set_bone_pose_position(chest,rib+Vector3.UP*(.004*breath+.007*cold))
 	var pose=sk.get_bone_pose_position(hips)
+	rotate(hips,Vector3(0.,-.073*yaw_lag,.025*pivot_weight*cos(pivot_phase)))
+	pose.x+=.018*moving*sin(TAU*cycle+.27)+.022*pivot_weight*cos(pivot_phase)
 	pose.x+=.011*quiet*sin(.92*clock)
-	var stance=lerpf(.473,.36,smoothstep(1.35,3.,speed))
+	var stance=lerpf(.455,.332,smoothstep(1.35,3.,speed))
 	stance=lerpf(stance,.224,run)-.043*sprint
 	var extent=stride*stance*moving
 	goals.clear()
@@ -91,25 +97,26 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 	var xf=sk.global_transform
 	var inv=xf.affine_inverse()
 	var space=sk.get_world_3d().direct_space_state
-	var base_height=.95-moving*(.026+.037*run)
-	pose.y=base_height-moving*(.045-.018*run)*cos(TAU*2.*cycle)
+	var base_height=.95-moving*(.04+.027*run)
+	pose.y=base_height-moving*(.021+.006*run)*cos(TAU*2.*(cycle+.06*(1.-run)))-.016*pivot_weight
 	for i in 2:
 		var ids=legs[i]
 		var side=1.-2.*i
 		var u=fposmod(cycle+.5*i,1.)
 		var swing=clampf((u-stance)/(1.-stance),0.,1.)
 		var lift=sin(PI*swing)
+		var arc=lift
 		# Match -ground velocity on both sides of contact, then recover in mid-swing.
 		var edge=minf(swing,1.-swing)
 		var recovery=smoothstep(.068,.932,swing)
 		var z=extent*(1.-2.*u/stance) if u<stance else extent*(2.*recovery-1.)
 		var roll_distance=2.*stride*moving*(1.-stance)*edge*(1.-smoothstep(.064,.16,edge))
 		z+=roll_distance*signf(swing-.5)
-		var pivot=absf(yaw_lag)*quiet
-		var x=side*(.113-.025*moving+.032*lift*moving)
-		var step_up=(.14+.121*run+.032*sprint)*moving*lift
-		step_up+=.061*pivot*maxf(0.,side*sin(clock*18.))
-		z+=side*.072*yaw_lag*quiet
+		var pivot=pivot_weight
+		var x=side*(.113-.025*moving+.032*lift*lift*moving)
+		var step_up=(.14+.121*run+.032*sprint)*moving*arc
+		step_up+=.064*pivot*maxf(0.,side*sin(pivot_phase))
+		z+=side*.102*yaw_lag*quiet*cos(pivot_phase)
 		var target=xf*Vector3(x,0,z)
 		var support=grounded and u<stance and moving>.65 and absf(turn)<1.55
 		if support and planted[i] and target.distance_to(anchors[i])<.095:
@@ -125,9 +132,11 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 			target.y=clampf(floor_hit.position.y,xf.origin.y-.16,xf.origin.y+.16)
 			normal=floor_hit.normal
 		normals[i]=normals[i].slerp(normal,1.-exp(-30.*dt))
-		var pitch=lift*(.21+.41*run)*(.54+cos(PI*swing))
+		var pitch=moving*arc*(.21+.41*run)*(.54+cos(PI*swing))
 		var basis=Basis(Quaternion(Vector3.UP,inv.basis*normals[i]))*Basis(Vector3.RIGHT,pitch)
+		# Rotate about the contact patch as the heel rolls forward.
 		var goal=inv*target+Vector3.UP*step_up+basis.y*.09
+		goal.z-=.001*sin(pitch)+.068*(cos(pitch)-1.)
 		goals.append(goal)
 		bases.append(basis)
 		var offset=sk.get_bone_global_pose(ids[0]).origin-sk.get_bone_pose_position(hips)

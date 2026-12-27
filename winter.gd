@@ -27,9 +27,9 @@ func _ready():
 	sun.light_energy=.38
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance=25
-	sun.shadow_blur=1.48
-	sun.shadow_normal_bias=.87
-	sun.shadow_bias=.046
+	sun.shadow_blur=1.63
+	sun.shadow_normal_bias=.72
+	sun.shadow_bias=.039
 	snow.mesh=QuadMesh.new()
 	snow.mesh.size=Vector2(.021,.029)
 	snow.scale_amount_min=.38
@@ -85,14 +85,14 @@ func sync_world(scene,dt):
 	sun.light_energy=(.176+day*.984+.25*twilight)*(1.-.65*c.weather.w)
 	sun.light_color=color_filter*Color("bbd1ff").lerp(Color("fff1d2"),day).lerp(Color("ffa96c"),twilight*.72)
 	env.ambient_light_color=Color("849fc6").lerp(Color("bdd2e5"),day)
-	env.ambient_light_energy=.36+day*.185+fog*.052
+	env.ambient_light_energy=.345+day*.194+fog*.065
 	var target=[.82,1.,1.24][scene.setting("Экспозиция")]*(1.09-.155*day+.064*twilight)
 	env.tonemap_exposure=lerpf(env.tonemap_exposure,target,1.-exp(-dt*11.))
 	env.adjustment_enabled=true
 	env.adjustment_contrast=1.066
 	env.adjustment_saturation=.837+.052*twilight
 	env.fog_density=.006+.054*fog
-	env.fog_light_color=Color("172331").lerp(Color("a2b8c5"),day).lerp(Color("6b6779"),twilight*.47)
+	env.fog_light_color=Color("172331").lerp(Color("a2b8c5"),day).lerp(Color("897082"),twilight*.51)
 	env.fog_sky_affect=.16+fog*.65
 	sky_mat.set_shader_parameter("phase",Vector3(day,twilight,c.weather.w))
 	sky_mat.set_shader_parameter("solar",sun.basis.z)

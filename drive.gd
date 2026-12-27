@@ -39,6 +39,12 @@ func setup(owner_scene):
 	add_child(car)
 	car.position=Vector3(3.55,0,10.97)
 	car.setup(scene.street)
+	trim.cast_shadow=0
+	trim_material=scene.street.polished(preload("res://coach.gdshader"))
+	trim_material.set_shader_parameter("paint",car.paint.get_shader_parameter("paint"))
+	trim.material_override=trim_material
+	car.body.add_child(trim)
+	trim.hide()
 	scene.city.traffic.private_car=car
 	car.collision_alert.connect(scene.city.traffic.crash)
 	scene.city.private_car=car
@@ -102,6 +108,8 @@ func notify(text):
 var current_plate=406
 var handover
 var fuel=32.
+var trim=MeshInstance3D.new()
+var trim_material
 const PANELS=["front","rear","flank_l","flank_r"]
 func nearest():
 	if mode!=WALK or scene.life.inside or scene.life.wait>0.:return null
@@ -157,6 +165,17 @@ func take(slot):
 	var old_type=car.model_type
 	car.model_type=slot.get("model_type",slot.plate%3)
 	slot.model_type=old_type
+	var parked_trim=slot.get("custom_trim")
+	if parked_trim==null:
+		parked_trim=MeshInstance3D.new()
+		parked_trim.cast_shadow=0
+		state_trim_parent(slot).add_child(parked_trim)
+		slot.custom_trim=parked_trim
+	parked_trim.mesh=scene.quarters.trims[[0,1,4][old_type]]
+	parked_trim.material_override=slot.state.coating
+	parked_trim.visible=old_type!=0
+	trim.mesh=scene.quarters.trims[[0,1,4][car.model_type]]
+	trim.visible=car.model_type!=0
 	car.fire.timer=0.
 	car.fire.exploded=false
 	car.fire.ignition=false
@@ -165,6 +184,7 @@ func take(slot):
 	var active=car.glazing
 	var tint=car.paint.get_shader_parameter("paint")
 	car.paint.set_shader_parameter("paint",state.coating.get_shader_parameter("paint"))
+	trim_material.set_shader_parameter("paint",car.paint.get_shader_parameter("paint"))
 	state.coating.set_shader_parameter("paint",tint)
 	car.transform=state.node.transform
 	state.node.transform=old
@@ -633,3 +653,6 @@ var paint_index=0
 func paint_next():
 	paint_index=(paint_index+1)%4
 	car.paint.set_shader_parameter("paint",Color(["284550","855331","485342","4d3141"][paint_index]))
+	trim_material.set_shader_parameter("paint",car.paint.get_shader_parameter("paint"))
+
+func state_trim_parent(slot):return slot.state.node

@@ -6,6 +6,8 @@ var active=""
 var remaining=0.
 var driver
 var helper
+var rival
+var event_age=0.
 var location=Vector3.ZERO
 var reward=0
 var count=0
@@ -26,6 +28,21 @@ func setup(world):
 func start_event(kind):
 	if active!="":return false
 	var at=scene.player.position
+	event_age=0.
+	if kind=="Ссора прохожих":
+		for a in scene.city.walkers:
+			if a.hp<100 or a.engaged or a.in_road or a.fear>0. or a.visual.position.distance_squared_to(at)>625.:continue
+			for b in scene.city.walkers:
+				if a==b or b.hp<100 or b.engaged or b.in_road or b.fear>0. or b.visual.position.distance_squared_to(a.visual.position)>3.1:continue
+				helper=a
+				rival=b
+				location=(a.visual.position+b.visual.position)*.5
+				active=kind
+				remaining=12.
+				reward=0
+				count+=1
+				return true
+		return false
 	var choices=scene.city.traffic.cars.filter(func(c):return c.body.visible and not c.entry and not c.stage and not c.passing and absf(c.s)>15. and absf(c.s)<39. and c.body.position.distance_squared_to(at)<1600.)
 	if choices.is_empty():return false
 	driver=choices[rng.randi_range(0,choices.size()-1)]
@@ -45,7 +62,7 @@ func start_event(kind):
 	return true
 func commands():
 	if active=="" or reward>0 or scene.player.position.distance_squared_to(location)>24. or scene.driving.mode!=scene.driving.WALK:return []
-	return [["assist98","Помочь водителю • 50¢"]]
+	return [["assist98","Разнять прохожих • 50¢" if rival else "Помочь водителю • 50¢"]]
 func assist():
 	if commands().is_empty():return false
 	reward=50
@@ -59,7 +76,11 @@ func finish():
 	if driver and scene.city.traffic.cars.has(driver):driver.incident=0.
 	active=""
 	driver=null
+	if helper and rival:
+		helper.wait=0.
+		rival.wait=0.
 	helper=null
+	rival=null
 	marker.hide()
 	next_event=clock+rng.randf_range(24.,42.)
 func _physics_process(dt):
@@ -67,13 +88,32 @@ func _physics_process(dt):
 	clock+=dt
 	if active=="":
 		if clock>next_event:
-			if not start_event(["Поломка автомобиля","Аварийная остановка"][rng.randi_range(0,1)]):next_event=clock+5.
-		return
-	if not scene.city.traffic.cars.has(driver):
-		finish()
+			if not start_event(["Поломка автомобиля","Аварийная остановка","Ссора прохожих"][rng.randi_range(0,2)]):next_event=clock+5.
 		return
 	remaining-=dt
-	location=driver.body.position
+	event_age+=dt
+	if rival:
+		if helper.hp<100 or rival.hp<100 or helper.fear>0. or rival.fear>0. or reward>0:
+			finish()
+			return
+		for i in 2:
+			var actor=helper if i==0 else rival
+			var other=rival if i==0 else helper
+			actor.wait=.3
+			actor.speed=0.
+			var v=other.visual.position-actor.visual.position
+			actor.visual.rotation.y=atan2(-v.x,-v.z)
+			if v.length_squared()<3.2:
+				var strike=pow(maxf(0.,sin(event_age*4.4+i*PI)),4.)
+				actor.visual.pose("Chest",.12+.27*strike)
+				actor.visual.pose("ArmR",-.64-1.08*strike,0,.2)
+				actor.visual.pose("ElbowR",-1.02+.91*strike)
+		location=(helper.visual.position+rival.visual.position)*.5
+	else:
+		if not scene.city.traffic.cars.has(driver):
+			finish()
+			return
+		location=driver.body.position
 	marker.position=location+Vector3.UP*2.7
 	marker.text=active if reward==0 else "Помощь оказана"
 	marker.visible=scene.player.position.distance_squared_to(location)<900.

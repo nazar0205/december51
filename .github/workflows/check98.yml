@@ -56,7 +56,7 @@ jobs:
           timeout 540 xvfb-run -a godot --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method gl_compatibility -s tests/film98.gd 2>&1 | tee out/scene98.log
           grep -q '^FILM COMPLETE' out/scene98.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/scene98.log; then exit 1; fi
-          ffmpeg -loglevel error -framerate 30 -i out/sandbox%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Ashford-009.8.mp4
+          ffmpeg -loglevel error -framerate 20 -i out/sandbox%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Ashford-009.8.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:

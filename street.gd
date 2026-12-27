@@ -253,7 +253,19 @@ func _ready():
 	central=false
 	district.build(self)
 	central=true
-	for pump in pumps:filling_station(pump)
+	for pump in pumps:
+		filling_station(pump)
+		for j in 3:
+			var at=pump+Vector3(signf(pump.x)*(1.6+j*.92),.39,4.4)
+			capturing=breakable(at,Vector3(.74,.78,.72),"crate")
+			block(at,Vector3(.74,.78,.72),WOOD)
+			for h in [-.29,.29]:block(at+Vector3.UP*h,Vector3(.78,.075,.76),"af8053")
+			capturing=null
+		var rail_at=pump+Vector3(signf(pump.x)*4.1,.43,4.8)
+		capturing=breakable(rail_at,Vector3(.16,.86,1.8),"fence")
+		for z in [-.75,0.,.75]:block(rail_at+Vector3(0,0,z),Vector3(.12,.86,.12),IRON)
+		for y in [-.21,.28]:block(rail_at+Vector3.UP*y,Vector3(.11,.08,1.8),IRON)
+		capturing=null
 	civic_square()
 	row_houses()
 	for side in [-1,1]:

@@ -457,10 +457,14 @@ func injury(w,dt):
 
 func walk(w:Walker,dt:float):
 	if w.hp==0:
+		w.visual.reading(false)
 		settle(w,dt)
 		return
-	if w.engaged and w.recovery<=0.:return
+	if w.engaged and w.recovery<=0.:
+		w.visual.reading(false)
+		return
 	if w.recovery>0.:
+		w.visual.reading(false)
 		recover(w,dt)
 		return
 	var dist=w.visual.position.distance_to(player.position)
@@ -615,6 +619,7 @@ func walk(w:Walker,dt:float):
 			w.visual.animate(dt,w.stride,w.look,time,dist)
 			w.visual.balance(w.visual.basis.inverse()*w.lean)
 		else:w.visual.animate(dt,w.stride,w.look,time,dist)
+		w.visual.reading(w.wait>.2 and w.partner<0 and w.fear<=0. and not w.in_road and w.hp==100 and dist<16. and w.style==2)
 		if w.wait>.2 and w.partner<0 and w.fear<=0. and not w.in_road and w.hp==100 and dist<16.:
 			if w.style==2:
 				w.visual.pose("Head",.27)

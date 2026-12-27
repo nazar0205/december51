@@ -14,6 +14,7 @@ func run():
 	var p=scene.player
 	var e=scene.events
 	e.next_event=99999.
+	e.rng.seed=1951
 	for i in 4:await physics_frame
 	var lamps=street.breakables.filter(func(b):return b.kind=="lamp")
 	var bench=street.breakables.filter(func(b):return b.kind=="bench")
@@ -70,6 +71,8 @@ func run():
 		check(e.active=="" and candidate.incident==0.,"event clears")
 	scene.pause_game()
 	scene.city.hush()
+	l.latch.stop()
+	l.music.stop()
 	d.car.park()
 	for child in scene.sound.get_children():
 		if child is AudioStreamPlayer3D:child.stop()

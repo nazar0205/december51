@@ -24,6 +24,8 @@ var weight=0.
 var gaze=0.
 var next_pose=0.
 var height=1.
+var newspaper:MeshInstance3D
+var newspaper_anchor:BoneAttachment3D
 
 func outfit(i,street):
 	variant=[2,1,3,4,0][i%5]
@@ -53,6 +55,29 @@ func outfit(i,street):
 	var shadow=street.shade(Vector3.UP*.021,.91,.72)
 	shadow.reparent(self,false)
 	phase=.37*i
+
+func reading(on):
+	if on and newspaper==null:
+		if not bones.has("ElbowL"):return
+		newspaper_anchor=BoneAttachment3D.new()
+		newspaper_anchor.bone_name="ElbowL"
+		sk.add_child(newspaper_anchor)
+		newspaper=MeshInstance3D.new()
+		newspaper.mesh=BoxMesh.new()
+		newspaper.mesh.size=Vector3(.24,.32,.018)
+		var ink=StandardMaterial3D.new()
+		ink.albedo_color=Color("dfd0b1")
+		newspaper.material_override=ink
+		newspaper.position=Vector3(0,-.28,-.04)
+		newspaper_anchor.add_child(newspaper)
+		var title=Label3D.new()
+		title.text="ЭШФОРД\n────────\n─────\n────────"
+		title.font_size=42
+		title.pixel_size=.0024
+		title.modulate=Color("443c31")
+		title.position.z=.011
+		newspaper.add_child(title)
+	if newspaper:newspaper.visible=on
 
 func pose(bone,x,y=0.,z=0.):
 	sk.set_bone_pose_rotation(bones[bone],Quaternion.from_euler(Vector3(x,y,z)))

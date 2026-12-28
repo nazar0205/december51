@@ -4,6 +4,7 @@ var clock=0.
 var type=""
 var mats={}
 var guests=[]
+var shadow
 func piece(p,d,color,solid=false):
 	var mesh=MeshInstance3D.new()
 	mesh.mesh=BoxMesh.new()
@@ -12,6 +13,11 @@ func piece(p,d,color,solid=false):
 		var mat=StandardMaterial3D.new()
 		mat.albedo_color=Color(color)
 		mat.roughness=.75
+		if color in ["584130","69412c","805337","8a6544","5b4235","45372c"]:
+			mat.albedo_texture=preload("res://veneer.png")
+			mat.uv1_triplanar=true
+			mat.uv1_scale=Vector3.ONE*.48
+			mat.albedo_color=mat.albedo_color.lightened(.18)
 		mats[color]=mat
 	mesh.material_override=mats[color]
 	mesh.position=p
@@ -41,16 +47,41 @@ func setup(scene,kind):
 		light.omni_range=7.
 		add_child(light)
 		piece(light.position+Vector3.UP*.1,Vector3(.52,.12,.52),"e2bc82")
+		for h in [.98,3.04]:
+			piece(Vector3(k*4.74,h,0),Vector3(.19,.065,7.8),"c6a066")
+		if kind!="garage":
+			for z in [-1.62,1.58]:
+				piece(Vector3(k*4.76,1.98,z),Vector3(.08,1.28,1.98),"c6a066")
+				var mural=piece(Vector3(k*4.7,1.98,z),Vector3(.05,1.17,1.86),"ffffff")
+				mural.material_override.albedo_texture=preload("res://skyline.jpg")
+				mural.material_override.albedo_color=Color("efd2a3")
+	shadow=scene.street.shade(Vector3.ZERO,1.52,1.3)
+	shadow.reparent(self,false)
 	for x in [-3.6,-1.2,1.2,3.6]:
 		piece(Vector3(x,.015,0),Vector3(.03,.015,7.8),"8a6c4a")
 	piece(Vector3(0,.61,-1.34),Vector3(5.8,1.22,.72),"69412c",true)
 	piece(Vector3(0,1.23,-1.34),Vector3(6.,.12,.91),"b49a72")
+	for h in [.11,1.1]:
+		piece(Vector3(0,h,-.965),Vector3(5.81,.046,.045),"d3a761")
+	for x in [-2.8,-1.4,0.,1.4,2.8]:
+		piece(Vector3(x,.61,-.964),Vector3(.065,.95,.055),"45372c")
 	for x in [-3.2,0.,3.2]:
 		piece(Vector3(x,1.62,-3.65),Vector3(2.1,1.65,.3),"41322c")
 		for y in [1.01,1.62,2.23]:
 			piece(Vector3(x,y,-3.36),Vector3(2.15,.06,.5),"8a6544")
 			for i in 5:
-				piece(Vector3(x-.8+i*.4,y+.17,-3.36),Vector3(.17,.28,.15),["6f7748","c3a06d","8e4340","354857","d0bfa5"][i])
+				var tint=["6f7748","c3a06d","8e4340","354857","d0bfa5"][i]
+				var pos=Vector3(x-.8+i*.4,y+.17,-3.36)
+				if kind in ["restaurant","bar","cafe"]:
+					var bottle=piece(pos,Vector3(.18,.28,.18),tint)
+					var glass=CylinderMesh.new()
+					glass.height=.28
+					glass.top_radius=.055
+					glass.bottom_radius=.098
+					glass.radial_segments=10
+					bottle.mesh=glass
+					piece(pos+Vector3.UP*.175,Vector3(.056,.09,.056),tint)
+				else:piece(pos,Vector3(.31,.28,.25),tint)
 	for x in [-3.35,3.35]:
 		if kind=="garage":
 			piece(Vector3(x,.45,1.),Vector3(1.7,.9,1.3),"802e27",true)
@@ -89,6 +120,9 @@ func setup(scene,kind):
 		piece(Vector3(x,.35,1.),Vector3(.26,.7,.26),"45372c",true)
 		for z in [.12,1.9]:
 			piece(Vector3(x,.44,z),Vector3(.56,.16,.51),"a17a51",true)
+			piece(Vector3(x,.19,z),Vector3(.19,.38,.19),"45372c")
+			piece(Vector3(x,.034,z),Vector3(.46,.058,.42),"45372c")
+			piece(Vector3(x,.74,z+signf(z-1.)*.22),Vector3(.56,.58,.082),"805337",true)
 	var title=Label3D.new()
 	title.text={"bar":"БАР «БЛЮЗ»","cafe":"КОФЕ • ГОРЯЧИЙ ОБЕД","clothes":"АТЕЛЬЕ • ПАЛЬТО","restaurant":"РЕСТОРАН  •  СЕВЕР","garage":"МОТОРЫ  •  24 ЧАСА"}[kind]
 	title.position=Vector3(0,2.85,-3.42)
@@ -121,6 +155,7 @@ func setup(scene,kind):
 	add_child(exit)
 func update(dt,p,_day):
 	clock+=dt
+	shadow.position=Vector3(p.x,.048,p.z)
 	merchant.speaking=maxf(0.,merchant.speaking-dt)
 	merchant.animate(dt,0.,clampf(p.x*.2,-.5,.5),clock,3.)
 	for guest in guests:

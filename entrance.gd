@@ -28,7 +28,7 @@ func swing():
 	set_physics_process(true)
 
 func _physics_process(dt):
-	var target=side*1.04 if opened else 0.
+	var target=-side*1.38 if opened else 0.
 	var next=move_toward(angle,target,dt*2.7)
 	var rot=Basis(Vector3.UP,next)
 	sweep.transform=Transform3D(rot,position+rot*Vector3(0,1.5,-.86))

@@ -1,4 +1,5 @@
 extends Node3D
+var district_fx=preload("res://streetlife.gd").new()
 var events=preload("res://events98.gd").new()
 var fight=preload('res://combat.gd').new()
 var life=preload("res://household.gd").new()
@@ -102,7 +103,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     010.1"
+	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     010.2"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -124,6 +125,8 @@ func _ready():
 	activities.process_mode=Node.PROCESS_MODE_PAUSABLE
 	add_child(activities)
 	activities.setup(self)
+	add_child(district_fx)
+	district_fx.setup(self)
 	pause_game()
 
 func cycle(key):

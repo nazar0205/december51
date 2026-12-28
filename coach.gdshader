@@ -1,6 +1,8 @@
 shader_type spatial;
 #include "res://lacquer.gdshaderinc"
 uniform int flats=0;
+uniform int blown=0;
+uniform float powder=.25;
 uniform float wear=0.;
 uniform vec4 damage_panels=vec4(0.);
 uniform int detached=0;
@@ -53,6 +55,7 @@ void vertex(){
  }
  if(key==5){ tint=vec3(.42,.015,.006); lamp=.36*lamps+braking*6.; metal=.1; }
  if((key==5 || (key==4 && VERTEX.z< -2.)) && signal_side*VERTEX.x>.4){ tint=vec3(1.,.28,.018); lamp=5.; }
+ if(key==4 && VERTEX.z< -2. && (blown & (VERTEX.x>0.?2:1))!=0){lamp=0.;tint=vec3(.025,.027,.032);}
  if(key==7){
   tint=VERTEX.y>1.267 && VERTEX.y<1.41?vec3(.34,.174,.098):vec3(.038,.031,.024);
   metal=0.; gloss=.82;
@@ -69,6 +72,7 @@ void fragment(){
  vec3 city=vec3(0.);
  if(metal>.28) city=reflect_city(NORMAL,VIEW,mat3(INV_VIEW_MATRIX),2.05-chrome*1.14);
  float dust=texture(salt,local.xz*.8+local.y*.79).b;
+ if(snowcap>.5 && dust>.31+.68*powder)discard;
  ALBEDO*=1.+snowcap*(dust-.82)*.87;
  ALBEDO=mix(ALBEDO,vec3(.105,.091,.072),.43*(1.-smoothstep(.27,.57,local.y))*dust);
  ROUGHNESS+=.17*dust*(1.-smoothstep(.19,.85,local.y));

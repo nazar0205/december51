@@ -53,6 +53,9 @@ func setup(owner_scene):
 	add_button("exit","Выйти",Vector2(-148,-336))
 	add_button("view","Камера",Vector2(-302,-252))
 	add_button("lights","Фары",Vector2(-300,-336))
+	add_button("horn","Гудок",Vector2(-452,-252))
+	add_button("boot","Багажник",Vector2(-604,-336))
+	add_button("hood","Капот",Vector2(-604,-252))
 	add_button("radio","Радио",Vector2(-452,-336))
 	add_button("gas","Газ",Vector2(-135,-124),Vector2(146,129))
 	add_button("brake","Тормоз / R",Vector2(-309,-124),Vector2(151,129))
@@ -112,6 +115,7 @@ var trim=MeshInstance3D.new()
 var trim_material
 const PANELS=["front","rear","flank_l","flank_r"]
 func nearest():
+	if scene.district_fx.seat or scene.district_fx.carry:return null
 	if mode!=WALK or scene.life.inside or scene.life.wait>0.:return null
 	var distance=p.position.distance_squared_to(car.position)
 	var choice={} if distance<5.35*5.35 else null
@@ -154,6 +158,7 @@ func claim(c):
 	slot.state.damage_panels=old_state.damage_panels
 	slot.state.holes=old_state.holes
 	slot.state.flats=old_state.flats
+	slot.state.blown=old_state.blown
 	c.body.queue_free()
 	take(slot)
 	handover=preload("res://handover.gd").new()
@@ -238,8 +243,22 @@ func take(slot):
 	car.dynamics.grip_factor=[1.,.94,1.05][car.model_type]
 	car.dynamics.storm=weather
 	slot.damage=damage
+	var previous=[car.fittings.missing,car.fittings.damage,car.fittings.leak,car.fittings.grime,car.fittings.snow,car.fittings.losses]
+	var condition=slot.get("condition",[0,panels,0.,.08,.25,Vector4.ONE])
+	slot.condition=previous
+	car.fittings.reset()
+	car.fittings.missing=condition[0]
+	car.fittings.damage=condition[1]
+	car.fittings.leak=condition[2]
+	car.fittings.grime=condition[3]
+	car.fittings.snow=condition[4]
+	for i in 4:
+		car.fittings.panels[i].visible=not (condition[0] & (1<<i))
+		if active.flats & (1<<i):car.fittings.losses[i]=condition[5][i] if condition[5][i]>0. else 1.
 	var broken=car.broken
-	car.broken=slot.broken
+	car.broken=[bool(state.blown & 1),bool(state.blown & 2)]
+	state.blown=int(broken[0])+2*int(broken[1])
+	state.coating.set_shader_parameter("blown",state.blown)
 	slot.broken=broken
 	for i in 4:
 		var key=PANELS[i]
@@ -274,6 +293,7 @@ func refresh():
 		var d=car.dynamics
 		var ground="Лёд" if d.mu<.27 else ("Снег" if d.mu<.52 else "Дорога")
 		message="%d км/ч   •   %s   •   %s   •   Износ %d%%"%[roundi(car.velocity.length()*3.6),"R" if d.gear<0 else str(d.gear),ground,roundi(d.damage*100.)]
+		if car.fittings.leak>0.:message+="   •   Утечка"
 		message+="   •   %.1f л   •   %s"%[fuel,["Стандарт","Туринг","Спорт"][car.model_type]]
 	elif mode==ENTER:message="Угон" if handover!=null else "Посадка"
 	elif mode==EXIT:message="Выход"
@@ -347,6 +367,21 @@ func budget(active):
 func action(key):
 	match key:
 		"enter","exit":use()
+		"horn":
+			if horn_delay<=0.:
+				car.sound(preload("res://audio/honk.wav"),-5.)
+				horn_delay=1.
+				for w in scene.city.walkers+scene.quarters.walkers:
+					var v=w.visual.position-car.position
+					if v.length_squared()<100. and v.dot(-car.basis.z)>0. and not w.engaged and w.hp>0:
+						w.look=.85*signf(v.dot(car.basis.x))
+						if not w.in_road:w.wait=maxf(w.wait,.75)
+				for c in scene.city.traffic.cars:
+					if c.body.position.distance_squared_to(car.position)<100.:c.caution=2.
+		"boot","hood":
+			if car.velocity.length()>1.:notify("Сначала остановитесь")
+			elif not car.fittings.toggle(int(key=="boot")):notify("Нужен ремонт")
+			else:car.sound(preload("res://audio/latch.wav"),-9.)
 		"view":cabin(not car.cockpit.enabled)
 		"lights":
 			car.lights=not car.lights
@@ -588,7 +623,14 @@ func transition(dt):
 	reset()
 	refresh()
 
+var horn_delay=0.
 func _physics_process(dt):
+	horn_delay=maxf(0.,horn_delay-dt)
+	car.fittings.tick(dt,scene.winter.calendar.weather.x)
+	fuel=maxf(0.,fuel-car.fittings.leak*dt)
+	if car.velocity.length_squared()>4.:
+		car.fittings.opened[0]=false
+		car.fittings.opened[1]=false
 	notice_time-=dt
 	if not scene.life.inside and car.fire.tick(dt,car.dynamics.damage,p.position.distance_squared_to(car.position)<900.):
 		car.dynamics.damage=1.
@@ -654,6 +696,8 @@ func _physics_process(dt):
 	camera.fov=lerpf(camera.fov,52.+minf(10.,speed*.47),follow)
 
 func service():
+	car.fittings.reset()
+	car.dynamics.pressure_loss=0.
 	car.dynamics.damage=0.
 	car.dynamics.pull=0.
 	car.dynamics.punctures=0

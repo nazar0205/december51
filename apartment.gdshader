@@ -16,7 +16,7 @@ void fragment(){
  float value=texture(rooms,(uv+cell)*vec2(.25,.5)).r;
  float rim=1.-smoothstep(.0,.17,min(min(UV.x,1.-UV.x),min(UV.y,1.-UV.y)));
  ALBEDO=mix(tint*.16,vec3(.26,.32,.38),rim*.45);
- EMISSION=night*tint*value*(1.12-.46*grazing)+vec3(.057,.092,.15)*grazing*grazing;
+ EMISSION=night*mix(tint,vec3(1.,.51,.19),.19)*value*(1.34-.46*grazing)+vec3(.057,.092,.15)*grazing*grazing;
  float rail=1.-smoothstep(.017,.036,min(abs(UV.x-.5),abs(UV.y-.43)));
  float frame=max(rail,1.-smoothstep(.018,.042,min(min(UV.x,1.-UV.x),min(UV.y,1.-UV.y))));
  if(tint.r<.001){ALBEDO=vec3(.043,.079,.13)+value*.042;EMISSION=vec3(.041,.062,.1)*(.38+grazing);}

@@ -5,6 +5,8 @@ var merchant
 var clock=0.
 var lights=[]
 var window=[]
+var frames=[]
+var opened=[false,false]
 var shadow
 func setup(scene,shop):
 	var setpiece=(preload("res://Bakery.glb") if shop else preload("res://Flat.glb")).instantiate()
@@ -42,7 +44,12 @@ func setup(scene,shop):
 		pane.material_override=glass
 		pane.cast_shadow=0
 		pane.position=Vector3(sign_x*3.28,1.82,-3.727)
-		add_child(pane)
+		var hinge=Node3D.new()
+		hinge.position=pane.position+Vector3.RIGHT*sign_x*1.02
+		add_child(hinge)
+		hinge.add_child(pane)
+		pane.position=Vector3.LEFT*sign_x*1.02
+		frames.append(hinge)
 	solid(Vector3(0,3.28,0),Vector3(10,.22,8))
 	shadow=scene.street.shade(Vector3.ZERO,.98,.79)
 	shadow.reparent(self,false)
@@ -117,6 +124,9 @@ func letter(title,where,h):
 
 func update(dt,p,day):
 	clock+=dt
+	for i in frames.size():
+		var target=(1.03 if i else -1.03) if opened[i] else 0.
+		frames[i].rotation.y=move_toward(frames[i].rotation.y,target,dt*1.85)
 	shadow.position=Vector3(p.x,.048,p.z)
 	for m in window:m.set_shader_parameter("daylight",day)
 	if merchant and not fallen:

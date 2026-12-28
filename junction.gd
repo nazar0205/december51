@@ -10,10 +10,37 @@ var batch=MultiMesh.new()
 var lens_colors=PackedColorArray()
 var changes=0
 
+# The four poles share one controller. A short puts every approach into all-way stop.
+var outage=false
+var requested=false
+var walking=false
+var walk_time=0.
+var next_walk=0.
+
+func trip():
+	if outage:return
+	outage=true
+	refresh()
+
+func may_cross():
+	if not outage:return stage==WALK
+	if not walking:requested=true
+	return walking
+
 func open(axis):
+	if outage:return false
 	return stage==(NS if axis==0 else EW)
 
 func advance(dt,car_inside,walker_inside):
+	if outage:
+		next_walk=maxf(0.,next_walk-dt)
+		walk_time=maxf(0.,walk_time-dt)
+		if requested and not car_inside and not walker_inside and next_walk<=0.:
+			requested=false
+			walk_time=2.3
+			next_walk=12.
+		walking=walk_time>0.
+		return
 	elapsed+=dt
 	if elapsed<DURATIONS[stage]:return
 	if stage in [CLEAR_NS,CLEAR_EW] and car_inside:return
@@ -29,7 +56,7 @@ func refresh():
 		var axis=item[1]
 		var active=0 if open(axis) else (1 if stage==(NS_AMBER if axis==0 else EW_AMBER) else 2)
 		if axis==2:active=0 if stage==WALK else 2
-		lens_colors[i]=colors[active if active==item[2] else 3]
+		lens_colors[i]=colors[active if not outage and active==item[2] else 3]
 		batch.set_instance_color(i,lens_colors[i])
 
 func _ready():

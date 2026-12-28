@@ -1,5 +1,6 @@
 extends Node3D
 var marks=[]
+var ink=[]
 var foot=AudioStreamPlayer3D.new()
 var index=0
 var radio=AudioStreamPlayer3D.new()
@@ -22,10 +23,13 @@ func _ready():
 	mesh.size=Vector3(.119,.003,.271)
 	var mat=StandardMaterial3D.new()
 	mat.albedo_color=Color("657389")
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	mesh.material=mat
 	for i in 44:
 		var mark=MeshInstance3D.new()
 		mark.mesh=mesh
+		mark.material_override=mat.duplicate()
+		ink.append(0.)
 		mark.cast_shadow=0
 		add_child(mark)
 		mark.hide()
@@ -45,6 +49,8 @@ func step(pos,yaw):
 	mark.position.y=maxf(.002,pos.y+.005)
 	mark.rotation.y=yaw
 	mark.visible=soft
+	ink[index]=1.
+	mark.material_override.albedo_color.a=.77
 	index=(index+1)%marks.size()
 
 func _exit_tree():
@@ -119,3 +125,10 @@ func city_tick(dt,clean):
 	if subtitle.visible:subtitle.text="— "+LINES[line_index][int(chat_age>=2.1)]
 	if not near_by and chat_age>1.:chat.volume_db=-11.
 	else:chat.volume_db=-6.
+
+func weather_marks(amount):
+	for i in marks.size():
+		if not marks[i].visible:continue
+		ink[i]=maxf(0.,ink[i]-amount)
+		marks[i].material_override.albedo_color.a=.77*ink[i]
+		marks[i].visible=ink[i]>0.

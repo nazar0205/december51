@@ -535,7 +535,7 @@ func walk(w:Walker,dt:float):
 		w.clearance=100.
 		progress=-progress
 	elif progress< -CURB and progress> -CORNER:
-		if junction.stage!=junction.WALK:
+		if not junction.may_cross():
 			target=minf(target,maxf(0.,(-CURB-progress)*3.))
 			w.look=.48*sin(time*2.6+w.index)
 	elif absf(w.s)>10.:
@@ -595,7 +595,7 @@ func walk(w:Walker,dt:float):
 			var gap=(ahead.s-w.s)*w.sign_dir
 			if gap>0.:travel=minf(travel,maxf(0.,gap-.61))
 	if not w.in_road and progress<0. and progress+travel> -CURB:
-		if junction.stage==junction.WALK:w.in_road=true
+		if junction.may_cross():w.in_road=true
 		else:
 			travel=maxf(0.,-CURB-progress)
 			w.speed=0.

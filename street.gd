@@ -14,6 +14,8 @@ var rng=RandomNumberGenerator.new()
 var trees=[]
 var sedan
 var fixtures=[]
+var stacks=[]
+var storefronts=[]
 var parking=[]
 var windows=[]
 var breakables=[]
@@ -380,6 +382,12 @@ func front(side,z,j):
 	# A recessed shop behind a freestanding row of piers.
 	block(base-out*5.15+up*2,Vector3(7.7,4,8.96),WOOD,true)
 	block(base-out*4.5+up*(h+4)*.5,Vector3(9,h-4,8.96),wall,true)
+	stacks.append(base-out*5+up*(h+1.4)+along*3)
+	detail=true
+	for i in 17:
+		var length=.12+.34*absf(sin(i*12.61+z))
+		block(base+up*(h-.5*length)+out*.245+along*(i-8)*.49,Vector3(.061,length,.061),"bdd3e1",false,"cap",Basis(Vector3.RIGHT,PI))
+	detail=false
 	block(base-out*4.5+up*(h+.08),Vector3(9.38,.22,9),SNOW)
 	for k in [-1,1]:
 		var edge=base+along*k*4.22
@@ -438,12 +446,14 @@ func front(side,z,j):
 				if y<h-3:block(deck+up*i*.1875+along*(i*.17-1.3),Vector3(.78,.059,.19),IRON)
 	solid_box(base+up*3.18+out*.59,Vector3(1.6,1.56,8.85),16)
 	var sign_depth=1.58 if cinema else .32
+	capturing=breakable(base+up*3.54+out*sign_depth*.5,Vector3(sign_depth+.12,1.,8.08),"awning")
 	block(base+up*3.54+out*sign_depth*.5,Vector3(sign_depth,1,8.04),paint)
-	label(base+out*(sign_depth+.025)+up*3.55,side,SHOPS[index],.74 if cinema else .49)
+	capturing.visual_label=label(base+out*(sign_depth+.025)+up*3.55,side,SHOPS[index],.74 if cinema else .49)
 	for y in [3.11,3.97]:
 		block(base+up*y+out*sign_depth,Vector3(.095,.059,8.1),"cb9e60")
 		if cinema:
 			for i in 32:block(base+up*y+out*1.65+along*(i*.25-3.875),Vector3.ONE*.083,"fff0ac",false,"oval")
+	capturing=null
 	if cinema:label(base+out*1.61+up*2.83,side,"СЕГОДНЯ     •     НА ЗАПАД",.188)
 	block(base+up*1.5-out*.49,Vector3(.16,3,1.73),WOOD,true)
 	for k in [-1,1]:
@@ -454,6 +464,14 @@ func front(side,z,j):
 		detail=true
 		block(shop+up*1.72+out*.019,Vector3(3.01,2.29,1),"window_pane",false,"pane",Basis(up,-side*PI/2))
 		detail=false
+		storefronts.append(windows.back())
+		if k==1:
+			var bottle=shop+out*.27+up*.86+along*.74
+			capturing=breakable(bottle,Vector3(.148,.36,.148),"bottle")
+			block(bottle-up*.045,Vector3(.122,.256,.122),"284939",false,"round")
+			block(bottle+up*.112,Vector3(.055,.122,.055),"284939",false,"round")
+			block(bottle,Vector3(.125,.081,.125),"e7d5ab",false,"round")
+			capturing=null
 		block(shop-out*.51+up*.29,Vector3(1.39,.58,3.14),paint,true)
 		block(shop-out*1.11+up*1.79,Vector3(3.09,2.46,1.),"shelves",false,"pane",Basis(up,-side*PI/2))
 		detail=true
@@ -616,8 +634,8 @@ func prop(p,i):
 			for k in [-1,0,1]:
 				fir(p+Vector3.BACK*k*.52,1.14 if k else 1.53,0)
 		7:
+			capturing=breakable(p+up*1.44,Vector3(.95,2.88,.12),"sign")
 			rod(p,p+up*2.78,.084,IRON)
-			capturing=breakable(p+up*2.46,Vector3(.95,.83,.10),"sign")
 			block(p+up*2.46,Vector3(.95,.83,.079),red)
 			var sign_text=label(p+up*2.46+Vector3.BACK*.056,0,"СТОП",.306)
 			if capturing:capturing.visual_label=sign_text
@@ -663,6 +681,7 @@ func cross_street():
 				var shift=9.6 if i==1 and k==side else 4.
 				fir(p+Vector3.RIGHT*side*shift,5.4+i,2 if i%2 else 1)
 			var corner=Vector3(side*5.21,0,k*5.28)
+			capturing=breakable(corner+Vector3.UP*1.76,Vector3(.51,3.52,.51),"signal")
 			rod(corner,corner+Vector3.UP*3.39,.097,IRON)
 			block(corner+Vector3.UP*3,Vector3(.39,.99,.39),IRON)
 			block(corner+Vector3.UP*2.07,Vector3(.31,.44,.31),IRON)
@@ -670,6 +689,7 @@ func cross_street():
 				var hood=corner+Vector3.UP*(2.822+.3*i)
 				block(hood+Vector3(0,0,-k*.246),Vector3(.29,.036,.242),IRON)
 				block(hood+Vector3(-side*.246,0,0),Vector3(.242,.036,.29),IRON)
+			capturing=null
 			# The road shader paints the worn crossing and stop lines.
 			for j in 17:
 				var x=side*(8+j*2.35)

@@ -1,0 +1,18 @@
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float strength=.1;
+uniform vec3 warmth:source_color=vec3(1.,.79,.49);
+varying float height;
+varying vec3 world;
+void vertex(){
+ height=clamp(.5-VERTEX.y,0.,1.);
+ world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+}
+void fragment(){
+ float body=abs(dot(NORMAL,VIEW));
+ float falloff=(1.-smoothstep(.02,1.,height))*smoothstep(-.02,.08,height);
+ float floor_fade=smoothstep(.02,.42,world.y);
+ float soft=smoothstep(.01,.42,body);
+ ALBEDO=warmth;
+ ALPHA=strength*soft*floor_fade*falloff*smoothstep(.2,1.3,length(VERTEX));
+}

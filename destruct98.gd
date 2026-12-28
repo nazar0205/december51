@@ -25,7 +25,8 @@ func burst(dir):
 	if light:
 		light.set_meta("broken",true)
 		light.hide()
-	if kind=="lamp":
+	if kind=="signal":return true
+	if kind=="lamp" or kind=="bottle":
 		for item in pieces:item[0].set_instance_transform(item[1],Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.0001),position))
 		return true
 	var loose=RigidBody3D.new()
@@ -35,7 +36,7 @@ func burst(dir):
 	# Bound physics and draw cost even when every prop is destroyed.
 	var debris=get_tree().get_nodes_in_group("world_debris")
 	if debris.size()>=24:debris[0].queue_free()
-	loose.collision_layer=1
+	loose.collision_layer=0 if kind=="awning" else 1
 	loose.collision_mask=1|4|8
 	loose.linear_damp=.65
 	loose.angular_damp=.7
@@ -66,6 +67,10 @@ func burst(dir):
 		visual_label.hide()
 	loose.linear_velocity=(dir.slide(Vector3.UP).normalized()*2.2+Vector3.UP*.8).limit_length(3.)
 	loose.angular_velocity=Vector3(1.7,.8,-1.2)
+	if kind=="sign":
+		loose.scale=Vector3.ONE
+		loose.angular_velocity*=2.
+	if kind=="awning":loose.angular_velocity=Vector3(.18,.06,.86)
 	get_tree().create_timer(24.,false).timeout.connect(func():
 		if is_instance_valid(loose):loose.queue_free())
 	# Two small physical fragments; the main assembly retains its collision.

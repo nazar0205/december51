@@ -234,6 +234,7 @@ func in_reach(pane):
 func nearby():
 	if scene.driving.mode!=scene.driving.WALK or wait>0.:return []
 	if not inside:
+		if scene.district_fx.seat or scene.district_fx.carry:return scene.district_fx.choices()
 		for i in [HOME,BAKERY]:
 			if p.position.distance_squared_to(ENTRIES[i])<3.65:return [["home","В квартиру"] if i==HOME else ["shop","В пекарню"]]
 		if robbery:return [["cancel","Отойти от кассы"]]
@@ -252,14 +253,17 @@ func nearby():
 			var actions=[]
 			if job==i:actions.append(["deliver","Передать заказ  •  $2"])
 			if scene.driving.car.position.distance_squared_to(pump)<27.:
-				if scene.driving.car.dynamics.damage>.01 or scene.driving.car.dynamics.punctures>0:actions.append(["repair98","Ремонт • $1"])
+				if scene.driving.car.dynamics.damage>.01 or scene.driving.car.dynamics.punctures>0 or true in scene.driving.car.broken or scene.driving.car.glazing.holes or scene.driving.car.fittings.leak>0.:actions.append(["repair98","Ремонт • $1"])
 				if actions.size()<2:actions.append(["fill","Бензин 5 л  •  25¢"])
 				if actions.size()<2:actions.append(["paint98","Покраска • 60¢"])
 			return actions if actions else [["station","Узнать цену бензина"]]
 		if nearby_glass and in_reach(nearby_glass) and nearby_glass.shop not in stolen:
 			return [["rob","Ограбить магазин"]]
-		return []
+		return scene.district_fx.choices()
 	var v=p.position-ORIGIN
+	if inside in [HOME,BAKERY] and room and v.z< -2. and absf(v.x)>2.24:
+		var i=int(v.x>0.)
+		return [["window"+str(i),"Закрыть окно" if room.opened[i] else "Открыть окно"]]
 	if v.z>2.32 and absf(v.x)<1.22:return [["exit","На улицу"]]
 	if inside==3:
 		if v.z>.1 and v.z<1.6 and absf(v.x)<2.6:
@@ -284,6 +288,13 @@ func use(cmd):
 	for item in nearby():
 		if item[0]==cmd:valid=true
 	if not valid:return
+	if scene.district_fx.act(cmd):return
+	if cmd in ["window0","window1"]:
+		var i=int(cmd=="window1")
+		room.opened[i]=not room.opened[i]
+		scene.district_fx.perform("push",.55)
+		latch.play()
+		return
 	if cmd.begins_with("venue:"):
 		venue=scene.street.venues[int(cmd.get_slice(":",1))]
 		wait=.64
@@ -320,6 +331,7 @@ func use(cmd):
 				p.recolor(coat)
 				show_note("Артур сменил пальто")
 			else:
+				scene.district_fx.perform("eat",1.9)
 				scene.fight.hp=min(100,scene.fight.hp+(12 if cmd=="drink98" else 30))
 				show_note("Артур отдохнул")
 		"call","dispatch":
@@ -371,6 +383,7 @@ func use(cmd):
 			room.merchant.speaking=1.4
 			show_note("— Спасибо! С праздником!")
 		"eat0","eat1":
+			scene.district_fx.perform("eat",1.6)
 			bag[int(cmd=="eat1")]-=1
 			show_note("Артур перекусил")
 		"hat":

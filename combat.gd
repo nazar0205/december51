@@ -104,7 +104,7 @@ func setup(scene):
 		players.append(a)
 		noises.append(noise(i))
 	noises.append(noise(4))
-	noises.append(noise(5))
+	for k in range(5,9):noises.append(noise(k))
 	add_child(shards)
 	shards.emitting=false
 	shards.one_shot=true
@@ -149,6 +149,12 @@ func noise(k):
 			var sparkle=sin(21400.*t)+sin(27731.*t)+sin(11312.*t)
 			v=(r-low)*exp(-t*14.)+.17*sparkle*(exp(-t*11.)+.57*exp(-absf(t-.138)*30.)+.4*exp(-absf(t-.238)*26.))
 		if k==5:v=.66*sin(593.*t)*exp(-44.*t)+(r-low)*.47*exp(-4.3*t)
+		if k==6:v=(low+sin(970.*t)*.56)*exp(-t*36.)+r*.25*exp(-absf(t-.07)*85.)
+		if k==7:v=.4*(sin(8500.*t)+sin(14300.*t))*exp(-t*16.)+r*exp(-t*90.)
+		if k==8:v=(r-low)*exp(-t*50.)+.5*low*exp(-t*15.)
+		if k in [1,2]:
+			for delay in [.094,.213,.33]:
+				if t>delay:v+=low*.36*exp(-(t-delay)*18.)*(1.-delay*2.)
 		bytes.encode_s16(i*2,int(clampf(v,-1.,1.)*28000.))
 	wav.data=bytes
 	return wav
@@ -521,6 +527,7 @@ func fire():
 	var barrier=bullet_wall(muzzle,end)
 	if through and barrier and barrier.collider==through:
 		through.burst(line)
+		sound(6,through.position)
 		var q=PhysicsRayQueryParameters3D.create(muzzle,end,13|128)
 		var skip=world.street.garage.exclude.duplicate()
 		skip.append(through.get_rid())
@@ -540,7 +547,11 @@ func fire():
 		var kind=fleet.impact(vehicle)
 		if vehicle.car.driver and kind=="":vehicle.car.driver.dynamics.damage=minf(1.,vehicle.car.driver.dynamics.damage+.085)
 		if kind=="":effects.mark(vehicle.car.node,vehicle.position,-line,true)
-		if kind=="glass":
+		if kind=="lens":
+			tell("Фара разбита")
+			reticle=.17
+		if kind=="" :sound(7,vehicle.position)
+		if kind in ["glass","lens"]:
 			shards.global_position=vehicle.position
 			shards.direction=line+W*.52
 			shards.restart()
@@ -554,7 +565,11 @@ func fire():
 	if not vehicle and target==null and not world.life.inside:
 		var hit=barrier if barrier else wall
 		if hit and hit.position.distance_to(end)<.04 and not hit.collider.has_method("shatter"):
-			effects.mark(hit.collider,hit.position,hit.normal,hit.collider.has_method("burst") and not hit.collider.water)
+			var material=hit.collider.get("kind")
+			var wood=material in ["bench","fence","crate"]
+			var metal=hit.collider.has_method("burst") and not wood and material!="bottle"
+			sound(6 if wood else (7 if metal else 8),hit.position)
+			effects.mark(hit.collider,hit.position,hit.normal,metal,wood)
 		if hit and hit.collider.has_method("shatter") and hit.position.distance_to(end)<.04:
 			hit.collider.shatter()
 			shards.global_position=hit.position

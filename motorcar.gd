@@ -3,6 +3,7 @@ signal collision_alert(body,severity)
 var dynamics=preload("res://chassis.gd").new()
 var shell=preload("res://Ashford48.glb").instantiate()
 var wheels=[]
+var fittings=preload("res://panels.gd").new()
 var glazing
 var flat=[false,false,false,false]
 var rim
@@ -41,14 +42,14 @@ func setup(street):
 	add_child(fire)
 	fire.setup()
 	collision_layer=8
-	collision_mask=5
+	collision_mask=5|128
 	motion_mode=MOTION_MODE_FLOATING
 	col.shape=BoxShape3D.new()
 	col.shape.size=Vector3(1.97,1.29,4.85)
 	col.position.y=.79
 	add_child(col)
 	check.shape=col.shape
-	check.collision_mask=5
+	check.collision_mask=5|128
 	add_child(shell)
 	body=shell.get_node("Body")
 	rim=shell.get_node("Steering")
@@ -140,6 +141,8 @@ func setup(street):
 	radio.stream=preload("res://audio/cafe.ogg")
 	radio.stream.loop=true
 	radio.volume_db=-10.
+	body.add_child(fittings)
+	fittings.setup(self)
 	glazing=street.garage.register(body,self,paint,self)
 	update_lights()
 
@@ -147,12 +150,12 @@ func puncture(i):
 	if flat[i]:return
 	flat[i]=true
 	dynamics.punctures+=1
-	dynamics.pull+=(1. if i%2 else -1.)*(1. if i<2 else .37)
-	wheels[i].scale=Vector3(1.07,.784,.784)
+	fittings.losses[i]=maxf(.04,fittings.losses[i])
 	pose()
 
 func update_lights():
 	var active=occupied and lights
+	winter_fx.road.set_shader_parameter("intact",Vector2(float(not broken[0]),float(not broken[1])))
 	fronts.emission_energy_multiplier=1.55 if active else 0.
 	for i in 2:
 		beams[i].visible=active and not broken[i]
@@ -212,12 +215,12 @@ func pose():
 	for i in 4:
 		var inner=1. if i==1 else -1.
 		var turn=atan2(3.04*tan(dynamics.steer),3.04-.86*inner*tan(dynamics.steer))
-		wheels[i].position.y=.37+heights[i]-(.079 if flat[i] else 0.)
+		wheels[i].position.y=.37+heights[i]-.079*fittings.losses[i]
 		wheels[i].rotation=Vector3(dynamics.spin,-turn if i<2 else 0.,0.)
 	body.rotation=Vector3(dynamics.pitch*.58+dynamics.road_pitch,0,dynamics.roll*.58+dynamics.road_roll)
-	body.position.y=dynamics.heave-.02*dynamics.punctures
+	body.position.y=dynamics.heave-.02*dynamics.pressure_loss
 	body.rotation.z-=.022*dynamics.pull
-	body.rotation.x+=.013*(int(flat[2])+int(flat[3])-int(flat[0])-int(flat[1]))
+	body.rotation.x+=.013*(fittings.losses[2]+fittings.losses[3]-fittings.losses[0]-fittings.losses[1])
 	rim.rotation.z=-dynamics.steer*4.6
 	for item in ["DoorL","DoorR"]:
 		var panel=shell.get_node(item)
@@ -243,6 +246,7 @@ func drive(dt,turn,gas,brake,hand):
 		var n=hit.get_normal().slide(Vector3.UP).normalized()
 		var severity=maxf(0.,-velocity.dot(n))
 		if severity>2.7 and crash_delay<=0.:
+			if hit.get_collider().has_method("shatter"):hit.get_collider().shatter()
 			if hit.get_collider().has_method("burst"):hit.get_collider().burst(-n)
 			impacts+=1
 			collision_alert.emit(hit.get_collider(),severity)
@@ -253,6 +257,7 @@ func drive(dt,turn,gas,brake,hand):
 				var point=to_local(hit.get_position())
 				broken[int(point.x>0.)]=true
 			var dent=clampf((severity-2.)*.069,0.,.67)
+			fittings.strike(to_local(hit.get_position()),dent*1.35)
 			paint.set_shader_parameter(key,minf(1.,float(paint.get_shader_parameter(key) if paint.get_shader_parameter(key)!=null else 0.)+dent))
 			dynamics.damage=clampf(dynamics.damage+dent,0.,1.)
 			dynamics.dive_rate-=.58*signf(n.dot(basis.z))

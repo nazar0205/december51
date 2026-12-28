@@ -10,7 +10,7 @@ func _ready():
 	m.albedo_color=Color("211d1a")
 	disk.material=m
 
-func mark(parent,point,normal,metal):
+func mark(parent,point,normal,metal,wood=false):
 	if normal.length_squared()<.8:return
 	if marks.size()>=48:
 		var old=marks.pop_front()
@@ -23,7 +23,7 @@ func mark(parent,point,normal,metal):
 	hole.global_basis=Basis(Quaternion(Vector3.UP,normal.normalized()))
 	hole.visibility_range_end=23.
 	marks.append(hole)
-	if not metal:return
+
 	var fx=CPUParticles3D.new()
 	fx.emitting=false
 	fx.one_shot=true
@@ -37,10 +37,10 @@ func mark(parent,point,normal,metal):
 	fx.gravity=Vector3.DOWN*10.
 	fx.particle_flag_align_y=true
 	fx.mesh=BoxMesh.new()
-	fx.mesh.size=Vector3(.013,.113,.013)
+	fx.mesh.size=Vector3(.013,.113,.013) if metal else (Vector3(.013,.071,.021) if wood else Vector3(.04,.04,.038))
 	var mat=StandardMaterial3D.new()
 	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color=Color(1.9,.86,.23)
+	mat.albedo_color=Color(1.9,.86,.23) if metal else Color("99663d" if wood else "998881")
 	fx.mesh.material=mat
 	fx.cast_shadow=0
 	get_tree().current_scene.add_child(fx) if get_tree().current_scene else get_parent().add_child(fx)

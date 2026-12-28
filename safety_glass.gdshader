@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, shadows_disabled;
 uniform sampler2D city : source_color, repeat_enable, filter_linear_mipmap;
+uniform float mist=0.;
+uniform bool wiping=false;
 uniform int broken=0;
 uniform vec2 doors=vec2(0.);
 varying flat int pane;
@@ -36,6 +38,12 @@ void fragment(){
   float frost=1.-smoothstep(.0,.074,rim+.019*sin(43.*UV.x));
   float seal=1.-smoothstep(.008,.017,rim);
   ALBEDO=mix(vec3(.042,.083,.125)+sky*.66+vec3(.24,.28,.31)*frost,vec3(.022,.026,.029),seal);
-  ALPHA=clamp(.24+.54*edge_light*edge_light+.26*frost+.7*seal,.0,1.);
+  float condensation=mist*(.11+.45*(1.-smoothstep(.02,.33,rim)));
+  if(pane==0 && wiping){
+   vec2 sweep=vec2(fract(UV.x*2.)-.78,1.-UV.y);
+   condensation*=smoothstep(.68,.77,length(sweep));
+  }
+  ALBEDO=mix(ALBEDO,vec3(.55,.65,.71),condensation);
+  ALPHA=clamp(.24+condensation+.54*edge_light*edge_light+.26*frost+.7*seal,.0,1.);
  }
 }

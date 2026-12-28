@@ -1,4 +1,4 @@
-name: Android 010.1
+name: Android 010.2
 on:
   push:
     branches: ['build-010*']
@@ -32,11 +32,11 @@ jobs:
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: December51-010.1
+          name: December51-010.2
           if-no-files-found: error
           path: |
-            out/December51-010.1.apk
-            out/December51-010.1.apk.sha256
+            out/December51-010.2.apk
+            out/December51-010.2.apk.sha256
             out/*.log
   film:
     runs-on: ubuntu-24.04
@@ -46,43 +46,24 @@ jobs:
       - run: |
           set -eo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xauth ffmpeg
+          sudo apt-get install -y -qq xvfb xauth mesa-vulkan-drivers
           curl --retry 3 -fLsS https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/editor.zip
           echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  /tmp/editor.zip' | sha256sum -c
           unzip /tmp/editor.zip -d /tmp
           sudo install /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
           mkdir -p out
           godot --headless --editor --import
-          timeout 540 xvfb-run -a godot --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method gl_compatibility -s tests/film101.gd 2>&1 | tee out/scene010.log
-          grep -q '^FILM COMPLETE' out/scene010.log
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/scene010.log; then exit 1; fi
-          ffmpeg -loglevel error -framerate 20 -i out/sandbox%03d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart out/Ashford-010.1.mp4
-          cp out/sandbox014.png out/Arthur.png
-          cp out/sandbox075.png out/Residents.png
-          cp out/sandbox129.png out/Driver.png
+          for renderer in gl_compatibility mobile; do
+            timeout 240 xvfb-run -a godot --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method "$renderer" -s tests/dusk102.gd 2>&1 | tee "out/$renderer.log"
+            grep -q '^DUSK COMPLETE' "out/$renderer.log"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' "out/$renderer.log"; then exit 1; fi
+            mkdir -p "out/$renderer"
+            mv out/Dusk*.png "out/$renderer/"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Scene010.1
+          name: Scene010.2
           path: |
-            out/Ashford-010.1*.mp4
-            out/scene010.log
-            out/Arthur.png
-            out/Residents.png
-            out/Driver.png
-  release:
-    if: github.ref == 'refs/heads/build-010.1' && github.event_name == 'push'
-    needs: [build, film]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          merge-multiple: true
-      - name: Publish verified build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha256sum -c December51-010.1.apk.sha256
-          gh release create v0.0.10.1-r2 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "December '51 · 010.1 — Advanced City AI (r2)" --prerelease --notes "Android ARM64. Тестовая подпись. Городские маршруты, поведение водителей и обновлённый Артур. SHA $GITHUB_SHA" December51-010.1.apk December51-010.1.apk.sha256 Ashford-010.1.mp4 Arthur.png Residents.png Driver.png advanced.log bench101.log
+            out/**/*.png
+            out/*.log

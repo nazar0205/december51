@@ -82,6 +82,8 @@ func run():
 		for i in 28:await physics_frame
 		print("SHOT ",point," masks ",car.holes," ",car.flats)
 	check(car.holes==32,"gun breaks right rear glass")
+	check(car.driver.wheels[1].scale.y>.85 and car.driver.wheels[1].scale.y<1.,"tyre loses pressure progressively")
+	for i in 282:await physics_frame
 	check(car.flats==2 and car.driver.flat[1] and car.driver.wheels[1].scale.y<.85,"gun deflates right front tyre")
 	var d=car.driver.dynamics
 	d.advance(1./60.,Vector3(0,0,-12),Basis.IDENTITY,Vector3.ZERO,0.,0.,0.,false)

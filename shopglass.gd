@@ -1,4 +1,5 @@
 extends StaticBody3D
+signal splintered(pane)
 var batch
 var index=0
 var shop=""
@@ -20,6 +21,7 @@ func prepare(size,id):
 func shatter():
 	if broken:return
 	broken=true
+	splintered.emit(self)
 	collision_layer=0
 	batch.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3.ONE*.0001),Vector3(0,-4,0)))
 	# Leave individual saw-tooth edges in the frame.

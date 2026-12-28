@@ -1,0 +1,112 @@
+extends SceneTree
+var failures=0
+func _initialize():call_deferred("run")
+func check(ok,label):
+	if not ok:failures+=1
+	print("PASS " if ok else "FAIL ",label)
+
+func run():
+	var s=preload("res://main.tscn").instantiate()
+	root.add_child(s)
+	s.resume()
+	s.events.next_event=99999.
+	var fx=s.district_fx
+	var d=s.driving
+	var car=d.car
+	var fittings=car.fittings
+	var t=s.city.traffic
+	var j=s.city.junction
+	var p=s.player
+	var g=s.street.garage
+	p.set_physics_process(false)
+	for i in 6:await physics_frame
+	var pole=s.street.breakables.filter(func(b):return b.kind=="signal")[0]
+	var hit=s.fight.bullet_wall(Vector3(0,1.55,0),pole.position+Vector3.UP*1.35)
+	check(hit and hit.collider==pole,"signal housing in gun ray")
+	pole.burst(Vector3.LEFT)
+	check(j.outage and not j.open(0) and not j.open(1) and j.lens_colors.count(j.colors[3])==40,"all approaches dark")
+	check(not pole.burst(Vector3.LEFT),"pole trips once")
+	s.city.set_physics_process(false)
+	s.quarters.set_physics_process(false)
+	p.position=Vector3(26,.01,26)
+	var conflicts=0
+	var before=t.passages
+	var crossing=false
+	var entries=0
+	for i in 5400:
+		if i==1000:j.may_cross()
+		j.advance(1./60.,t.occupied(),false)
+		t.drive(1./60.)
+		if j.walking:crossing=true
+		var n=0
+		for c in t.cars:
+			if c.entry:n+=1
+		entries=maxi(n,entries)
+		if n>1 or (j.walking and n>0):conflicts+=1
+	print("OUTAGE crossings=",t.passages-before," simultaneous=",entries," conflicts=",conflicts)
+	check(t.passages-before>=6 and conflicts==0 and crossing,"traffic and pedestrians clear under all-way stop")
+	var bottle=fx.interactive.filter(func(b):return b.kind=="bottle")[0]
+	p.position=bottle.position.slide(Vector3.UP)+Vector3.RIGHT*signf(-bottle.position.x)*.46
+	fx.search()
+	check(fx.focus==bottle,"bottle in reach")
+	s.life.use("pick")
+	check(fx.carry and bottle.collision_layer==0,"pickup removes obstacle")
+	s.life.use("put")
+	check(not fx.carry and bottle.collision_layer==1 and bottle.position.y<.3,"put down in world")
+	bottle.burst(Vector3.LEFT)
+	s.street.windows[0].shatter()
+	check(fx.chips.size()==20 and fx.chips.filter(func(v):return not v[0].freeze).size()==13,"pooled physical shards")
+	var bench=fx.interactive.filter(func(b):return b.kind=="bench")[1]
+	p.position=bench.position.slide(Vector3.UP)+Vector3.RIGHT*signf(bench.position.x)*.72
+	fx.action_delay=0.
+	fx.search()
+	s.life.use("sit")
+	for i in 44:await physics_frame
+	check(fx.seat==bench and fx.seated==1.,"bench and seated pose")
+	bench.burst(Vector3.RIGHT)
+	for i in 3:await physics_frame
+	check(not fx.seat and p.model.position==Vector3.ZERO,"damaged bench releases Arthur")
+	var w=s.city.walkers[0]
+	w.visual.show()
+	w.visual.position=p.position+Vector3.BACK*.6
+	w.hp=100
+	w.fear=0.
+	w.in_road=false
+	fx.search()
+	s.life.use("hello")
+	check(fx.greeted==w and w.wait>0.,"greeting pauses passer-by")
+	s.life.place(1)
+	p.position=s.life.ORIGIN+Vector3(-3.,.01,-2.8)
+	s.life.use("window0")
+	for i in 60:await physics_frame
+	check(absf(s.life.room.frames[0].rotation.y)>.9,"apartment window swings")
+	s.life.place(0)
+	car.lights=true
+	car.start()
+	var start=car.to_global(Vector3(-.68,.765,-4.))
+	var end=car.to_global(Vector3(-.68,.765,-2.))
+	var lens=g.trace(start,end)
+	check(lens and g.impact(lens)=="lens" and car.broken[0] and not car.broken[1] and car.beams[1].visible and not car.beams[0].visible,"ballistic hit breaks only left headlight")
+	check(car.winter_fx.road.get_shader_parameter("intact")==Vector2(0,1),"asymmetric road reflection")
+	d.action("boot")
+	d.action("hood")
+	var fuel=d.fuel
+	fittings.strike(Vector3(0,.64,2.),.31)
+	for i in 82:await physics_frame
+	check(d.fuel<fuel and fittings.leak>0.,"rear damage drains fuel")
+	check(fittings.panels[0].rotation.x>.9 and fittings.panels[1].rotation.x< -.9,"independent hinged panels")
+	fittings.strike(Vector3(.9,.65,.1),.92)
+	check(not fittings.panels[3].visible and car.glazing.holes & 8,"door and attached pane detached")
+	d.service()
+	check(car.beams[0].visible and not fittings.missing and fittings.leak==0. and fittings.panels[3].visible,"service restores damage")
+	for i in 148:await physics_frame
+	check(fx.chips.all(func(v):return v[0].freeze and not v[0].visible),"shard pool goes to sleep")
+	s.pause_game()
+	s.city.hush()
+	car.park()
+	for child in s.sound.get_children():
+		if child is AudioStreamPlayer3D:child.stop()
+	s.queue_free()
+	for i in 5:await process_frame
+	print("IMMERSIVE FAILURES ",failures)
+	quit(failures)

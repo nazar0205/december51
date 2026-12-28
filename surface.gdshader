@@ -2,7 +2,16 @@ shader_type spatial;
 uniform bool rich=true;
 uniform float night=1.;
 uniform int kind;
+uniform sampler2D power : repeat_disable,filter_linear;
+uniform sampler2D elevation : source_color,repeat_enable,filter_linear_mipmap;
+uniform vec4 auto0;
+uniform vec4 auto1;
+uniform vec4 auto2;
+uniform vec3 hue0:source_color;
+uniform vec3 hue1:source_color;
+uniform vec3 hue2:source_color;
 uniform vec4 sedan;
+uniform vec2 intact=vec2(1.);
 uniform sampler2D district_light : repeat_disable,filter_linear;
 uniform sampler2D spill : repeat_disable,filter_linear;
 
@@ -25,6 +34,20 @@ float axis(float a){
  a=abs(a);
  return min(a,min(abs(a-52.),abs(a-106.)));
 }
+// Trace the road's reflected view against two horizontal slices per nearby
+// vehicle. Local axes follow the actual car, including through turns.
+vec3 mirror_car(vec4 car,vec3 paint,vec2 ray,float ripple){
+ if(dot(car.zw,car.zw)<.5)return vec3(0.);
+ vec2 side=vec2(-car.w,car.z);
+ vec2 p=pos.xz-car.xy;
+ vec2 lower=p+ray*.68;
+ vec2 upper=p+ray*1.35;
+ vec2 a=abs(vec2(dot(lower,side),dot(lower,car.zw)))+ripple;
+ vec2 b=abs(vec2(dot(upper,side),dot(upper,car.zw)-.21))+ripple;
+ float chassis=1.-smoothstep(.76,1.11,max(a.x,a.y*.39));
+ float roof=1.-smoothstep(.6,.95,max(b.x,b.y*.62));
+ return (paint+.042)*chassis+vec3(.078,.106,.157)*roof;
+}
 void fragment(){
  vec2 uv=pos.xz;
  bool wall=abs(norm.y)<.5;
@@ -32,6 +55,9 @@ void fragment(){
  if(wall)uv=vec2(east?pos.z:pos.x,pos.y);
  vec3 light_field=texture(spill,pos.xz/128.+.5).rgb;
  vec3 local_field=texture(district_light,pos.xz/300.+.5).rgb;
+ float live=texture(power,pos.xz/300.+.5).r;
+ local_field.r*=live;
+ light_field.r*=live;
  light_field=min(vec3(1.),light_field+local_field);
  float n=texture(grain,uv*.08).b;
  float weather=texture(grain,uv*.029).b;
@@ -127,9 +153,17 @@ void fragment(){
    delta.x+=(grain_line-.52)*spread;
    float lamp_strip=1./(1.+dot(delta*vec2(12.,2.6),delta)/(spread*spread));
    lamp_strip*=smoothstep(6.,12.,abs(source.y))*(1.-smoothstep(43.,48.,abs(source.y)));
+   lamp_strip*=texture(power,source/300.+.5).r;
    float district=texture(district_light,clamp(source/300.+.5,vec2(0.),vec2(1.))).r;
    float puddle=smoothstep(.59,.68,.49*weather+.28*silt+.23*detail.b);
    ROUGHNESS=mix(ROUGHNESS,.115,puddle*(1.-slush));
+   vec2 reflected=-eye.xz/max(.38,eye.y);
+   float ripple=(grain_line-.5)*.49+(grit-.5)*.33;
+   float film=(1.-slush)*max(melt,puddle)*(.28+.72*grazing);
+   vec3 facade=textureLod(elevation,vec2(atan(reflected.y,reflected.x+.0001)*.15915+.5,.53-.4*inversesqrt(1.+dot(reflected,reflected)))+vec2(.017,.039)*ripple,2.1).rgb;
+   vec3 cars=mirror_car(auto0,hue0,reflected,ripple)+mirror_car(auto1,hue1,reflected,ripple)+mirror_car(auto2,hue2,reflected,ripple);
+   EMISSION+=(facade*.43+cars*.87)*film;
+   ALBEDO*=1.-min(.47,length(cars))*film;
    // Reflect the broken line of warm shop lights in damp wheel tracks.
    vec2 glass=pos.xz-eye.xz*(1.68/max(.46,eye.y));
    float width=1.+.096*length(eye);
@@ -147,6 +181,7 @@ void fragment(){
    float reach=dot(to,sedan.zw)-2.4;
    float gap=abs(abs(dot(to,vec2(-sedan.w,sedan.z)))-.69);
    float trail=(1.-smoothstep(.06,.38+.065*max(0.,reach),gap))*smoothstep(0.,2.8,reach)*(1.-smoothstep(3.,13.,reach));
+   trail*=dot(to,vec2(-sedan.w,sedan.z))>0.?intact.y:intact.x;
    EMISSION+=vec3(1.,.74,.44)*trail*(.17+.62*wet+.51*ice)*(.54+grit*.6);
   }
  }else if(kind==3){

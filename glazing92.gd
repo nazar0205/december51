@@ -33,6 +33,7 @@ class CarState:
 	var detached=0
 	var engine_fx
 	var holes=0
+	var blown=0
 	var flats=0
 	var shapes=[]
 
@@ -124,6 +125,7 @@ func register(node,collider,coating,driver=null,lane=null):
 	car.glass.visibility_range_end=69.
 	node.add_child(car.glass)
 	if driver:
+		for part in driver.fittings.panels.slice(0,2):shape(car,part)
 		for part in driver.shell.get_children():
 			if part is MeshInstance3D and part.name!="Interior":shape(car,part)
 	else:shape(car,node)
@@ -154,6 +156,7 @@ func trace(start,end):
 		var b=node.to_local(end)
 		for pair in car.shapes:
 			var part=pair[0]
+			if not part.visible:continue
 			var hit=pair[1].intersect_segment(part.to_local(start),part.to_local(end))
 			if not hit:continue
 			var point=part.to_global(hit.position)
@@ -196,11 +199,30 @@ func impact(hit):
 			car.coating.set_shader_parameter("flats",car.flats)
 			if car.lane:car.lane.cruise=minf(car.lane.cruise,2.4)
 		return "tyre"
-	if not car.driver:dent(car,.19,car.node.to_local(hit.position))
+	var local=car.node.to_local(hit.position)
+	if local.z< -2.17 and Vector2(absf(local.x)-.68,local.y-.77).length()<.23:
+		var side=int(local.x>0.)
+		if car.driver and not car.driver.broken[side]:
+			car.driver.broken[side]=true
+			car.driver.update_lights()
+			return "lens"
+		elif not car.driver and not (car.blown & (1<<side)):
+			car.blown|=1<<side
+			car.coating.set_shader_parameter("blown",car.blown)
+			return "lens"
+	if car.driver:
+		car.driver.fittings.strike(local,.16)
+		var key=["front","rear","flank_l","flank_r"][0 if local.z< -1.29 else (1 if local.z>1.4 else (2 if local.x<0. else 3))]
+		var paint=car.driver.paint
+		paint.set_shader_parameter(key,minf(1.,float(paint.get_shader_parameter(key))+.095))
+	else:dent(car,.19,local)
 	return ""
 
 func dent(car,amount,local=Vector3(0.,0.,-2.)):
 	if car.driver:return
+	if amount>.38 and local.z< -1.35:
+		car.blown|=1<<int(local.x>0.)
+		car.coating.set_shader_parameter("blown",car.blown)
 	car.wear=minf(1.,car.wear+amount)
 	var panel=0 if local.z< -1.35 else (1 if local.z>1.35 else (2 if local.x<0. else 3))
 	car.damage_panels[panel]=minf(1.,car.damage_panels[panel]+amount)

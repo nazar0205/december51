@@ -5,6 +5,7 @@ var spray=[]
 var tracks=MultiMesh.new()
 var index=0
 var count=0
+var opacity=PackedFloat32Array()
 var last=[]
 var road
 var beam_on=false
@@ -54,6 +55,7 @@ func setup(street):
 	tracks.transform_format=MultiMesh.TRANSFORM_3D
 	tracks.use_colors=true
 	tracks.instance_count=POOL
+	opacity.resize(POOL)
 	tracks.visible_instance_count=0
 	var group=MultiMeshInstance3D.new()
 	group.multimesh=tracks
@@ -66,6 +68,7 @@ func stamp(a,b,color):
 	var orientation=Basis.looking_at((b-a).normalized()).scaled_local(Vector3(.215,1.,length+.016))
 	tracks.set_instance_transform(index,Transform3D(orientation,(a+b)*.5))
 	tracks.set_instance_color(index,color)
+	opacity[index]=color.a
 	index=(index+1)%POOL
 	count=mini(POOL,count+1)
 	tracks.visible_instance_count=count
@@ -89,3 +92,9 @@ func update(car):
 		if last.size()==2:stamp(last[i],at,Color(.11,.12,.15,.46 if sliding else .19))
 		next.append(at)
 	last=next
+
+func bury(amount):
+	for i in count:
+		if opacity[i]<=0.:continue
+		opacity[i]=maxf(0.,opacity[i]-amount*.36)
+		tracks.set_instance_color(i,Color(.11,.12,.15,opacity[i]))

@@ -29,6 +29,8 @@ var passages=0
 var horns=0
 var audio_on=DisplayServer.get_name()!="headless"
 var cycle_tick=0
+var priority_car
+var release_time=0.
 var reversals=0
 var escapes=0
 var manoeuvres:Array[Vehicle]=[]
@@ -53,6 +55,7 @@ class Vehicle:
 	var cruise:float
 	var entry:=false
 	var stop_light:=false
+	var stopped:=0.
 	var blocked:=false
 	var delay:=0.
 	var material:ShaderMaterial
@@ -381,7 +384,29 @@ func turn_step(c:Vehicle,dt):
 		indicate(c,0)
 		escapes+=1
 
+# Only stopped drivers with a clear exit compete. Never grant a second
+# approach until the rear of the last car or the pedestrian group is clear.
+func arbitrate(dt):
+	release_time-=dt
+	if occupied() or signal_box.walking or (signal_box.requested and signal_box.next_walk<=0.) or get_parent().crossing():
+		priority_car=null
+		return
+	var candidate=null
+	for c in cars:
+		if c.entry or c.stage or absf(c.s-STOP)>.35 or c.speed>.4:
+			c.stopped=0.
+			continue
+		c.stopped+=dt
+		if c.alarm>0. or c.incident>0. or c.stopped<.58 or c.cruise<=0. or not exit_clear(c):continue
+		if c==priority_car and release_time>0.:return
+		if candidate==null or c.stopped>candidate.stopped or (c.stopped==candidate.stopped and c.index<candidate.index):
+			candidate=c
+	if priority_car and release_time<=0.:priority_car.stopped=0.
+	priority_car=candidate
+	release_time=1.6
+
 func drive(dt:float):
+	if signal_box.outage:arbitrate(dt)
 	cooldown=maxf(0.,cooldown-dt)
 	cycle_tick+=1
 	var hero=player.position
@@ -435,7 +460,8 @@ func drive(dt:float):
 					if v.lane==c.origin and absf(v.s)>LIMIT-GAP-.2:
 						room=minf(room,LIMIT-c.s)
 						break
-		if not c.entry and c.s<=STOP and (not signal_box.open(c.axis) or (c.s> -22. and not exit_clear(c))):
+		var allowed=c==priority_car if signal_box.outage else signal_box.open(c.axis)
+		if not c.entry and c.s<=STOP and (not allowed or (c.s> -22. and not exit_clear(c))):
 			room=minf(room,STOP-c.s)
 		var longitudinal=hero.dot(c.dir)-c.s
 		var predicted=hero+player.velocity*clampf(longitudinal/8.,0.,.48)
@@ -524,6 +550,7 @@ func drive(dt:float):
 			reserve(c)
 			if c.stage:continue
 		var cruise=c.cruise*(1.-.33*storm)*(.94+.06*daylight)
+		if signal_box.outage and absf(c.s)<19.:cruise=minf(cruise,4.4)
 		if c.flee>0.:
 			c.flee=maxf(0.,c.flee-dt)
 			if c.alarm<=0.:cruise*=1.14

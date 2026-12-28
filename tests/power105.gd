@@ -6,7 +6,22 @@ func check(ok,label):
 	if not ok:
 		failures+=1
 		print("FAIL ",label)
+func slide(side,turn):
+	var d=Chassis.new()
+	var b=Basis.IDENTITY
+	var v=Vector3(side,0.,-13.)
+	for t in 15:
+		v=d.advance(1./60.,v,b,Vector3.ZERO,turn,0.,0.,false)
+		b=b.rotated(Vector3.UP,-d.yaw/60.)
+	return absf(v.dot(b.x))
+
 func _initialize():
+	for side in [-4.,4.]:
+		var aligned=slide(side,signf(side))
+		var straight=slide(side,0.)
+		var away=slide(side,-signf(side))
+		print("SLIDE ",side," corrected ",aligned," straight ",straight," opposite ",away)
+		check(aligned<straight and straight<away and aligned<1.3,"recover in direction of lateral travel")
 	var dt=1./60.
 	for k in 6:
 		var d=Chassis.new()

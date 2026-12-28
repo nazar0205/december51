@@ -141,7 +141,7 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	yaw=lerpf(yaw,rotation,1.-exp(-dt*(4.8+mu*5.)))
 	if abs_speed<.08:yaw=0.
 	var recovery=(.24 if drift else 1.-wheelspin*.43)*lateral
-	if side*steer<0. and speed>2. and not drift:
+	if side*steer>0. and speed>2. and not drift:
 		recovery*=1.+.19*smoothstep(.04,.31,absf(steer))
 	if not drift and absf(steer)<.065:recovery*=1.09
 	side_force=clampf(-side*9.5,-recovery,recovery)

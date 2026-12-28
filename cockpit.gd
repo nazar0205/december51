@@ -60,7 +60,7 @@ func setup(car):
 			part.position=Vector3(.10+.06*(i-5),1.01,-.577)
 		else:
 			part.mesh.size=Vector3(.042,.05,.058)
-			part.position=Vector3(-.004+.45*(i-10),1.076,-.572)
+			part.position=Vector3(.093+.35*(i-10),1.076,-.572)
 		part.material_override=inset if i>=10 else nickel
 		controls.add_child(part)
 	gauges()
@@ -93,8 +93,17 @@ func gauges():
 	ivory.albedo_color=Color("fce5b5")
 	ivory.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	fascia.roughness=.38
+	# Keep both auxiliary dials clear of the right hand at rest.
+	for i in 2:
+		var frame=MeshInstance3D.new()
+		frame.mesh=BoxMesh.new()
+		frame.mesh.size=Vector3(.235-i*.009,.167-i*.009,.009)
+		frame.position=Vector3(-.0365,1.081,-.589+.008*i)
+		frame.material_override=ivory if i==0 else fascia
+		frame.cast_shadow=0
+		controls.add_child(frame)
 	for j in 2:
-		var centre=Vector3(-.211+.107*j,1.093,-.584)
+		var centre=Vector3(-.09+.107*j,1.093,-.572)
 		var dial=MeshInstance3D.new()
 		var circle=CylinderMesh.new()
 		circle.top_radius=.047
@@ -123,7 +132,7 @@ func gauges():
 		mark.pixel_size=.00058
 		mark.modulate=Color("ffe7bf")
 		controls.add_child(mark)
-	trip.position=Vector3(-.164,1.028,-.577)
+	trip.position=Vector3(-.0365,1.025,-.563)
 	trip.font_size=44
 	trip.pixel_size=.00054
 	trip.modulate=Color("fee1ae")

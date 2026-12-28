@@ -108,10 +108,11 @@ func speak(where):
 	chat.pitch_scale=[.94,1.04,1.,1.08][line_index%4]
 	if DisplayServer.get_name()!="headless":chat.play()
 
+var cabin_loss=0.
 func mix_weather(day,storm):
-	get_child(0).volume_db=-20.+12.*storm
+	get_child(0).volume_db=-20.+12.*storm-cabin_loss
 	get_child(0).pitch_scale=.92+.28*storm
-	get_child(1).volume_db=-15.+7.*day
+	get_child(1).volume_db=-15.+7.*day-cabin_loss
 
 func city_tick(dt,clean):
 	rail_delay-=dt
@@ -123,8 +124,8 @@ func city_tick(dt,clean):
 	var near_by=listener.position.distance_squared_to(chat.position)<53.
 	subtitle.visible=not clean and near_by and chat_age<4.2
 	if subtitle.visible:subtitle.text="— "+LINES[line_index][int(chat_age>=2.1)]
-	if not near_by and chat_age>1.:chat.volume_db=-11.
-	else:chat.volume_db=-6.
+	if not near_by and chat_age>1.:chat.volume_db=-11.-cabin_loss
+	else:chat.volume_db=-6.-cabin_loss
 
 func weather_marks(amount):
 	for i in marks.size():

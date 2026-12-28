@@ -150,6 +150,10 @@ func run():
 	var w=scene.city.walkers[0]
 	car.position=w.visual.position+Vector3.BACK*4.
 	car.occupied=true
+	# The isolated rolling scenario starts after park(), which shuts the motor off.
+	car.power.start(driver.fuel,false)
+	for tick in 90:car.power.update(1./60.,-8.,car.dynamics,driver.fuel,0.,0.,false)
+	check(car.power.running,"rolling scenario has a running engine")
 	car.velocity=Vector3.FORWARD*6.
 	p.position=car.position
 	scene.city.walk(w,1./60.)

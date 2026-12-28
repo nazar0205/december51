@@ -93,7 +93,7 @@ func setup(scene):
 			town.shade(UP*.021,2.95,6.12).reparent(body,false)
 			var start=fposmod(i*67.+side*49.,258.)-129.
 			body.position=base+dir*start
-			vans.append({"ai":preload("res://motorist.gd").new(vans.size()),"alert":0.,"state":state,"incident":0.,"body":body,"base":base,"dir":dir,"s":start,"speed":0.,"mat":mat})
+			vans.append({"ride":preload("res://ride105.gd").new(k),"ai":preload("res://motorist.gd").new(vans.size()),"alert":0.,"state":state,"incident":0.,"body":body,"base":base,"dir":dir,"s":start,"speed":0.,"mat":mat})
 
 func fit(parent,k,mat):
 	var trim=MeshInstance3D.new()
@@ -230,6 +230,7 @@ func roll(v,dt):
 			v.mat.set_shader_parameter("braking",float(limit<6.))
 			v.mat.set_shader_parameter("lamps",float(city.traffic.night))
 	v.ai.update(self,v,dt,limit,pace)
+	v.ride.motion(v.state.node,v.body,v.speed,city.player.position,dt)
 
 func _physics_process(dt):
 	tick+=1

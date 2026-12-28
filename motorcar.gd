@@ -28,11 +28,7 @@ var lens_nodes=[]
 var lights=true
 var radio_on=false
 var allowed=true
-var occupied=false:
-	set(value):
-		if value and not occupied and velocity.length()>4. and not power.seized:
-			power.running=true # rolling handover with the drivetrain engaged
-		occupied=value
+var occupied=false
 var boarding=null
 var crash_delay=0.
 var impacts=0
@@ -191,7 +187,7 @@ func start():
 func park():
 	occupied=false
 	power.stop()
-	road_audio.silence()
+	if is_instance_valid(road_audio):road_audio.silence()
 	velocity=Vector3.ZERO
 	dynamics.gear=1
 	dynamics.reverse_delay=0.
@@ -293,4 +289,5 @@ func drive(dt,turn,gas,brake,hand):
 	elif skid.playing:skid.stop()
 
 func _exit_tree():
+	if is_instance_valid(road_audio):road_audio.silence()
 	for a in [engine,skid,effect,radio]:a.stop()

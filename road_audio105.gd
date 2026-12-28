@@ -33,6 +33,10 @@ func clip(kind,loop):
 	return wav
 
 func setup(car):
+	car.add_child(pulse)
+	pulse.unit_size=8.
+	pulse.max_distance=38.
+	voice(car)
 	var voices=[starter,road,knock,brake_voice]
 	for i in voices.size():
 		var a=voices[i]
@@ -43,7 +47,7 @@ func setup(car):
 	starter.volume_db=-12.
 	knock.volume_db=-14.
 func silence():
-	for a in [starter,road,knock,brake_voice]:a.stop()
+	for a in [starter,road,knock,brake_voice,pulse]:a.stop()
 func crank(car):
 	if car.audible:
 		starter.pitch_scale=clampf(.93+car.power.temp*.002,.8,1.15)
@@ -56,6 +60,11 @@ func mix(car,dt,brake,hand):
 	var speed=car.velocity.length()
 	var inside=6. if car.cockpit.enabled else 0.
 	var d=car.dynamics
+	if car.power.running:
+		pulse.pitch_scale=clampf(d.rpm/1200.,.48,3.8)
+		pulse.volume_db=-28.+minf(6.,absf(d.acceleration)*2.)-inside*.45
+		if not pulse.playing:pulse.play()
+	elif pulse.playing:pulse.stop()
 	delay=maxf(0.,delay-dt)
 	if speed>.8:
 		if not road.playing:road.play()
@@ -71,3 +80,26 @@ func mix(car,dt,brake,hand):
 		brake_voice.volume_db=-22.-inside
 		brake_voice.pitch_scale=.73+speed*.025
 	else:brake_voice.stop()
+
+# A one-second loop at 1200 rpm. Change firing order harmonics per motor.
+var pulse=AudioStreamPlayer3D.new()
+var collection={}
+func voice(car):
+	if not car.audible:return
+	var k=car.model_type
+	if not collection.has(k):
+		var wav=AudioStreamWAV.new()
+		var data=PackedByteArray()
+		data.resize(24000)
+		var rate=[60,80,60,40,80,60][k]
+		for i in 12000:
+			var a=TAU*rate*i/12000.
+			var tone=sin(a)+.33*sin(2.*a+k*.4)+(.15+.04*k)*sin(3.*a)+.15*sin(a*.5)
+			data.encode_s16(i*2,roundi(tone*13800.))
+		wav.data=data
+		wav.mix_rate=12000
+		wav.format=AudioStreamWAV.FORMAT_16_BITS
+		wav.loop_mode=AudioStreamWAV.LOOP_FORWARD
+		wav.loop_end=12000
+		collection[k]=wav
+	pulse.stream=collection[k]

@@ -77,6 +77,7 @@ func setup(owner_scene):
 	trim.material_override=trim_material
 	car.body.add_child(trim)
 	trim.mesh=scene.quarters.trims[0]
+	trim.layers=1<<18
 	car.power.configure(0,car.dynamics)
 	car.power.temp=air_temp()
 	scene.city.traffic.private_car=car
@@ -288,6 +289,7 @@ func take(slot):
 		state.coating.set_shader_parameter("wear",damage)
 		scene.street.garage.dent(state,0.)
 	car.power.configure(car.model_type,car.dynamics)
+	car.road_audio.voice(car)
 	car.dynamics.storm=weather
 	slot.damage=damage
 	var previous=[car.fittings.missing,car.fittings.damage,car.fittings.leak,car.fittings.grime,car.fittings.snow,car.fittings.losses]
@@ -393,6 +395,8 @@ func route(e):
 	return false
 
 func cabin(on):
+	scene.sound.cabin_loss=8. if on else 0.
+	scene.sound.rail.volume_db=-11.-scene.sound.cabin_loss
 	var cockpit=car.cockpit
 	cockpit.enabled=on
 	cockpit.instruments(on)
@@ -731,6 +735,8 @@ func _physics_process(dt):
 	var hand="hand" in buttons or Input.is_key_pressed(KEY_SPACE)
 	fuel=car.power.update(dt,air_temp(),car.dynamics,fuel,brake if car.dynamics.gear<0 else gas,car.velocity.length(),car.fire.exploded)
 	if car.power.temp>104.:car.fire.smoke.emitting=true
+	trim_material.set_shader_parameter("damage_panels",car.fittings.damage)
+	trim_material.set_shader_parameter("powder",car.fittings.snow)
 	trim_material.set_shader_parameter("braking",float(hand or brake>0.))
 	trim_material.set_shader_parameter("lamps",float(car.lights))
 	var last=car.position

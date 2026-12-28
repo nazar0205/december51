@@ -43,6 +43,7 @@ const LOCK=acos((1.+LANE/RADIUS)*.5)
 class Vehicle:
 	var body:AnimatableBody3D
 	var mesh:MeshInstance3D
+	var ride
 	var motor:AudioStreamPlayer3D
 	var axis:int
 	var index:int
@@ -102,6 +103,7 @@ func setup(street,p,junction):
 		for j in 4:
 			var c=Vehicle.new()
 			c.index=cars.size()
+			c.ride=preload("res://ride105.gd").new(c.index%6)
 			c.axis=lane/2
 			c.origin=lane
 			c.lane=lane
@@ -598,6 +600,7 @@ func drive(dt:float):
 				c.axis=c.lane/2
 			c.initial=false
 		locate(c)
+		c.ride.motion(c.mesh,c.body,c.speed,hero,dt)
 		if cycle_tick%6==c.index%6 or not c.initial:
 			c.initial=true
 			var distance=hero.distance_to(c.body.position)
@@ -606,8 +609,8 @@ func drive(dt:float):
 			c.audible=distance<motor_range and c.body.visible
 			if c.audible:
 				if audio_on and not c.motor.playing:c.motor.play(.12*c.index)
-				c.motor.pitch_scale=.73+.068*c.speed+.018*(c.index%4)
-				c.motor.volume_db=-19.+.52*c.speed
+				c.motor.pitch_scale=(.74+c.ride.d.rpm*.00021 if c.ride.live else .73+.068*c.speed)+.018*(c.index%4)
+				c.motor.volume_db=-19.+.52*c.speed-(7. if private_car and private_car.cockpit.enabled else 0.)
 			elif c.motor.playing:c.motor.stop()
 
 	peak_queue=maxi(peak_queue,queued)

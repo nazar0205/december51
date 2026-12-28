@@ -128,7 +128,7 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 		step_up+=.064*pivot*maxf(0.,side*sin(pivot_phase))
 		z+=side*.102*yaw_lag*quiet*cos(pivot_phase)
 		var target=xf*Vector3(x,0,z)
-		var support=grounded and u<stance and moving>.65 and absf(turn)<1.55
+		var support=grounded and (u<stance or step_up<.025) and moving>.65 and absf(turn)<1.55
 		if support and planted[i] and target.distance_squared_to(anchors[i])<.0121:
 			target=anchors[i]
 		elif support:
@@ -173,7 +173,7 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 	var change=(pelvis_rate+omega*error)*dt
 	pelvis_height=pose.y+(error+change)*decay
 	pelvis_rate=(pelvis_rate-omega*change)*decay
-	pose.y=pelvis_height
+	pose.y=minf(pelvis_height,pose.y+.003)
 	sk.set_bone_pose_position(hips,pose)
 	for i in 2:
 		var ids=legs[i]

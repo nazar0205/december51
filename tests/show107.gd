@@ -18,6 +18,17 @@ func run():
 	for i in 6:await physics_frame
 	var c=s.city
 	var p=s.player
+	var detail=p.skeleton.get_node("Anatomy/WinterTailoring")
+	check(detail.get_node(detail.skeleton)==p.skeleton and detail.skin==p.skeleton.get_node("Anatomy").skin,"shared hero skeleton")
+	for model in 6:
+		var near=preload("res://tailor107.gd").get_mesh(model)
+		var arrays=near.surface_get_arrays(0)
+		var weights=arrays[Mesh.ARRAY_WEIGHTS]
+		var bones=arrays[Mesh.ARRAY_BONES]
+		var valid=weights.size()==4*arrays[0].size()
+		for j in range(0,weights.size(),4):
+			if bones[j]>=17 or absf(weights[j]+weights[j+1]+weights[j+2]+weights[j+3]-1.)>.005:valid=false
+		check(valid,"skin weights and binds %d"%model)
 	var cam=Camera3D.new()
 	s.add_child(cam)
 	cam.fov=36.

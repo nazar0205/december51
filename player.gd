@@ -53,7 +53,8 @@ func _ready():
 	knit.set_shader_parameter("hair",Color("3b251f"))
 	knit.set_shader_parameter("skin",Color("d79d75"))
 	trim.material_override=knit
-	skeleton.add_child(trim)
+	trim.skeleton=NodePath("../..")
+	skeleton.get_node("Anatomy").add_child(trim)
 	add_child(motion)
 	motion.build(actor)
 	feet=preload("res://footwork.gd").new(skeleton)

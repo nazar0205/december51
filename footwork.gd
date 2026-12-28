@@ -91,6 +91,9 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 	rotate(hips,Vector3(0.,-.073*yaw_lag,.025*pivot_weight*cos(pivot_phase)))
 	pose.x+=.022*pivot_weight*cos(pivot_phase)
 	pose.x+=.011*quiet*sin(.92*clock)
+	var support_shift=.011*sin(TAU*(cycle+.06))*moving*(1.-run*.46)
+	pose.x+=support_shift
+	rotate(chest,Vector3(0.,-.032*moving*sin(TAU*cycle),-support_shift*1.6))
 	var stance=lerpf(.415,.317,smoothstep(1.35,3.,speed))
 	stance=lerpf(stance,.224,run)-.043*sprint
 	var extent=stride*stance*moving
@@ -126,7 +129,7 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 		z+=side*.102*yaw_lag*quiet*cos(pivot_phase)
 		var target=xf*Vector3(x,0,z)
 		var support=grounded and u<stance and moving>.65 and absf(turn)<1.55
-		if support and planted[i] and target.distance_to(anchors[i])<.095:
+		if support and planted[i] and target.distance_squared_to(anchors[i])<.0121:
 			target=anchors[i]
 		elif support:
 			anchors[i]=target
@@ -182,3 +185,4 @@ func apply(dt,cycle,speed,stride,turn,grounded,hit):
 		hem[i]=clampf(hem[i]+dt*hem_rate[i],-.66,.66)
 		var follow=lerpf(.63*desired+.37*hem[i],sk.get_bone_pose_rotation(ids[3]).get_euler().x,moving*.48)
 		sk.set_bone_pose_rotation(ids[3],Quaternion.from_euler(Vector3(follow,-.13*yaw_lag,.036*side*moving-.075*lean)))
+

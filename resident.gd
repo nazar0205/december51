@@ -1,4 +1,11 @@
 extends Node3D
+var base_mesh
+var surface
+var portrait=false
+var identity=0
+var scarf=Vector2.ZERO
+var turn_prev=0.
+var iris_pose=Vector3.ZERO
 var performance=preload("res://performance106.gd").new()
 var activity=""
 var sampled=-1.
@@ -56,6 +63,11 @@ func outfit(i,street):
 	mat.set_shader_parameter("scarf",Color(SCARVES[(i/2)%4]))
 	mat.set_shader_parameter("skin",Color(["c18768","b17b62","dfa781","8d5c43","bb8368"][(i*3+i/5)%5]))
 	fabric=mat
+	surface=mesh
+	base_mesh=mesh.mesh
+	identity=i
+	mat.set_shader_parameter("grey",.73 if variant==4 else .06*(i%4))
+	mat.set_shader_parameter("iris",Color(["506c61","604234","3d535e","734b29"][i%4]))
 	mesh.material_override=mat
 	mesh.lod_bias=1.18
 	mesh.cast_shadow=0
@@ -105,14 +117,26 @@ func animate(dt,speed,look,clock,distance):
 	gaze=lerpf(gaze,look,1.-exp(-7.*dt))
 	if not visible or clock<next_pose:return
 	if distance>15.:sampled=clock
-	next_pose=clock+(.16 if distance>31 else (.10 if distance>19 else (.04 if distance>9 else 0.)))
+	if (portrait and distance>5.8) or (not portrait and distance<4.7):
+		portrait=not portrait
+		surface.mesh=preload("res://tailor107.gd").get_mesh(variant) if portrait else base_mesh
+		fabric.set_shader_parameter("close_view",portrait)
+	if portrait:
+		iris_pose=preload("res://tailor107.gd").eyes(clock,identity,gaze,fear)
+		fabric.set_shader_parameter("eyes",iris_pose)
+		var sway=clampf(angle_difference(turn_prev,rotation.y),-.15,.15)
+		scarf=scarf.lerp(Vector2(.012*sin(clock*3.1+identity)+sway*.26,.012*absf(hem)+.004*speed+.008*sin(phase*TAU)),1.-exp(-8.*dt))
+		fabric.set_shader_parameter("drape",scarf)
+		turn_prev=rotation.y
+	next_pose=clock+(.20 if distance>30. else (.125 if distance>17. else (.064 if distance>9. else (.032 if distance>4.7 else 0.))))
 	if distance<13.:
 		fabric.set_shader_parameter("expression",Vector2(talk_amount(clock),fear))
 	Stride.pedestrian(sk,gait_ids,variant,phase,sprint,weight)
 	var talk=clampf(speaking,0.,1.)*(1.-fear)
 	var shiver=cold*(.025+.015*sin(clock*16.))
 	var gesture=sin(clock*4.5+variant)
-	overlay("Chest",shiver,.2*gaze+.08*talk*gesture)
+	var transfer=sin(phase*TAU)*weight
+	overlay("Chest",shiver+.04*sprint,.2*gaze+.08*talk*gesture-.042*transfer,.029*transfer)
 	overlay("Head",.034*sin(2.*clock+TAU*phase)+.074*talk*sin(clock*5.)+.08*cold,gaze+.06*talk*gesture)
 	for side in ["L","R"]:
 		var d=1. if side=="L" else -1.

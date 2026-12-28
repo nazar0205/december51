@@ -413,7 +413,8 @@ func car_contacts(before,car):
 		leave_chat(w)
 		if w.fall>.54 and busy_rigs<MAX_RIGS and w.visual.position.distance_squared_to(player.position)<256.:
 			w.rig=preload("res://impact_rig.gd").new() if free_rigs.is_empty() else free_rigs.pop_back()
-			w.rig.start(w.visual,w.impulse)
+			w.rig.start(w.visual,w.impulse,true)
+			w.rig.strike("ThighL" if local.x>0. else "ThighR",car.velocity.limit_length(3.1))
 			busy_rigs+=1
 		for witness in walkers:
 			if witness.hp>0 and witness!=w and witness.recovery<=0. and witness.visual.position.distance_squared_to(w.visual.position)<81.:
@@ -442,6 +443,17 @@ func recover(w:Walker,dt):
 	root.visible=root.position.distance_squared_to(player.position)<radius*radius
 	if w.rig!=null:
 		root.fall_pose(0.,0.,w.push)
+		if w.recovery<.92:
+			var fold=sin(PI*w.recovery/.92)
+			root.pose("Chest",.58*fold,.27*w.push*fold)
+			root.pose("Head",-.34*fold)
+			root.pose("ThighL",-1.19*fold)
+			root.pose("ShinL",1.33*fold)
+			root.pose("ThighR",-.71*fold)
+			root.pose("ShinR",1.49*fold)
+			root.pose("ArmR",-1.08*fold)
+			root.pose("ElbowR",-.56*fold)
+			root.sk.set_bone_pose_position(root.bones.Hips,Vector3(0,.94-.36*fold,0))
 		w.rig.pose(smoothstep(0.,.92,w.recovery))
 	else:root.fall_pose(amount,w.fall,w.push)
 	if w.recovery<.85 and private_car!=null:
@@ -747,6 +759,7 @@ func bump(w:Walker,n:Vector3,force:float,hero:bool):
 		if busy_rigs<MAX_RIGS:
 			w.rig=preload("res://impact_rig.gd").new() if free_rigs.is_empty() else free_rigs.pop_back()
 			w.rig.start(w.visual,w.impulse,true)
+			w.rig.strike("ArmL" if w.push>0 else "ArmR",n*minf(2.6,.38*force))
 			busy_rigs+=1
 
 func left_of(a:Walker,b:Walker):

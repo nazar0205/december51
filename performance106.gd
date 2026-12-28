@@ -35,6 +35,7 @@ var strength=0.
 var previous=0.
 var stopping=0.
 var pins={}
+var ground_probe=PhysicsRayQueryParameters3D.new()
 var cup
 var ember
 func prop(r,smoking):
@@ -53,9 +54,11 @@ func prop(r,smoking):
 	return obj
 
 func sample(r,dt,speed,clock,distance):
-	if cup:cup.hide()
-	if ember:ember.hide()
+	if cup and state!="drink":cup.hide()
+	if ember and state!="smoke":ember.hide()
 	if distance>15.:
+		if cup:cup.hide()
+		if ember:ember.hide()
 		pins.clear()
 		strength=0.
 		previous=speed
@@ -73,6 +76,8 @@ func sample(r,dt,speed,clock,distance):
 		if strength<=0.:state=desired
 	else:strength=move_toward(strength,1.,dt*4.)
 	var w=smoothstep(0.,1.,strength)
+	if cup:cup.visible=state=="drink" and w>.15
+	if ember:ember.visible=state=="smoke" and w>.15
 	var beat=sin(t*4.6)
 	var lift=.5+.5*sin(t*2.35)
 	r.overlay("Chest",.018*sin(t*2.)-.18*stopping,.12*r.gaze,.035*(1.-r.weight)*sin(t*1.4))
@@ -110,7 +115,7 @@ func sample(r,dt,speed,clock,distance):
 			for side in ["R","L"]:
 				r.overlay("Arm"+side,-.42*w,0.,w*(.8 if state=="slip" else .32)*(1. if side=="L" else -1.))
 				r.overlay("Elbow"+side,-.47*w)
-	if distance>6.5 or speed>2. or r.fear>.1:
+	if distance>4.7 or speed>2. or r.fear>.1:
 		pins.clear()
 		return
 	# Plant each ankle during stance only. Release it before swing or a large correction.
@@ -121,7 +126,10 @@ func sample(r,dt,speed,clock,distance):
 			pins.erase(side)
 			continue
 		if not pins.has(side) or ankle.distance_to(pins[side])>.27:
-			var ray=PhysicsRayQueryParameters3D.create(ankle+Vector3.UP*.27,ankle-Vector3.UP*.39,33)
+			var ray=ground_probe
+			ray.from=ankle+Vector3.UP*.27
+			ray.to=ankle-Vector3.UP*.39
+			ray.collision_mask=33
 			var hit=r.get_world_3d().direct_space_state.intersect_ray(ray)
 			if hit.is_empty():continue
 			pins[side]=Vector3(ankle.x,hit.position.y+.096*r.height,ankle.z)

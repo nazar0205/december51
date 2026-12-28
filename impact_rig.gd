@@ -15,6 +15,18 @@ var query=PhysicsRayQueryParameters3D.new()
 var age=0.
 var stance=PackedVector3Array()
 var active=false
+var fall_dir=Vector3.ZERO
+var support=0.
+var lead=11
+
+func strike(joint,impulse):
+	var at=JOINTS.find(joint)
+	if at<0 or at>=velocity.size():return
+	velocity[at]=(velocity[at]+impulse).limit_length(10.)
+	for pair in LINKS:
+		if pair[0]==at or pair[1]==at:
+			var j=pair[1] if pair[0]==at else pair[0]
+			velocity[j]=(velocity[j]+impulse*.27).limit_length(10.)
 var actor
 var ids=[]
 var scale_factor=1.
@@ -38,7 +50,10 @@ func start(root,impulse,brace=false):
 		var carry=clampf(points[i].y,.14,1.3)
 		velocity.append(impulse*carry+Vector3.UP*.92*carry)
 	before=points.duplicate()
-	if active:stance=points.duplicate()
+	stance=points.duplicate()
+	fall_dir=impulse.slide(Vector3.UP).normalized()
+	support=1. if active else 0.
+	lead=11 if fall_dir.dot(sk.global_basis.x)>0. else 14
 	query.collision_mask=1|32
 	pairs.clear()
 	lengths.clear()
@@ -62,17 +77,26 @@ func advance(dt):
 	age+=dt
 	if age>1.85:return
 	var space=actor.get_world_3d().direct_space_state
+	var base=(points[11]+points[14])*.5
+	var offset=(points[0]*.55+points[1]*.45-base).slide(Vector3.UP)
+	# Support falls off as the centre of mass goes beyond the planted feet.
+	support=minf(support,(1.-smoothstep(.14,.46,offset.length()))*(1.-smoothstep(.16,.54,age)))
+	var catch=smoothstep(.04,.23,age)*(1.-smoothstep(.31,.52,age)) if active else 0.
 	for i in points.size():
 		before[i]=points[i]
 		var v=velocity[i]*exp(-dt*.86)+Vector3.DOWN*dt*9.81
 		# Compliant pose motors briefly resist collapse, then yield to the
 		# distance constraints. Anchor the feet until support is lost.
-		if active and age<.42:
+		if active and age<.55:
 			var target=stance[i]
 			if i!=11 and i!=14:
 				target+=before[0]-stance[0]
-			var strength=(1.-smoothstep(.085,.42,age))
-			v+=((target-points[i])*84.-v*3.1).limit_length(24.)*strength*dt
+			if i==lead:target+=fall_dir*.31*catch+Vector3.UP*.096*catch
+			if i==1 or i==2:target-=offset*.56
+			v+=((target-points[i])*91.-v*3.5).limit_length(25.)*support*dt
+			if i==5 or i==8:
+				var hand=points[1]+fall_dir*.43+Vector3.DOWN*.31+actor.sk.global_basis.x*(.26 if i==5 else -.26)
+				v+=((hand-points[i])*103.-v*3.).limit_length(32.)*catch*dt
 		points[i]+=v*dt
 		if v.length_squared()>1. and age<1.1:
 			query.from=before[i]
@@ -123,3 +147,4 @@ func pose(blend):
 	for side in ["L","R"]:
 		var tail=actor.bones["Tail"+side]
 		sk.set_bone_pose_rotation(tail,Quaternion.IDENTITY.slerp(sk.get_bone_pose_rotation(actor.bones["Thigh"+side]),.68))
+

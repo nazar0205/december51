@@ -8,10 +8,22 @@ uniform vec3 scarf:source_color;
 uniform vec3 skin:source_color;
 uniform sampler2D complexion:source_color,filter_linear_mipmap;
 varying vec3 tint;
+uniform bool close_view=false;
+uniform vec3 eyes;
+uniform vec2 drape;
+uniform float grey=0.;
+uniform vec3 iris:source_color=vec3(.23,.36,.33);
+varying float ocular;
 varying float face;
 varying float fold;
 void vertex(){
- int key=int(round(COLOR.r*10.0));
+ int key=int(round(COLOR.r*(close_view?20.0:10.0)));
+ ocular=key==11?1.:0.;
+ if(key==12){
+  float tail=1.-smoothstep(1.13,1.48,VERTEX.y);
+  VERTEX.x+=tail*drape.x;
+  VERTEX.z+=tail*drape.y;
+ }
  face=key==1?1.:0.;
  fold=0.;
  if(key==2 || key==3 || key==9){
@@ -28,16 +40,27 @@ void vertex(){
  }
  if(key==2)c=wool;
  if(key==3)c=mix(wool,vec3(.022,.021,.028),.59);
- if(key==4)c=scarf;
+ if(key==4 || key==12)c=scarf;
+ if(key==12)c*=.91+.14*sin(23.*UV.x);
  if(key==5)c=vec3(.72,.61,.45);
  if(key==6)c=vec3(.047,.023,.016);
- if(key==7)c=hair*(.82+.24*max(0.,NORMAL.y)+.07*sin(164.*VERTEX.x+22.*VERTEX.y));
+ if(key==7)c=mix(hair,vec3(.32,.30,.28),grey)*(.82+.24*max(0.,NORMAL.y)+.07*sin(164.*VERTEX.x+22.*VERTEX.y));
  if(key==8)c=vec3(.35,.21,.08);
  if(key==9)c=wool*1.35;
  tint=c*COLOR.g;
 }
 void fragment(){
- if(face>.5){
+ if(ocular>.5){
+  vec2 q=UV*2.-1.;
+  float lid=abs(q.y+.13*q.x*q.x)-(.84-.94*eyes.z);
+  vec2 v=(q-eyes.xy)*vec2(1.95,1.);
+  float d=length(v);
+  vec3 colour=mix(iris,vec3(.009,.007,.006),1.-smoothstep(.26,.32,d));
+  colour+=vec3(.77)*(1.-smoothstep(.04,.15,length(v-vec2(-.18,.21))));
+  colour=mix(colour,vec3(.73,.65,.56),smoothstep(.62,.69,d));
+  ALBEDO=mix(colour,skin*.86,smoothstep(-.05,.05,lid));
+  ALBEDO*=.44+.56*smoothstep(.0,.13,abs(lid));
+ }else if(face>.5){
   vec3 tone=texture(complexion,UV).rgb;
   vec3 complexion_tone=mix(tone*skin*3.,tone,.54)*.93;
   ALBEDO=mix(mix(complexion_tone,skin,soften*.6),vec3(.37,.04,.05),COLOR.b*.65);
@@ -46,9 +69,10 @@ void fragment(){
    ALBEDO=tint*(.54+.58*fibres.a+.092*fold);
  }
  float edge=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
- ROUGHNESS=mix(.92,.56,face);
+ ROUGHNESS=mix(mix(.92,.56,face),.31,ocular);
  SPECULAR=.17+.16*face;
  ALBEDO*=1.+.14*edge*(1.-face);
  RIM=.15;
  EMISSION=tint*(.027+.063*edge);
 }
+

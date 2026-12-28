@@ -408,7 +408,7 @@ func cabin(on):
 	widgets.view.text="Снаружи" if on else "Камера"
 	# Hands share the skin mesh with the head. Only shrink the head inside the near plane.
 	p.skeleton.set_bone_pose_scale(p.skeleton.find_bone("Head"),Vector3.ONE*(.001 if on else 1.))
-	for slot in ["Hair","Fedora"]:
+	for slot in ["Hair","Fedora","WinterTailoring"]:
 		p.skeleton.get_node(slot).visible=not on
 
 func budget(active):

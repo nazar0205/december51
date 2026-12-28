@@ -13,6 +13,8 @@ var slip=Vector3.ZERO
 var immobilized=false
 var steam=CPUParticles3D.new()
 var feet
+var knit=ShaderMaterial.new()
+var scarf=Vector2.ZERO
 var camera_distance=4.2
 signal footfall(pos,yaw)
 var sensitivity=1.0
@@ -39,6 +41,19 @@ func _ready():
 	actor.rotation.y=PI
 	skeleton=actor.get_node("Ashford/Skeleton3D")
 	dress()
+	var trim=MeshInstance3D.new()
+	trim.name="WinterTailoring"
+	trim.mesh=preload("res://tailor107.gd").get_mesh(5)
+	trim.skin=skeleton.get_node("Anatomy").skin
+	knit.shader=preload("res://resident.gdshader")
+	knit.set_shader_parameter("close_view",true)
+	knit.set_shader_parameter("weave",preload("res://hero/twill.png"))
+	knit.set_shader_parameter("complexion",preload("res://hero/Arthur_diffuse.jpg"))
+	knit.set_shader_parameter("scarf",Color("862f27"))
+	knit.set_shader_parameter("hair",Color("3b251f"))
+	knit.set_shader_parameter("skin",Color("d79d75"))
+	trim.material_override=knit
+	skeleton.add_child(trim)
 	add_child(motion)
 	motion.build(actor)
 	feet=preload("res://footwork.gd").new(skeleton)
@@ -126,6 +141,9 @@ func _physics_process(dt):
 	var yaw_rate=angle_difference(heading,model.rotation.y)/dt
 	var impact=motion.tick(dt,Vector2(velocity.dot(model.basis.x),velocity.dot(forward)).limit_length(travel/dt) if stance else Vector2(0,travel/dt),yaw_rate,travel)
 	feet.apply(dt,motion.cycle,travel/dt,motion.stride,yaw_rate,is_on_floor(),impact)
+	knit.set_shader_parameter("eyes",preload("res://tailor107.gd").eyes(feet.clock,51,feet.yaw_lag,0.))
+	scarf=scarf.lerp(Vector2(.044*feet.yaw_lag+.009*sin(feet.clock*3.),.004*feet.last_speed+.01*sin(motion.cycle*TAU)),1.-exp(-9.*dt))
+	knit.set_shader_parameter("drape",scarf)
 	if feet.contact_side>=0:
 		footfall.emit(feet.contact_point,model.rotation.y)
 	var camera=arm.get_child(0)
@@ -155,8 +173,10 @@ func dress():
 				part.set_surface_override_material(i,skin)
 
 func recolor(which):
+	knit.set_shader_parameter("scarf",Color(["862f27","b88b49","315655"][which]))
 	var part=skeleton.get_node("Overcoat")
 	for i in part.mesh.get_surface_count():
 		var mat=part.get_surface_override_material(i)
 		if mat is ShaderMaterial and mat.shader==preload("res://cloth.gdshader"):
 			mat.set_shader_parameter("pigment",Color(["453e39","243a4b","72563e"][which]))
+

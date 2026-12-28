@@ -677,6 +677,7 @@ func damage(w,amount,shot=false):
 	if not w.merchant and city.busy_rigs<city.MAX_RIGS and p.position.distance_squared_to(w.visual.position)<196.:
 		w.rig=preload("res://impact_rig.gd").new() if city.free_rigs.is_empty() else city.free_rigs.pop_back()
 		w.rig.start(w.visual,w.impulse)
+		w.rig.strike("Head" if w.zone=="head" else ("ShinL" if w.zone=="leg" else "Chest"),w.impulse*.57)
 		city.busy_rigs+=1
 	refresh()
 

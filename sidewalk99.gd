@@ -64,6 +64,7 @@ func _physics_process(dt):
 			r.rotation.y=rotate_toward(r.rotation.y,PI if cycle>4.5 and cycle<9.5 else 0.,dt*5.)
 			a.prop.visible=cycle<4.6
 			a.prop.position.y=1.-.56*(1.-smoothstep(0.,.6,cycle)+smoothstep(4.,4.6,cycle))
+		r.activity="work"
 		r.animate(dt,speed,0.,clock,distance)
 		if a.role=="seat":
 			r.sk.set_bone_pose_position(r.bones.Hips,Vector3(0,.60,0))
@@ -80,3 +81,4 @@ func _physics_process(dt):
 				r.pose("Elbow"+side,-1.18)
 func _exit_tree():
 	music.stop()
+

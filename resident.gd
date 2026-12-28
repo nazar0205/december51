@@ -104,6 +104,7 @@ func animate(dt,speed,look,clock,distance):
 	weight=lerpf(weight,minf(1.,speed),1.-exp(-12.*dt))
 	gaze=lerpf(gaze,look,1.-exp(-7.*dt))
 	if not visible or clock<next_pose:return
+	if distance>15.:sampled=clock
 	next_pose=clock+(.16 if distance>31 else (.10 if distance>19 else (.04 if distance>9 else 0.)))
 	if distance<13.:
 		fabric.set_shader_parameter("expression",Vector2(talk_amount(clock),fear))
@@ -135,7 +136,8 @@ func animate(dt,speed,look,clock,distance):
 		pose("Head",-.08,.55*sin(clock*.9+variant))
 		pose("Chest",.05,.17*sin(clock*.9+variant))
 
-	performance.sample(self,clampf(clock-sampled,dt,.1),speed,clock,distance)
+	if distance<=15. or performance.strength>0. or not performance.pins.is_empty():
+		performance.sample(self,clampf(clock-sampled,dt,.1),speed,clock,distance)
 	sampled=clock
 
 func overlay(joint,x,y=0.,z=0.):

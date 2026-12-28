@@ -975,7 +975,7 @@ func pose(dt):
 			feet.solve(ids,feet.goals[i],feet.bases[i],1.-2.*i)
 	feet.rotate(feet.hips,Vector3(0.,swing*(pull*.12-reach*.25),1.52*fall))
 	feet.rotate(feet.chest,Vector3(.1+.26*crouch+.23*guard+.18*reach-.27*hit-.09*kick,swing*(.24*pull-(.34+.31*hook)*reach),.46*slip+.19*hit+lean*.46*peek.dot(p.model.basis.x)))
-	feet.rotate(feet.head,Vector3(-.12-.12*crouch,.26*reach*swing,-.28*slip-.16*hit))
+	feet.rotate(feet.head,Vector3(-.12-.12*crouch,.26*reach*swing,-.28*slip-.16*hit+.12*guard*swing))
 	for i in 2:
 		var d=1.-i*2.
 		var target=Vector3(.167*d,1.362+.161*guard,.314-.074*guard)
@@ -1004,3 +1004,4 @@ func pose(dt):
 		var point=cam.global_position+cam.global_basis.x*delta
 		if not ray(cam.global_position,point):cam.h_offset=delta
 	if aim:cam.fov=lerpf(cam.fov,38.,1.-exp(-14.*dt))
+

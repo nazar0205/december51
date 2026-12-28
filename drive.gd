@@ -574,6 +574,7 @@ func reach(index,world,weight):
 		sk.set_bone_pose_rotation(elbow,old_elbow.slerp(sk.get_bone_pose_rotation(elbow),weight))
 
 var shift_hand=false
+var recoil106=0.
 func grip_wheel():
 	var shifting=car.dynamics.changing>0.
 	if shifting or shift_hand:last_grip=INF
@@ -747,7 +748,9 @@ func _physics_process(dt):
 	trim_material.set_shader_parameter("braking",float(hand or brake>0.))
 	trim_material.set_shader_parameter("lamps",float(car.lights))
 	var last=car.position
+	var incoming=car.velocity
 	car.drive(dt,turn,gas,brake,hand)
+	recoil106=maxf(recoil106-dt*2.35,smoothstep(1.3,7.,incoming.distance_to(car.velocity)))
 	car.cockpit.readings(car,fuel,dt)
 	contacts+=scene.city.car_contacts(last,car)
 	distance+=last.distance_to(car.position)
@@ -757,6 +760,9 @@ func _physics_process(dt):
 	p.velocity=car.velocity
 	p.model.rotation.y=car.rotation.y
 	p.model.position=car.basis*SEAT
+	var flinch=sin(PI*recoil106)
+	p.skeleton.set_bone_pose_rotation(p.skeleton.find_bone("Chest"),Quaternion(Vector3.RIGHT,.16+.39*flinch))
+	if recoil106>0.:last_grip=INF
 	grip_wheel()
 	p.skeleton.set_bone_pose_rotation(p.skeleton.find_bone("Head"),Quaternion(Vector3.UP,-car.dynamics.steer*.52))
 	orbit_delay-=dt

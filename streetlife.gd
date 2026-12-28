@@ -10,6 +10,7 @@ var person
 var greeted
 var carry=false
 var gesture=""
+var handle_door
 var remaining=0.
 var age=0.
 var seek=0.
@@ -204,6 +205,7 @@ func choices():
 func act(cmd):
 	match cmd:
 		"entry":
+			handle_door=door
 			door.swing()
 			world.life.latch.play()
 			perform("push",.61)
@@ -334,6 +336,7 @@ func _physics_process(dt):
 			rest=0.
 			world.fight.hp=mini(100,world.fight.hp+2)
 	remaining=maxf(0.,remaining-dt)
+	if remaining<=0.:handle_door=null
 	var smoking=remaining>0. and gesture=="smoke"
 	var holding=carry and not world.life.inside
 	bottle.visible=holding
@@ -344,9 +347,13 @@ func _physics_process(dt):
 		var lift=.5+.5*sin(age*3.6)
 		pose("ArmR",Vector3(-.69-lift*.26,0.,.18),t)
 		pose("ElbowR",Vector3(-.45,0.,0.) if gesture=="push" else Vector3(-1.18-lift*.81,.18,.1),t)
-		if gesture=="push" and door and remaining>0. and door.center.distance_to(p.position)<1.8:
-			world.driving.reach(1,door.to_global(Vector3(0,1.08,-1.44)),sin(PI*clampf(remaining/.61,0.,1.)))
+		if gesture=="push" and is_instance_valid(handle_door) and remaining>0. and handle_door.center.distance_to(p.position)<1.8:
+			world.driving.reach(1,handle_door.to_global(Vector3(0,1.08,-1.44)),sin(PI*clampf(remaining/.61,0.,1.)))
 		var sk=p.skeleton
+		if gesture=="wave" and remaining>0.:
+			var wave=sin(PI*remaining/1.1)
+			pose("ArmR",Vector3(-1.32,0,-.55),wave)
+			pose("ElbowR",Vector3(-1.38,.35*sin(age*16.),.24),wave)
 		var hand=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("HandR"))
 		bottle.global_position=hand.origin
 		cigarette.global_position=hand.origin-p.model.basis.z*.048

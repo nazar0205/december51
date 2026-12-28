@@ -80,6 +80,30 @@ func run():
 	c.leave_chat(a)
 	c.bump(a,Vector3.LEFT,2.1,true)
 	check(a.memory_until>c.time,"remember hostile shove")
+	for shop in s.street.venues:
+		if shop.kind=="cafe":
+			s.life.venue=shop
+			s.life.place(3)
+			break
+	s.player.position=s.life.ORIGIN+Vector3(.1,.02,2.4)
+	cam.environment=s.life.env
+	cam.position=s.life.ORIGIN+Vector3(-1.22,1.48,.57)
+	cam.look_at(s.life.ORIGIN+Vector3(-3.31,1.,1.83))
+	cam.fov=52.
+	var room=s.life.room
+	s.life.set_physics_process(false)
+	var guest=room.guests[0].actor
+	var low=10.
+	for i in 90:
+		room.update(1./15.,Vector3.ZERO,1.)
+		low=minf(low,guest.sk.get_bone_pose_position(guest.bones.Hips).y)
+		if film:
+			await process_frame
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png("res://out/road%03d.png"%(180+i))!=OK:quit(1)
+	check(low<.76 and guest.performance.state=="drink" and guest.performance.cup.visible,"cafe seat and drink")
+	for i in 165:room.update(1./15.,Vector3.ZERO,1.)
+	check(guest.position.x> -2. and not guest.performance.cup.visible,"stand and leave table")
 	s.pause_game()
 	c.hush()
 	s.driving.car.park()

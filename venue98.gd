@@ -139,7 +139,10 @@ func setup(scene,kind):
 	for side in [-1,1]:
 		var visitor=preload("res://resident.gd").new()
 		add_child(visitor)
-		visitor.outfit((6 if side<0 else 9)+kind.length(),scene.street)
+		var identity=(6 if side<0 else 9)+kind.length()
+		if side<0 and scene.life.venue and scene.city.reservations.has(scene.life.venue.at):
+			identity=scene.city.reservations[scene.life.venue.at]
+		visitor.outfit(identity,scene.street)
 		visitor.position=Vector3(side*2.,0,2.52 if side<0 else .03)
 		guests.append({"actor":visitor,"side":side,"step":0 if side<0 else 2,"pause":0.})
 	piece(Vector3(0,1.26,3.8),Vector3(1.95,2.52,.05),"32251d")
@@ -157,10 +160,15 @@ func update(dt,p,_day):
 	clock+=dt
 	shadow.position=Vector3(p.x,.048,p.z)
 	merchant.speaking=maxf(0.,merchant.speaking-dt)
+	merchant.activity="talk" if merchant.speaking>.1 else "scan"
 	merchant.animate(dt,0.,clampf(p.x*.2,-.5,.5),clock,3.)
 	for guest in guests:
 		var actor=guest.actor
 		var side=guest.side
+		if type in ["restaurant","bar","cafe"] and side<0:
+			table_guest(actor,dt)
+			continue
+		actor.activity=("inspect" if type=="garage" else ("collar" if type=="clothes" else "talk")) if guest.pause>0. else "walk"
 		var goal=Vector3(side*1.94,0,[.04,.98,2.68,.98][guest.step])
 		var speed=0.
 		guest.pause=maxf(0.,guest.pause-dt)
@@ -179,3 +187,25 @@ func update(dt,p,_day):
 			actor.rotation.y=lerp_angle(actor.rotation.y,atan2(-gap.x,-gap.z),dt*6.)
 			actor.position=actor.position.move_toward(goal,speed*dt)
 		actor.animate(dt,speed,0.,clock,3.)
+
+# Exit along the free aisle before returning to the same chair.
+func table_guest(actor,dt):
+	var t=fposmod(clock,18.)
+	var approach=smoothstep(.15,2.25,t)-smoothstep(14.8,16.9,t)
+	var sit=smoothstep(2.42,3.38,t)-smoothstep(13.45,14.48,t)
+	var before=actor.position
+	actor.position=Vector3(lerpf(-1.94,-3.35,approach),0.,lerpf(2.57,1.91,sit))
+	actor.rotation.y=lerp_angle(PI*.5 if t<13. else -PI*.5,0.,smoothstep(1.71,2.43,t)-smoothstep(14.52,15.2,t))
+	actor.activity=("drink" if t<9. else "talk") if sit>.94 else "walk"
+	actor.speaking=float(t>9. and t<12.5)
+	actor.animate(dt,before.distance_to(actor.position)/dt,.23*sin(clock),clock,3.)
+	if sit<=0.:return
+	var sk=actor.sk
+	var id=actor.bones.Hips
+	var hips=sk.get_bone_pose_position(id)
+	hips.y=lerpf(hips.y,.615/actor.height,sit)
+	sk.set_bone_pose_position(id,hips)
+	for side in ["L","R"]:
+		for pair in [["Thigh",-1.46],["Shin",1.43],["Tail",-1.29]]:
+			var joint=actor.bones[pair[0]+side]
+			sk.set_bone_pose_rotation(joint,sk.get_bone_pose_rotation(joint).slerp(Quaternion(Vector3.RIGHT,pair[1]),sit))

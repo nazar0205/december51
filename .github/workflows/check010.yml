@@ -1,4 +1,4 @@
-name: Android 010.3
+name: Android 010.5
 on:
   push:
     branches: ['build-010*']
@@ -32,11 +32,11 @@ jobs:
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: December51-010.3
+          name: December51-010.5
           if-no-files-found: error
           path: |
-            out/December51-010.3.apk
-            out/December51-010.3.apk.sha256
+            out/December51-010.5.apk
+            out/December51-010.5.apk.sha256
             out/*.log
   render:
     strategy:
@@ -76,7 +76,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Scene010.3-${{ matrix.renderer }}
+          name: Scene010.5-${{ matrix.renderer }}
           path: |
             out/**/*.png
             out/*.log

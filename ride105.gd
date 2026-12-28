@@ -1,14 +1,14 @@
 extends RefCounted
 # Nearby AI retains lane authority. Feed actual motion into the same four
 # spring states and automatic gearbox, decoupled from route reservations.
-var d=preload("res://chassis.gd").new()
-var previous=0.
-var heading=0.
-var live=false
+var d:=preload("res://chassis.gd").new()
+var previous:=0.
+var heading:=0.
+var live:=false
 var hubs=[0.,0.,0.,0.]
 func _init(k):
 	preload("res://power105.gd").new().configure(k,d)
-func motion(mesh,body,speed,observer,dt):
+func motion(mesh:Node3D,body:Node3D,speed:float,observer:Vector3,dt:float):
 	if not body.visible or body.position.distance_squared_to(observer)>324.:
 		if live:
 			mesh.rotation=Vector3.ZERO
@@ -19,16 +19,18 @@ func motion(mesh,body,speed,observer,dt):
 		previous=speed
 		heading=body.rotation.y
 		live=true
-	var a=clampf((speed-previous)/maxf(dt,.001),-8.,4.)
-	var lateral=clampf(speed*angle_difference(heading,body.rotation.y)/maxf(dt,.001),-7.,7.)
+	var a:=clampf((speed-previous)/maxf(dt,.001),-8.,4.)
+	var lateral:=clampf(speed*angle_difference(heading,body.rotation.y)/maxf(dt,.001),-7.,7.)
 	heading=body.rotation.y
 	previous=speed
 	d.advance(dt,Vector3.FORWARD*speed,Basis.IDENTITY,body.position,0.,clampf(a*.3,0.,1.),float(a<-.5),false)
 	d.acceleration=a
 	d.side_force=lateral
+	var strength:=smoothstep(.5,4.,speed)
+	var frame:=body.transform
 	for i in 4:
-		var pos=body.transform*Vector3(.86 if i%2 else -.86,0.,1.52 if i>1 else -1.52)
-		hubs[i]=.008*sin(pos.z*4.2+pos.x*2.7)*smoothstep(.5,4.,speed)
+		var pos:=frame*Vector3(.86 if i%2 else -.86,0.,1.52 if i>1 else -1.52)
+		hubs[i]=.008*sin(pos.z*4.2+pos.x*2.7)*strength
 	d.suspend(dt,hubs)
 	mesh.rotation=Vector3(d.road_pitch,0.,d.road_roll)
 	mesh.position.y=d.heave

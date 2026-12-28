@@ -20,23 +20,23 @@ const MODELS=[
 ]
 const Stride = preload("res://stride.gd")
 var gait_ids=PackedInt32Array()
-var variant=0
+var variant:=0
 var female=false
-var speaking=0.
+var speaking:=0.
 var leisure=0
-var cold=0.
-var fear=0.
+var cold:=0.
+var fear:=0.
 var sk:Skeleton3D
 var bones={}
-var hem=0.
-var swing=0.
-var last_speed=0.
-var fabric
-var phase=0.
-var weight=0.
-var gaze=0.
-var next_pose=0.
-var height=1.
+var hem:=0.
+var swing:=0.
+var last_speed:=0.
+var fabric:ShaderMaterial
+var phase:=0.
+var weight:=0.
+var gaze:=0.
+var next_pose:=0.
+var height:=1.
 var newspaper:MeshInstance3D
 var newspaper_anchor:BoneAttachment3D
 
@@ -104,14 +104,14 @@ func pose(bone,x,y=0.,z=0.):
 func talk_amount(clock):
 	return speaking*(.5+.5*sin(clock*19.+variant))*(1.-fear)
 
-func animate(dt,speed,look,clock,distance):
+func animate(dt:float,speed:float,look:float,clock:float,distance:float):
 	# Damped coat response to starting, stopping and changes of direction.
 	swing+=clampf(speed-last_speed,-2.,2.)*.48
 	last_speed=speed
 	swing-=minf(dt,.032)*(65.*hem+9.*swing)
 	hem=clampf(hem+minf(dt,.032)*swing,-.19,.19)
-	var sprint=smoothstep(1.7,3.8,speed)
-	var step=lerpf(Stride.STEP_WALK[variant+1],Stride.STEP_RUN[variant+1],sprint)
+	var sprint:=smoothstep(1.7,3.8,speed)
+	var step:=lerpf(Stride.STEP_WALK[variant+1],Stride.STEP_RUN[variant+1],sprint)
 	phase=fposmod(phase+dt*speed/(2.*step*height),1.)
 	weight=lerpf(weight,minf(1.,speed),1.-exp(-12.*dt))
 	gaze=lerpf(gaze,look,1.-exp(-7.*dt))
@@ -132,18 +132,18 @@ func animate(dt,speed,look,clock,distance):
 	if distance<13.:
 		fabric.set_shader_parameter("expression",Vector2(talk_amount(clock),fear))
 	Stride.pedestrian(sk,gait_ids,variant,phase,sprint,weight)
-	var talk=clampf(speaking,0.,1.)*(1.-fear)
-	var shiver=cold*(.025+.015*sin(clock*16.))
-	var gesture=sin(clock*4.5+variant)
-	var transfer=sin(phase*TAU)*weight
+	var talk:=clampf(speaking,0.,1.)*(1.-fear)
+	var shiver:=cold*(.025+.015*sin(clock*16.))
+	var gesture:=sin(clock*4.5+variant)
+	var transfer:=sin(phase*TAU)*weight
 	overlay("Chest",shiver+.04*sprint,.2*gaze+.08*talk*gesture-.042*transfer,.029*transfer)
 	overlay("Head",.034*sin(2.*clock+TAU*phase)+.074*talk*sin(clock*5.)+.08*cold,gaze+.06*talk*gesture)
-	for side in ["L","R"]:
-		var d=1. if side=="L" else -1.
-		var signal_strength=talk*(.5+.5*gesture*d)
-		overlay("Arm"+side,-.31*signal_strength-.46*fear,0,(.082*(1.-weight)+.17*signal_strength+.26*fear)*d)
-		overlay("Elbow"+side,-.23*(1.-weight)-.74*signal_strength-.57*fear-.21*cold)
-		overlay("Tail"+side,hem,hem*gaze,.15*hem*d)
+	for i in 2:
+		var d:=1. if i==0 else -1.
+		var signal_strength:=talk*(.5+.5*gesture*d)
+		overlay("ArmL" if i==0 else "ArmR",-.31*signal_strength-.46*fear,0,(.082*(1.-weight)+.17*signal_strength+.26*fear)*d)
+		overlay("ElbowL" if i==0 else "ElbowR",-.23*(1.-weight)-.74*signal_strength-.57*fear-.21*cold)
+		overlay("TailL" if i==0 else "TailR",hem,hem*gaze,.15*hem*d)
 	if leisure==1 and speed<.1:
 		pose("Head",.28)
 		pose("ArmL",-.65,0.,.15)
@@ -165,7 +165,7 @@ func animate(dt,speed,look,clock,distance):
 	sampled=clock
 
 func overlay(joint,x,y=0.,z=0.):
-	var id=bones[joint]
+	var id:int=bones[joint]
 	sk.set_bone_pose_rotation(id,sk.get_bone_pose_rotation(id)*Quaternion.from_euler(Vector3(x,y,z)))
 
 func fall_pose(amount,fall,direction):
@@ -176,7 +176,7 @@ func fall_pose(amount,fall,direction):
 	pose("Chest",.34*amount,.24*direction*amount)
 	pose("Head",-.21*amount)
 	for suffix in ["L","R"]:
-		var d=1. if suffix=="L" else -1.
+		var d:=1. if suffix=="L" else -1.
 		pose("Arm"+suffix,-.55*amount,0.,d*(.08+.73*amount))
 		pose("Elbow"+suffix,-.25-.82*amount)
 		pose("Thigh"+suffix,-amount*(.57+d*.25))
@@ -186,7 +186,7 @@ func fall_pose(amount,fall,direction):
 # Add a spring-driven balance correction on top of the freshly sampled gait.
 func balance(tilt:Vector3):
 	for joint in ["Chest","Head","ArmL","ArmR","ThighL","ThighR"]:
-		var id=bones[joint]
+		var id:int=bones[joint]
 		var side=1. if joint.ends_with("L") else -1.
 		var rot=Vector3(tilt.z,tilt.x*.33,-tilt.x)
 		if joint=="Head":rot*=-.58

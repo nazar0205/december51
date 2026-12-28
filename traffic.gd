@@ -1,7 +1,7 @@
 extends Node3D
 var private_car
-var storm=0.
-var daylight=0.
+var storm:=0.
+var daylight:=0.
 var predictions=0
 static func conflict_gap(diff,dir,speed,velocity):
 	var ahead=diff.dot(dir)
@@ -30,19 +30,22 @@ const LIMIT=143.
 const STOP=-11.2
 const LANE=1.34
 const GAP=6.32
+const REACTION=[.53,.32,.71,.83]
+const ICE_LOSS=[1.9,1.55,2.1,2.3]
+const THROTTLE=[2.85,3.2,2.52,2.7]
 const CRUISE=7.6
 var cars:Array[Vehicle]=[]
 var signal_box
 var player:CharacterBody3D
-var distance_limit=60.
-var motor_range=22.
+var distance_limit:=60.
+var motor_range:=22.
 var horn=AudioStreamPlayer3D.new()
 var cooldown=0.
 var brakes=0
 var passages=0
 var horns=0
 var audio_on=DisplayServer.get_name()!="headless"
-var cycle_tick=0
+var cycle_tick:=0
 var priority_car
 var release_time=0.
 var reversals=0
@@ -54,10 +57,11 @@ var pedestrians:Array[Vector3]=[]
 const RADIUS=3.8
 const LOCK=acos((1.+LANE/RADIUS)*.5)
 
+const Ride=preload("res://ride105.gd")
 class Vehicle:
 	var body:AnimatableBody3D
 	var mesh:MeshInstance3D
-	var ride
+	var ride:Ride
 	var motor:AudioStreamPlayer3D
 	var axis:int
 	var index:int
@@ -65,8 +69,8 @@ class Vehicle:
 	var lateral:Vector3
 	var s:float
 	var speed:float
-	var alarm=0.
-	var incident=0.
+	var alarm:=0.
+	var incident:=0.
 	var cruise:float
 	var entry:=false
 	var stop_light:=false
@@ -79,7 +83,7 @@ class Vehicle:
 	var audible:=false
 	var lane:=0
 	var origin:=0
-	var planned=-1
+	var planned:=-1
 	var turn:=0
 	var journeys:=0
 	var passing:=false
@@ -425,7 +429,9 @@ func drive(dt:float):
 	if signal_box.outage:arbitrate(dt)
 	cooldown=maxf(0.,cooldown-dt)
 	cycle_tick+=1
-	var hero=player.position
+	var hero:=player.position
+	var velocity:=player.velocity
+	var on_foot:=player.collision_layer!=0
 	var queued:=0
 	var lights=daylight<.44 or storm>.54
 	if lights!=night:
@@ -455,15 +461,16 @@ func drive(dt:float):
 			elif c.lead.s-c.s>7. or absf(c.shift)>2.24:
 				ahead=INF
 		var room=ahead
-		var profile=c.index%4
-		if player.collision_layer!=0 and hero.distance_squared_to(c.body.position)<784.:
-			var projected_gap=conflict_gap(hero-c.body.position,c.dir,c.speed,player.velocity)
+		var profile:=c.index%4
+		var origin:=c.body.position
+		if on_foot and hero.distance_squared_to(origin)<784.:
+			var projected_gap=conflict_gap(hero-origin,c.dir,c.speed,velocity)
 			if projected_gap<room:
 				room=projected_gap
 				predictions+=1
 		if ahead<23. and ahead>0. and c.lead!=c:
 			var closing=maxf(0.,c.speed-c.lead.speed)
-			var buffer=closing*[.53,.32,.71,.83][profile]+.12*closing*closing
+			var buffer=closing*REACTION[profile]+.12*closing*closing
 			room=maxf(0.,ahead-buffer)
 		if c.lead!=c and c.lead.blocked and ahead>0.:room=maxf(0.,ahead-6.2)
 		for v in manoeuvres:
@@ -484,12 +491,12 @@ func drive(dt:float):
 		var allowed=c==priority_car if signal_box.outage else signal_box.open(c.axis)
 		if not c.entry and c.s<=STOP and (not allowed or (c.s> -22. and not exit_clear(c))):
 			room=minf(room,STOP-c.s)
-		var longitudinal=hero.dot(c.dir)-c.s
-		var predicted=hero+player.velocity*clampf(longitudinal/8.,0.,.48)
-		var lane_offset=offset(c)
-		var side=absf(hero.dot(c.lateral)-lane_offset)
-		var future=absf(predicted.dot(c.lateral)-lane_offset)
-		var danger=side<1.31 or (future<1.52 and player.velocity.length_squared()>.16)
+		var longitudinal:=hero.dot(c.dir)-c.s
+		var lane_offset:=offset(c)
+		var danger:=absf(hero.dot(c.lateral)-lane_offset)<1.31
+		if not danger and velocity.length_squared()>.16:
+			var predicted:=hero+velocity*clampf(longitudinal/8.,0.,.48)
+			danger=absf(predicted.dot(c.lateral)-lane_offset)<1.52
 		# Do not enter with a blocked exit. Keep the centre available to the other street.
 		if not c.entry and c.s<=STOP and c.s> -26.:
 			var exit_s=hero.dot(c.dir)
@@ -509,12 +516,12 @@ func drive(dt:float):
 		if absf(c.s)>27. and c.body.visible:
 			for v in district_cars:
 				if not v.body.visible or v.dir.dot(c.dir)!=0.:continue
-				var distance=(v.body.position-c.body.position).dot(c.dir)
+				var distance=(v.body.position-origin).dot(c.dir)
 				if distance>0. and distance<19. and absf(v.s)<5.65:
 					room=minf(room,distance-5.3)
 		# A former player car may now be parked across a lane.
 		for parked in left_cars:
-			var gap=parked.position-c.body.position
+			var gap=parked.position-origin
 			var ahead_static=gap.dot(c.dir)
 			if ahead_static<=0. or ahead_static>23.:continue
 			var width=absf(parked.basis.z.dot(c.lateral))*2.4+absf(parked.basis.x.dot(c.lateral))
@@ -526,40 +533,41 @@ func drive(dt:float):
 				obstruction=minf(obstruction,ahead_static)
 		# Project the private sedan onto the approaching lane, including sideways slides.
 		if private_car!=null and absf(private_car.position.dot(c.dir)-c.s)<34.:
-			var relative=private_car.position-c.body.position
-			var projected=relative.dot(c.dir)
-			var body_axis=private_car.basis.z
-			var half_length=2.44*absf(body_axis.dot(c.dir))+.99*absf(body_axis.dot(c.lateral))
-			var half_width=2.44*absf(body_axis.dot(c.lateral))+.99*absf(body_axis.dot(c.dir))
-			var road_pos=private_car.position.dot(c.dir)
-			var transverse=private_car.position.dot(c.lateral)
-			var horizon=clampf((projected-half_length-2.4)/maxf(1.,c.speed-private_car.velocity.dot(c.dir)),0.,1.15)
-			var side_now=relative.dot(c.lateral)
-			var side_next=side_now+private_car.velocity.dot(c.lateral)*horizon
-			var reserved=minf(absf(side_now),absf(side_next))<1.09+half_width or side_now*side_next<0.
-			if not c.passing and c.axis==0 and projected>0. and projected<23.:
-				# Reserve the full curved swept path before the lead bumper reaches the tree.
-				for delta in [-4.,0.,4.]:
-					if absf(transverse-lane_at(c,road_pos+delta))<1.09+half_width:
-						reserved=true
-			if private_car.boarding!=null:
-				var doorstep=private_car.boarding-c.body.position
-				reserved=reserved or absf(doorstep.dot(c.lateral))<1.56
-			if reserved and projected>0. and projected<23.:
-				if not c.passing and cycle_tick%5==c.index%5:try_pass(c,projected,transverse)
-				if c.passing and c.passed_body==private_car and projected>7.:reserved=false
-			if reserved and projected>0. and projected<23.:
-				room=minf(room,projected-3.54-half_length)
-				obstacle=true
-				obstruction=minf(obstruction,projected)
-				if not c.entry and c.s<=STOP and projected+c.s<(14. if c.turn==0 else ARC)+half_length:
-					room=minf(room,STOP-c.s)
+			var relative:Vector3=private_car.position-origin
+			var projected:=relative.dot(c.dir)
+			if projected>0. and projected<23.:
+				var body_axis=private_car.basis.z
+				var half_length=2.44*absf(body_axis.dot(c.dir))+.99*absf(body_axis.dot(c.lateral))
+				var half_width=2.44*absf(body_axis.dot(c.lateral))+.99*absf(body_axis.dot(c.dir))
+				var road_pos=private_car.position.dot(c.dir)
+				var transverse=private_car.position.dot(c.lateral)
+				var horizon=clampf((projected-half_length-2.4)/maxf(1.,c.speed-private_car.velocity.dot(c.dir)),0.,1.15)
+				var side_now=relative.dot(c.lateral)
+				var side_next=side_now+private_car.velocity.dot(c.lateral)*horizon
+				var reserved=minf(absf(side_now),absf(side_next))<1.09+half_width or side_now*side_next<0.
+				if not c.passing and c.axis==0:
+					# Reserve the full curved swept path before the lead bumper reaches the tree.
+					for delta in [-4.,0.,4.]:
+						if absf(transverse-lane_at(c,road_pos+delta))<1.09+half_width:
+							reserved=true
+				if private_car.boarding!=null:
+					var doorstep=private_car.boarding-origin
+					reserved=reserved or absf(doorstep.dot(c.lateral))<1.56
+				if reserved:
+					if not c.passing and cycle_tick%5==c.index%5:try_pass(c,projected,transverse)
+					if c.passing and c.passed_body==private_car and projected>7.:reserved=false
+				if reserved:
+					room=minf(room,projected-3.54-half_length)
+					obstacle=true
+					obstruction=minf(obstruction,projected)
+					if not c.entry and c.s<=STOP and projected+c.s<(14. if c.turn==0 else ARC)+half_length:
+						room=minf(room,STOP-c.s)
 		if obstacle:
 			if person:room=minf(room,longitudinal-3.85)
 			if not c.blocked:brakes+=1
 			c.delay+=dt
 			if c.delay>1.3 and c.speed<.5 and obstruction<7 and cooldown<=0:
-				horn.position=c.body.position
+				horn.position=origin
 				if audio_on:horn.play()
 				horns+=1
 				cooldown=7.
@@ -579,9 +587,9 @@ func drive(dt:float):
 			c.caution=maxf(0.,c.caution-dt)
 			cruise*=.64
 		if c.turn!=0 and absf(c.s)<8.:cruise=minf(cruise,5.6)
-		var ice=smoothstep(.58,.88,sin(.22*c.body.position.x+.074*c.body.position.z)*cos(.19*c.body.position.z-.09*c.body.position.x))
-		var slick=storm*(.35+.65*ice)
-		var deceleration=4.2-slick*[1.9,1.55,2.1,2.3][profile]
+		var ice:=0. if storm==0. else smoothstep(.58,.88,sin(.22*origin.x+.074*origin.z)*cos(.19*origin.z-.09*origin.x))
+		var slick:=storm*(.35+.65*ice)
+		var deceleration=4.2-slick*ICE_LOSS[profile]
 		var target=minf(cruise*(1.-.14*slick),sqrt(2.*deceleration*maxf(0.,room)))
 		if c.incident>0.:
 			c.incident=maxf(0.,c.incident-dt)
@@ -595,7 +603,7 @@ func drive(dt:float):
 		if slow!=c.stop_light:
 			c.stop_light=slow
 			c.material.set_shader_parameter("braking",float(slow))
-		c.speed=move_toward(c.speed,target,dt*(6.7 if obstacle else 4.65 if slow else [2.85,3.2,2.52,2.7][profile]))
+		c.speed=move_toward(c.speed,target,dt*(6.7 if obstacle else 4.65 if slow else THROTTLE[profile]))
 		var delta=minf(c.speed*dt,maxf(0.,room))
 		if delta<c.speed*dt:c.speed=delta/dt
 		if c.s<=STOP and c.s+delta>STOP:c.entry=true

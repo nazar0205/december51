@@ -9,8 +9,8 @@ var replans=0
 var ordered:Array[Walker]=[]
 var priorities:Array[Callable]
 signal conversation(where:Vector3)
-var daylight=.35
-var storm=0.
+var daylight:=.35
+var storm:=0.
 var talks=0
 var turns=0
 var panics=0
@@ -22,19 +22,19 @@ var private_car
 const CURB=5.28
 const CORNER=8.38
 const END=41.
-var junction=preload("res://junction.gd").new()
-var traffic=preload("res://traffic.gd").new()
-var extras=[]
+var junction:=preload("res://junction.gd").new()
+var traffic:=preload("res://traffic.gd").new()
+var extras:Array[Walker]=[]
 var walkers:Array[Walker]=[]
 var player:CharacterBody3D
 var calendar
-var time=0.
-var frame=0
+var time:=0.
+var frame:=0
 var crossings=0
 var reactions=0
 var visits=0
 var evasions=0
-var radius=44.
+var radius:=44.
 var steps=[]
 var step_slot=0
 var last_step=-1.
@@ -42,13 +42,14 @@ var count=20
 
 const Resident=preload("res://resident.gd")
 class Walker:
+	var sort_x:float
 	var body:CharacterBody3D
 	var hello=-10.
 	var last_friend=-1
 	var trust=0.
 	var next_stop=10.
 	var visit_at=null
-	var route=-1
+	var route:=-1
 	var leisure_until=0.
 	var leisure_next=0.
 	var leisure_kind=0
@@ -68,8 +69,8 @@ class Walker:
 	var danger:=Vector3.ZERO
 	var alert_until:=0.
 	var intent:="walk"
-	var engaged=false
-	var hp=100
+	var engaged:=false
+	var hp:=100
 	var wound=0.
 	var death=0.
 	var merchant=false
@@ -91,20 +92,20 @@ class Walker:
 	var reacting:=false
 	var next_step:=.4
 	var clearance:=100.
-	var leader=-1
+	var leader:=-1
 	var blocked_corner:=false
 	var recovery:=0.
 	var impulse=Vector3.ZERO
 	var fall:=0.
 	var push:=0.
 	var hits:=0
-	var style=0 # commuter, shopper, neighbour, stroller
+	var style:=0 # commuter, shopper, neighbour, stroller
 	var destination="walk"
 	var hunger=0.
 	var fatigue=0.
 	var goal:=41.
 	var decision:=false
-	var partner=-1
+	var partner:=-1
 	var cooldown:=0.
 	var fear:=0.
 	var memory_until:=0.
@@ -341,8 +342,10 @@ func reverse_route(w:Walker):
 	w.goal=END
 
 func think(w:Walker):
-	var gap=player.position-w.visual.position
-	var direction=w.sign_dir*w.axis
+	var origin:=w.visual.position
+	var gap:=player.position-origin
+	var corner:=absf(absf(w.s)-6.56)<2.7
+	var direction:=w.sign_dir*w.axis
 	var ahead=gap.dot(direction)
 	var near=gap.length_squared()<7.3
 	if near and not w.reacting:reactions+=1
@@ -372,9 +375,10 @@ func think(w:Walker):
 				# Keep the path across the corner clear for the other sidewalk.
 				if w.s*w.sign_dir< -7.6 and other.s*w.sign_dir< -5. and other.s*w.sign_dir> -8.:
 					w.clearance=minf(w.clearance,-8.07-w.s*w.sign_dir)
-		elif absf(absf(w.s)-6.56)<2.7 and other.line/2!=w.line/2:
-			var approach=(other.visual.position-w.visual.position).dot(direction)
-			var theirs=(w.visual.position-other.visual.position).dot(other.axis*other.sign_dir)
+		elif corner and other.line/2!=w.line/2:
+			var delta:=other.visual.position-origin
+			var approach:=delta.dot(direction)
+			var theirs:=-delta.dot(other.axis*other.sign_dir)
 			# Yield to someone already crossing the same corner. Use index for ties.
 			if approach>0. and approach<1.6 and absf(theirs)<1.32:
 				if theirs<.42 or approach>theirs+.14 or (absf(approach-theirs)<=.14 and w.index>other.index):
@@ -561,7 +565,7 @@ func walk(w:Walker,dt:float):
 	if w.visit_at!=null:
 		shift=.66*signf(w.lane)
 		w.visual.activity="push" if w.wait>3. else ("collar" if w.visit_at.kind=="clothes" else "drink")
-	var progress=w.s*w.sign_dir
+	var progress:=w.s*w.sign_dir
 	if not w.decision and not w.in_road and progress>=-6.92 and progress< -6.55 and w.fear<=0.:
 		choose_route(w)
 		progress=w.s*w.sign_dir
@@ -637,10 +641,10 @@ func walk(w:Walker,dt:float):
 		w.speed=0.
 	w.shift=move_toward(w.shift,shift,dt*urgency)
 	w.speed=move_toward(w.speed,target,dt*4.3)
-	var travel=w.speed*dt
+	var travel:=w.speed*dt
 	if not w.in_road and w.blocked_corner:travel=0.
 	if w.leader>=0:
-		var ahead=walkers[w.leader]
+		var ahead:=walkers[w.leader]
 		if ahead.hp>0 and ahead.line==w.line and ahead.sign_dir==w.sign_dir and ahead.recovery<=0.:
 			var gap=(ahead.s-w.s)*w.sign_dir
 			if gap>0.:travel=minf(travel,maxf(0.,gap-.61))
@@ -650,8 +654,8 @@ func walk(w:Walker,dt:float):
 			travel=maxf(0.,-CURB-progress)
 			w.speed=0.
 	w.s+=travel*w.sign_dir
-	var from=w.visual.position
-	var wish=point(w)
+	var from:=w.visual.position
+	var wish:=point(w)
 	var stepping=w.drift.length_squared()>.0001
 	if stepping:
 		wish+=w.drift*dt
@@ -659,7 +663,7 @@ func walk(w:Walker,dt:float):
 	if not wish.is_equal_approx(from):
 		sweep(w,wish-from)
 		if w.s*w.sign_dir< -CURB-.01:w.in_road=false
-	var actual=(w.visual.position-from).slide(Vector3.UP)
+	var actual:=(w.visual.position-from).slide(Vector3.UP)
 	travel=minf(actual.length(),dt*3.5) if not stepping else 0.
 	w.stride=travel/maxf(dt,.00001)
 	if not w.in_road and (absf(w.s)>9. or w.yield_car) and w.wait<=0. and w.partner<0 and (w.visual.position-from).dot(w.axis)*w.sign_dir<dt*.11:
@@ -723,14 +727,14 @@ func walk(w:Walker,dt:float):
 
 # Kinematic sweep including a tangent retry. Never write the requested
 # displacement back into the route if the world stopped the capsule.
-func sweep(w:Walker,step:Vector3):
-	var start=w.visual.position
+func sweep(w:Walker,step:Vector3)->Vector3:
+	var start:=w.visual.position
 	if w.body.position!=start:w.body.position=start
-	var hit=w.body.move_and_collide(step.slide(Vector3.UP))
+	var hit:=w.body.move_and_collide(step.slide(Vector3.UP))
 	if hit:
 		var tangent=hit.get_remainder().slide(hit.get_normal()).slide(Vector3.UP)
 		if tangent.length_squared()>.000001:w.body.move_and_collide(tangent)
-	var pos=w.body.position.slide(Vector3.UP)
+	var pos:=w.body.position.slide(Vector3.UP)
 	w.visual.position=pos
 	w.s=pos.dot(w.axis)
 	w.shift=pos.dot(w.lateral)-w.lane-w.sign_dir*.29
@@ -763,16 +767,17 @@ func bump(w:Walker,n:Vector3,force:float,hero:bool):
 			busy_rigs+=1
 
 func left_of(a:Walker,b:Walker):
-	return a.visual.position.x<b.visual.position.x
+	return a.sort_x<b.sort_x
 
 func contacts():
+	for w in ordered:w.sort_x=w.visual.position.x
 	ordered.sort_custom(left_of)
-	var on_foot=player.collision_layer!=0
+	var on_foot:=player.collision_layer!=0
 	for pass_id in 3:
 		var touched=false
 		for i in ordered.size():
 			var w:Walker=ordered[i]
-			var pos=w.visual.position
+			var pos:=w.visual.position
 			if w.hp<=0 or w.recovery>0.:
 				w.body.position=pos
 				if on_foot and pos.distance_squared_to(player.position)<.31:
@@ -793,7 +798,7 @@ func contacts():
 					touched=true
 			for k in range(i+1,ordered.size()):
 				var u:Walker=ordered[k]
-				var diff=u.visual.position-pos
+				var diff:=u.visual.position-pos
 				if diff.x>.72:break
 				if diff.length_squared()>=.3599:continue
 				var d=diff.length()
@@ -816,7 +821,7 @@ func _physics_process(dt):
 	junction.advance(dt,traffic.occupied(),crossing())
 	traffic.pedestrians.clear()
 	for w in walkers:
-		var pos=w.visual.position
+		var pos:=w.visual.position
 		if minf(absf(pos.x),absf(pos.z))<4.2 and not w.in_road:
 			traffic.pedestrians.append(pos)
 	for w in extras:

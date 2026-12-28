@@ -53,19 +53,28 @@ void fragment(){
  bool wall=abs(norm.y)<.5;
  bool east=abs(norm.x)>.5;
  if(wall)uv=vec2(east?pos.z:pos.x,pos.y);
- vec3 light_field=texture(spill,pos.xz/128.+.5).rgb;
- vec3 local_field=texture(district_light,pos.xz/300.+.5).rgb;
- float live=texture(power,pos.xz/300.+.5).r;
- local_field.r*=live;
- light_field.r*=live;
- light_field=min(vec3(1.),light_field+local_field);
+ // Material-wide branches keep derivatives uniform for mipmapped reads.
+ vec3 local_field=vec3(0.);
+ vec3 light_field=vec3(0.);
+ if(kind==1 || kind==2 || kind==3 || kind==5 || kind==7){
+  local_field=texture(district_light,pos.xz/300.+.5).rgb;
+  float live=texture(power,pos.xz/300.+.5).r;
+  local_field.r*=live;
+  if(kind<=3){
+   light_field=texture(spill,pos.xz/128.+.5).rgb;
+   light_field.r*=live;
+   light_field=min(vec3(1.),light_field+local_field);
+  }
+ }
  float n=texture(grain,uv*.08).b;
- float weather=texture(grain,uv*.029).b;
+ float weather=0.;
+ if(kind!=6)weather=texture(grain,uv*.029).b;
  float sky_angle=clamp(1.-dot(NORMAL,VIEW),0.,1.);
  float grazing=sky_angle*sky_angle*sky_angle;
  vec3 amber=night*vec3(1.,.51,.19);
 
- float grit=(kind==2 || kind==3)?texture(flecks,uv*.51).r:texture(grain,uv*.54).b;
+ float grit=.5;
+ if(kind!=7)grit=(kind==2 || kind==3)?texture(flecks,uv*.51).r:texture(grain,uv*.54).b;
  vec4 detail=texture(relief,uv*(kind==1?vec2(.445,.72):vec2(.381)));
  if(kind==2) detail.a=.48+.27*detail.a;
  vec3 bump=vec3(detail.rg-.5,0.);
@@ -157,13 +166,15 @@ void fragment(){
    float district=texture(district_light,clamp(source/300.+.5,vec2(0.),vec2(1.))).r;
    float puddle=smoothstep(.59,.68,.49*weather+.28*silt+.23*detail.b);
    ROUGHNESS=mix(ROUGHNESS,.115,puddle*(1.-slush));
-   vec2 reflected=-eye.xz/max(.38,eye.y);
-   float ripple=(grain_line-.5)*.49+(grit-.5)*.33;
    float film=(1.-slush)*max(melt,puddle)*(.28+.72*grazing);
-   vec3 facade=textureLod(elevation,vec2(atan(reflected.y,reflected.x+.0001)*.15915+.5,.53-.4*inversesqrt(1.+dot(reflected,reflected)))+vec2(.017,.039)*ripple,2.1).rgb;
-   vec3 cars=mirror_car(auto0,hue0,reflected,ripple)+mirror_car(auto1,hue1,reflected,ripple)+mirror_car(auto2,hue2,reflected,ripple);
-   EMISSION+=(facade*.43+cars*.87)*film;
-   ALBEDO*=1.-min(.47,length(cars))*film;
+   if(film!=0.){
+    vec2 reflected=-eye.xz/max(.38,eye.y);
+    float ripple=(grain_line-.5)*.49+(grit-.5)*.33;
+    vec3 facade=textureLod(elevation,vec2(atan(reflected.y,reflected.x+.0001)*.15915+.5,.53-.4*inversesqrt(1.+dot(reflected,reflected)))+vec2(.017,.039)*ripple,2.1).rgb;
+    vec3 cars=mirror_car(auto0,hue0,reflected,ripple)+mirror_car(auto1,hue1,reflected,ripple)+mirror_car(auto2,hue2,reflected,ripple);
+    EMISSION+=(facade*.43+cars*.87)*film;
+    ALBEDO*=1.-min(.47,length(cars))*film;
+   }
    // Reflect the broken line of warm shop lights in damp wheel tracks.
    vec2 glass=pos.xz-eye.xz*(1.68/max(.46,eye.y));
    float width=1.+.096*length(eye);
@@ -248,3 +259,4 @@ void fragment(){
   ALBEDO*=1.-.26*local_field.b;
  }
 }
+

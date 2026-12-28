@@ -1,6 +1,38 @@
 extends Node
 enum {WALK,ENTER,DRIVE,EXIT}
 var mode=WALK
+var elapsed105=0.
+var started_entry=false
+func air_temp():
+	var cal=scene.winter.calendar
+	return -3.-7.*cal.storm-5.*(1.-cal.daylight)
+
+func ignite():
+	if car.power.start(fuel,car.fire.exploded):
+		car.road_audio.crank(car)
+	else:notify("Нет топлива" if fuel<=0. else "Нужен ремонт")
+
+func roadside():
+	var e=car.power
+	if car.velocity.length()>.1 or e.running or e.crank>0.:
+		notify("Остановитесь и заглушите мотор")
+	elif car.fire.exploded or car.fire.ignition or e.seized:notify("Нужен гараж")
+	elif car.dynamics.damage<=0. and car.fittings.leak<=0. and car.dynamics.punctures==0 and e.radiator==0.:
+		notify("Ремонт не требуется")
+	elif e.patch():
+		car.fittings.leak*=.25
+		car.dynamics.damage*=.82
+		for i in 4:
+			if car.flat[i]:
+				car.flat[i]=false
+				car.glazing.flats &= ~(1<<i)
+				car.fittings.losses[i]=0.
+				car.wheels[i].scale=Vector3.ONE
+				car.dynamics.punctures=maxi(0,car.dynamics.punctures-1)
+				break
+		notify("Временный ремонт • заедьте в гараж")
+	else:notify("Ремкомплект использован")
+
 var car=preload("res://motorcar.gd").new()
 var scene
 var p
@@ -44,7 +76,9 @@ func setup(owner_scene):
 	trim_material.set_shader_parameter("paint",car.paint.get_shader_parameter("paint"))
 	trim.material_override=trim_material
 	car.body.add_child(trim)
-	trim.hide()
+	trim.mesh=scene.quarters.trims[0]
+	car.power.configure(0,car.dynamics)
+	car.power.temp=air_temp()
 	scene.city.traffic.private_car=car
 	car.collision_alert.connect(scene.city.traffic.crash)
 	scene.city.private_car=car
@@ -62,6 +96,9 @@ func setup(owner_scene):
 	add_button("hand","Ручник",Vector2(-138,-252))
 	add_button("left","◀",Vector2(116,-124),Vector2(141,120))
 	add_button("right","▶",Vector2(278,-124),Vector2(141,120))
+	for row in [["ignition","Мотор"],["manual","АКП"],["wipe","Щётки"],["patch","Ремонт"],["down","−"],["up","+"]]:
+		var j=widgets.size()-13
+		add_button(row[0],row[1],Vector2(116+(j%3)*154,-252-84*floori(j/3.)))
 	info.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	info.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_font_size_override("font_size",22)
@@ -73,6 +110,11 @@ func setup(owner_scene):
 	info.offset_top=-74
 	info.offset_right=325
 	info.offset_bottom=-34
+	info.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	info.offset_left=-402
+	info.offset_right=402
+	info.offset_top=17
+	info.offset_bottom=64
 	refresh()
 
 func add_button(key,title,offset,dims=Vector2(137,63)):
@@ -152,6 +194,8 @@ func claim(c):
 	old_state.lane=null
 	street.car(origin.origin,false)
 	var slot=street.parking.back()
+	slot.model_type=c.index%6
+	slot.warm=true
 	slot.state.node.transform=origin
 	slot.state.coating.set_shader_parameter("paint",c.material.get_shader_parameter("paint"))
 	slot.damage=old_state.wear
@@ -170,7 +214,17 @@ func can_enter():
 
 func take(slot):
 	var old_type=car.model_type
-	car.model_type=slot.get("model_type",slot.plate%3)
+	car.model_type=slot.get("model_type",slot.plate%6)
+	var prev_power=car.power
+	prev_power.stop()
+	prev_power.cooling_at=elapsed105
+	car.power=slot.get("power105")
+	if car.power==null:
+		car.power=preload("res://power105.gd").new()
+		car.power.temp=68. if slot.get("warm",false) else air_temp()
+		car.power.strike(Vector3(0,0,-2),slot.state.damage_panels.x)
+	else:car.power.cool(elapsed105-car.power.cooling_at,air_temp())
+	slot.power105=prev_power
 	slot.model_type=old_type
 	var parked_trim=slot.get("custom_trim")
 	if parked_trim==null:
@@ -178,11 +232,11 @@ func take(slot):
 		parked_trim.cast_shadow=0
 		state_trim_parent(slot).add_child(parked_trim)
 		slot.custom_trim=parked_trim
-	parked_trim.mesh=scene.quarters.trims[[0,1,4][old_type]]
+	parked_trim.mesh=scene.quarters.trims[old_type]
 	parked_trim.material_override=slot.state.coating
-	parked_trim.visible=old_type!=0
-	trim.mesh=scene.quarters.trims[[0,1,4][car.model_type]]
-	trim.visible=car.model_type!=0
+	parked_trim.visible=true
+	trim.mesh=scene.quarters.trims[car.model_type]
+	trim.visible=true
 	car.fire.timer=0.
 	car.fire.exploded=false
 	car.fire.ignition=false
@@ -239,8 +293,7 @@ func take(slot):
 		state.coating.set_shader_parameter("damage_panels",state.damage_panels)
 		state.coating.set_shader_parameter("wear",damage)
 		scene.street.garage.dent(state,0.)
-	car.dynamics.engine_factor=[1.,.84,1.18][car.model_type]
-	car.dynamics.grip_factor=[1.,.94,1.05][car.model_type]
+	car.power.configure(car.model_type,car.dynamics)
 	car.dynamics.storm=weather
 	slot.damage=damage
 	var previous=[car.fittings.missing,car.fittings.damage,car.fittings.leak,car.fittings.grime,car.fittings.snow,car.fittings.losses]
@@ -286,6 +339,11 @@ func refresh():
 	for key in widgets:
 		widgets[key].visible=choice!=null if key=="enter" else riding
 		widgets[key].modulate.a=0. if hud.clean else 1.
+	widgets.ignition.text="Заглушить" if car.power.running or car.power.crank>0. else "Запуск"
+	widgets.manual.text="МКП" if car.power.manual else "АКП"
+	widgets.wipe.text=["Щётки А","Щётки +","Щётки −"][car.fittings.wipe_mode]
+	for key in ["down","up"]:widgets[key].visible=riding and car.power.manual
+	widgets.patch.visible=riding and not car.power.running and car.power.crank<=0.
 	widgets.lights.text="Фары ✓" if car.lights else "Фары"
 	widgets.radio.text="Радио ✓" if car.radio_on and music_allowed else "Радио"
 	var message=""
@@ -295,11 +353,14 @@ func refresh():
 		var ground="Лёд" if d.mu<.27 else ("Снег" if d.mu<.52 else "Дорога")
 		message="%d км/ч   •   %s   •   %s   •   Износ %d%%"%[roundi(car.velocity.length()*3.6),"R" if d.gear<0 else str(d.gear),ground,roundi(d.damage*100.)]
 		if car.fittings.leak>0.:message+="   •   Утечка"
-		message+="   •   %.1f л   •   %s"%[fuel,["Стандарт","Туринг","Спорт"][car.model_type]]
+		message+="   •   %.1f л   •   %s"%[fuel,car.power.NAMES[car.model_type]]
+		message+="  •  %d°C"%roundi(car.power.temp)
+		if not car.power.running:message="Стартер…" if car.power.crank>0. else ("Бак пуст" if fuel<=0. else ("Нужен ремонт" if car.power.seized or car.fire.exploded else "Двигатель выключен"))
+		elif car.power.temp>101.:message="Перегрев!  "+message
 	elif mode==ENTER:message="Угон" if handover!=null else "Посадка"
 	elif mode==EXIT:message="Выход"
 	elif choice!=null and choice.has("driver"):message="Высадить водителя"
-	elif choice!=null:message="Угнать припаркованный седан" if theft else "Сесть в седан"
+	elif choice!=null:message=("Угнать " if theft else "Сесть в ")+car.power.NAMES[choice.get("model_type",car.model_type)]
 	info.text=message
 	info.visible=not hud.clean and message!=""
 
@@ -368,6 +429,16 @@ func budget(active):
 func action(key):
 	match key:
 		"enter","exit":use()
+		"ignition":
+			if car.power.running or car.power.crank>0.:car.power.stop()
+			else:ignite()
+		"patch":roadside()
+		"manual":
+			car.power.manual=not car.power.manual
+			car.dynamics.manual=car.power.manual
+		"down","up":
+			if car.dynamics.shift(1 if key=="up" else -1,car.velocity.length()):car.sound(preload("res://audio/shift.wav"),-13)
+		"wipe":car.fittings.wipe_mode=(car.fittings.wipe_mode+1)%3
 		"horn":
 			if horn_delay<=0.:
 				car.sound(preload("res://audio/honk.wav"),-5.)
@@ -453,6 +524,7 @@ func use():
 		p.pending=Vector2.ZERO
 		scene.end_run()
 		mode=ENTER
+		started_entry=false
 	elif mode==DRIVE:
 		if car.velocity.length()>.32:
 			notify("Остановите автомобиль")
@@ -543,6 +615,9 @@ func transition(dt):
 	var u=t if entering else 1.-t
 	var sit=smoothstep(.255,.755,u)
 	var dip=sin(PI*sit)
+	if entering and sit>.43 and not started_entry:
+		started_entry=true
+		ignite()
 	var target=car.rotation.y
 	if clock<walk_duration:
 		p.position=start_pos.lerp(destination,smoothstep(0.,walk_duration,clock))
@@ -603,6 +678,7 @@ func transition(dt):
 			p.pivot.position.y=1.49
 			scene.foot_shadow.visible=false
 			p.steam.emitting=false
+			ignite()
 			car.start()
 			budget(true)
 			notify("Проход занят")
@@ -626,6 +702,9 @@ func transition(dt):
 
 var horn_delay=0.
 func _physics_process(dt):
+	elapsed105+=dt
+	if mode!=DRIVE:
+		fuel=car.power.update(dt,air_temp(),car.dynamics,fuel,0.,0.,car.fire.exploded)
 	horn_delay=maxf(0.,horn_delay-dt)
 	car.dynamics.standing_water=scene.district_fx.frozen
 	car.fittings.tick(dt,scene.winter.calendar.weather.x)
@@ -656,15 +735,16 @@ func _physics_process(dt):
 	var gas=float("gas" in buttons or Input.is_key_pressed(KEY_W))
 	var brake=float("brake" in buttons or Input.is_key_pressed(KEY_S))
 	var hand="hand" in buttons or Input.is_key_pressed(KEY_SPACE)
-	if fuel<=0. or car.fire.exploded:
-		gas=0.
-		brake=0.
-		hand=true
+	fuel=car.power.update(dt,air_temp(),car.dynamics,fuel,brake if car.dynamics.gear<0 else gas,car.velocity.length(),car.fire.exploded)
+	if car.power.temp>104.:car.fire.smoke.emitting=true
+	trim_material.set_shader_parameter("braking",float(hand or brake>0.))
+	trim_material.set_shader_parameter("lamps",float(car.lights))
 	var last=car.position
 	car.drive(dt,turn,gas,brake,hand)
+	car.cockpit.readings(car,fuel,dt)
 	contacts+=scene.city.car_contacts(last,car)
 	distance+=last.distance_to(car.position)
-	fuel=maxf(0.,fuel-last.distance_to(car.position)*.012)
+	car.power.metres+=last.distance_to(car.position)
 	drive_time+=dt
 	p.position=car.position
 	p.velocity=car.velocity
@@ -698,6 +778,8 @@ func _physics_process(dt):
 	camera.fov=lerpf(camera.fov,52.+minf(10.,speed*.47),follow)
 
 func service():
+	car.power.repair()
+	car.dynamics.shock_damage=Vector4.ZERO
 	car.fittings.reset()
 	car.dynamics.pressure_loss=0.
 	car.dynamics.damage=0.

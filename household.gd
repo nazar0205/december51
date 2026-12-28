@@ -307,8 +307,8 @@ func nearby():
 			var actions=[]
 			if job==i:actions.append(["deliver","Передать заказ  •  $2"])
 			if scene.driving.car.position.distance_squared_to(pump)<27.:
-				if scene.driving.car.dynamics.damage>.01 or scene.driving.car.dynamics.punctures>0 or true in scene.driving.car.broken or scene.driving.car.glazing.holes or scene.driving.car.fittings.leak>0.:actions.append(["repair98","Ремонт • $1"])
-				if actions.size()<2:actions.append(["fill","Бензин 5 л  •  25¢"])
+				if scene.driving.car.power.patched or scene.driving.car.power.seized or scene.driving.car.dynamics.damage>.01 or scene.driving.car.dynamics.punctures>0 or true in scene.driving.car.broken or scene.driving.car.glazing.holes or scene.driving.car.fittings.leak>0.:actions.append(["repair98","Ремонт • $1"])
+				if actions.size()<2:actions.append(["fill","До 5 л • 5¢/л"])
 				if actions.size()<2:actions.append(["paint98","Покраска • 60¢"])
 			return actions if actions else [["station","Узнать цену бензина"]]
 		if nearby_glass and in_reach(nearby_glass) and nearby_glass.shop not in stolen:
@@ -416,14 +416,17 @@ func use(cmd):
 			wallet+=200
 			show_note("Заказ доставлен  •  +$2")
 		"fill":
-			if scene.driving.fuel>35.:
-				show_note("В бак не войдут ещё 5 л")
+			var rig=scene.driving.car
+			var litres=minf(5.,rig.power.TANK[rig.model_type]-scene.driving.fuel)
+			if litres<=.001:
+				show_note("Бак полон")
 				return
-			if wallet<25:
+			var cost=ceili(litres*5.)
+			if wallet<cost:
 				show_note("Не хватает денег")
 				return
-			wallet-=25
-			scene.driving.fuel+=5.
+			wallet-=cost
+			scene.driving.fuel+=litres
 			latch.play()
 			show_note("В баке %.1f л   •   Осталось $%.2f"%[scene.driving.fuel,wallet*.01])
 		"station":

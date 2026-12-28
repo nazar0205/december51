@@ -35,6 +35,9 @@ func setup(scene):
 		if prop.has_signal("shattered"):prop.shattered.connect(report.bind("debris",9.))
 	city.traffic.district_cars=vans
 	for i in 6:trims.append(coachwork(i))
+	for slot in town.parking:
+		slot.model_type=(slot.plate-509)%6
+		slot.custom_trim=fit(slot.state.node,slot.model_type,slot.state.coating)
 	for c in city.traffic.cars:fit(c.mesh,c.index%6,c.material)
 	for i in 3:
 		var driver=preload("res://resident.gd").new()
@@ -97,8 +100,9 @@ func fit(parent,k,mat):
 	trim.mesh=trims[k]
 	trim.material_override=mat
 	trim.cast_shadow=0
-	trim.visibility_range_end=33.
+	trim.visibility_range_end=66.
 	parent.add_child(trim)
+	return trim
 
 # Six coachbuilt configurations on the same wheelbase. Colour slots match coach.gdshader.
 func piece(st,p,size,key,angle=0.):
@@ -119,36 +123,7 @@ func coachwork(k):
 		piece(st,Vector3(d*.34,1.02,1.16),Vector3(.57,.14,.12),3)
 		piece(st,Vector3(d*.89,1.09,-.77),Vector3(.15,.105,.07),1)
 	piece(st,Vector3(0,1.03,-.74),Vector3(1.42,.09,.19),3)
-	match k:
-		0: # cab
-			piece(st,Vector3(0,1.64,.1),Vector3(.62,.19,.28),4)
-			for i in 7:piece(st,Vector3((i-3)*.075,1.64,-.044),Vector3(.044,.075,.016),2)
-		1: # touring saloon with a strapped leather case
-			for d in [-1,1]:
-				piece(st,Vector3(.51*d,1.6,.32),Vector3(.048,.15,1.34),1)
-				piece(st,Vector3(.34*d,1.8,.31),Vector3(.066,.36,.91),2)
-			piece(st,Vector3(0,1.8,.31),Vector3(1.01,.34,.89),3)
-		2: # estate
-			piece(st,Vector3(0,1.49,1.36),Vector3(1.43,.09,1.04),0)
-			piece(st,Vector3(0,1.23,1.85),Vector3(1.44,.55,.09),2)
-			for d in [-1,1]:
-				piece(st,Vector3(.708*d,1.24,1.52),Vector3(.056,.48,.68),2)
-				for h in [1.04,1.43]:piece(st,Vector3(.74*d,h,1.52),Vector3(.05,.07,.8),3)
-		3: # delivery wagon
-			piece(st,Vector3(0,1.35,1.29),Vector3(1.53,.81,1.61),0)
-			for d in [-1,1]:
-				piece(st,Vector3(.35*d,1.39,2.1),Vector3(.62,.43,.035),2)
-				piece(st,Vector3(.77*d,1.31,1.29),Vector3(.035,.13,1.53),4)
-		4: # finned coupe
-			for d in [-1,1]:
-				piece(st,Vector3(.79*d,1.02,1.69),Vector3(.105,.22,1.19),0,-.16)
-				piece(st,Vector3(.79*d,1.12,2.28),Vector3(.11,.18,.07),5)
-				piece(st,Vector3(.94*d,.74,0),Vector3(.035,.054,3.8),1)
-		5: # winter rally
-			for d in [-1,1]:
-				piece(st,Vector3(.38*d,.65,-2.39),Vector3(.21,.21,.08),4)
-				piece(st,Vector3(.38*d,1.62,.24),Vector3(.11,.065,2.37),3)
-				piece(st,Vector3(0,1.57,.35+.56*d),Vector3(1.25,.1,.11),1)
+	preload("res://coach105.gd").build(st,k,self)
 	return st.commit()
 
 func assign():

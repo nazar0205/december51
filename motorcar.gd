@@ -28,12 +28,19 @@ var lens_nodes=[]
 var lights=true
 var radio_on=false
 var allowed=true
-var occupied=false
+var occupied=false:
+	set(value):
+		if value and not occupied and velocity.length()>4. and not power.seized:
+			power.running=true # rolling handover with the drivetrain engaged
+		occupied=value
 var boarding=null
 var crash_delay=0.
 var impacts=0
 var fire=preload("res://carfire98.gd").new()
 var model_type=0
+var power=preload("res://power105.gd").new()
+var road_audio=preload("res://road_audio105.gd").new()
+var rear_spin=0.
 var check=PhysicsShapeQueryParameters3D.new()
 var audible=DisplayServer.get_name()!="headless"
 
@@ -137,6 +144,8 @@ func setup(street):
 		if a!=effect:
 			a.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
 			a.stream.loop_end=roundi(a.stream.get_length()*a.stream.mix_rate)
+	add_child(road_audio)
+	road_audio.setup(self)
 	add_child(radio)
 	radio.stream=preload("res://audio/cafe.ogg")
 	radio.stream.loop=true
@@ -175,12 +184,14 @@ func sound(clip,db):
 
 func start():
 	occupied=true
-	if audible:engine.play()
+	if audible and power.running:engine.play()
 	update_lights()
 	tune()
 
 func park():
 	occupied=false
+	power.stop()
+	road_audio.silence()
 	velocity=Vector3.ZERO
 	dynamics.gear=1
 	dynamics.reverse_delay=0.
@@ -216,7 +227,7 @@ func pose():
 		var inner=1. if i==1 else -1.
 		var turn=atan2(3.04*tan(dynamics.steer),3.04-.86*inner*tan(dynamics.steer))
 		wheels[i].position.y=.37+heights[i]-.079*fittings.losses[i]
-		wheels[i].rotation=Vector3(dynamics.spin,-turn if i<2 else 0.,0.)
+		wheels[i].rotation=Vector3(dynamics.spin+(rear_spin if i>=2 else 0.),-turn if i<2 else 0.,0.)
 	body.rotation=Vector3(dynamics.pitch*.58+dynamics.road_pitch,0,dynamics.roll*.58+dynamics.road_roll)
 	body.position.y=dynamics.heave-.02*dynamics.pressure_loss
 	body.rotation.z-=.022*dynamics.pull
@@ -231,6 +242,7 @@ func pose():
 func drive(dt,turn,gas,brake,hand):
 	suspension(dt)
 	var old_gear=dynamics.gear
+	rear_spin=wrapf(rear_spin-dt*dynamics.wheelspin*20.*signf(dynamics.gear),0.,TAU)
 	var old_yaw=rotation.y
 	velocity=dynamics.advance(dt,velocity,basis,position,turn,gas,brake,hand)
 	if old_gear!=dynamics.gear:sound(preload("res://audio/shift.wav"),-13)
@@ -258,6 +270,7 @@ func drive(dt,turn,gas,brake,hand):
 				var point=to_local(hit.get_position())
 				broken[int(point.x>0.)]=true
 			var dent=clampf((severity-2.)*.069,0.,.67)
+			power.strike(to_local(hit.get_position()),dent)
 			fittings.strike(to_local(hit.get_position()),dent*1.35)
 			paint.set_shader_parameter(key,minf(1.,float(paint.get_shader_parameter(key) if paint.get_shader_parameter(key)!=null else 0.)+dent))
 			dynamics.damage=clampf(dynamics.damage+dent,0.,1.)
@@ -270,9 +283,11 @@ func drive(dt,turn,gas,brake,hand):
 	update_lights()
 	winter_fx.update(self)
 	cockpit.follow(self,dt)
+	road_audio.mix(self,dt,brake,hand)
 	engine.pitch_scale=.73+dynamics.rpm/2110.-dynamics.damage*.075+sin(Time.get_ticks_msec()*.037)*dynamics.damage*.018
-	engine.volume_db=-17.+gas*4.+minf(4.,velocity.length()*.26)
-	skid.volume_db=lerpf(-33.,-10.,dynamics.slip)
+	engine.pitch_scale*=[1.,.92,.96,.78,1.14,1.07][model_type]
+	engine.volume_db=(-22. if cockpit.enabled else -17.)+gas*4.+minf(4.,velocity.length()*.26)
+	skid.volume_db=lerpf(-33.,-10.,dynamics.slip)-(6. if cockpit.enabled else 0.)
 	if dynamics.slip>.075 and velocity.length()>1.4:
 		if audible and not skid.playing:skid.play()
 	elif skid.playing:skid.stop()

@@ -11,6 +11,7 @@ var leak=0.
 var grime=.08
 var snow=.25
 var mist=0.
+var wipe_mode=0
 var wipe=0.
 var blades=[]
 var snow_mat
@@ -222,7 +223,7 @@ func tick(dt,flakes):
 	car.dynamics.pull=pull
 	car.dynamics.pressure_loss=deflated
 	if deflated and not car.occupied:car.pose()
-	var wiping=car.occupied and flakes>.18 and not (car.glazing and car.glazing.holes & 1)
+	var wiping=car.occupied and (wipe_mode==1 or (wipe_mode==0 and flakes>.18)) and not (car.glazing and car.glazing.holes & 1)
 	if wiping:wipe=fposmod(wipe+dt*4.6,TAU)
 	else:wipe=0.
 	for i in 2:

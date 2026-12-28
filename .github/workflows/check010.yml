@@ -73,10 +73,22 @@ jobs:
             if [ "$renderer" = mobile ]; then grep -q 'Vulkan' "out/$renderer.log"; fi
             mkdir -p "out/$renderer"
             mv out/Dusk*.png "out/$renderer/"
+      - name: Record vehicle fleet and drive
+        if: matrix.renderer == 'gl_compatibility'
+        run: |
+          set -eo pipefail
+          if ! command -v ffmpeg; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          timeout 590 xvfb-run -a godot --render-thread safe --disable-vsync --fixed-fps 15 --resolution 960x540 --audio-driver Dummy --rendering-method gl_compatibility -s tests/show105.gd 2>&1 | tee out/ride.log
+          grep -q '^SHOW COMPLETE' out/ride.log
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/ride.log; then exit 1; fi
+          test "$(find out -name 'road*.png' | wc -l)" -eq 168
+          ffmpeg -loglevel error -framerate 15 -i out/road%03d.png -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart out/Ashford-010.5.mp4
+          rm out/road*.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Scene010.5-${{ matrix.renderer }}
           path: |
             out/**/*.png
+            out/*.mp4
             out/*.log

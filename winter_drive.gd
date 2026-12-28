@@ -74,7 +74,7 @@ func stamp(a,b,color):
 	tracks.visible_instance_count=count
 
 func update(car):
-	exhaust.emitting=car.occupied and tier>0
+	exhaust.emitting=car.occupied and car.dynamics.powered and tier>0
 	var active=car.lights and car.occupied
 	if active or beam_on:
 		road.set_shader_parameter("sedan",Vector4(car.position.x,car.position.z,-car.basis.z.x,-car.basis.z.z) if active else Vector4.ZERO)

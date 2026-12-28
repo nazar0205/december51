@@ -63,6 +63,7 @@ func setup(car):
 			part.position=Vector3(-.004+.45*(i-10),1.076,-.572)
 		part.material_override=inset if i>=10 else nickel
 		controls.add_child(part)
+	gauges()
 	instruments(false)
 
 func instruments(on):
@@ -82,3 +83,59 @@ func follow(car,dt):
 	pitch=move_toward(pitch,-.126,dt*.13)
 	view.rotation=Vector3(pitch,swivel,0.)
 	needle.rotation.z=lerpf(needle.rotation.z,deg_to_rad(120.-minf(240.,car.velocity.length()*6.71)),1.-exp(-12.*dt))
+
+var aux=[]
+var trip=Label3D.new()
+var fascia=StandardMaterial3D.new()
+var dial_time=0.
+func gauges():
+	var ivory=StandardMaterial3D.new()
+	ivory.albedo_color=Color("fce5b5")
+	ivory.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	fascia.roughness=.38
+	for j in 2:
+		var centre=Vector3(-.211+.107*j,1.093,-.584)
+		var dial=MeshInstance3D.new()
+		var circle=CylinderMesh.new()
+		circle.top_radius=.047
+		circle.bottom_radius=.049
+		circle.height=.009
+		circle.radial_segments=24
+		dial.mesh=circle
+		dial.rotation.x=PI*.5
+		dial.position=centre
+		dial.material_override=fascia
+		controls.add_child(dial)
+		var pivot=Node3D.new()
+		controls.add_child(pivot)
+		pivot.position=centre+Vector3.BACK*.007
+		aux.append(pivot)
+		var pin=MeshInstance3D.new()
+		pin.mesh=BoxMesh.new()
+		pin.mesh.size=Vector3(.003,.032,.002)
+		pin.position.y=.016
+		pin.material_override=ivory
+		pivot.add_child(pin)
+		var mark=Label3D.new()
+		mark.text="E   •   F" if j==0 else "C   •   H"
+		mark.position=centre+Vector3(0,.019,.006)
+		mark.font_size=42
+		mark.pixel_size=.00058
+		mark.modulate=Color("ffe7bf")
+		controls.add_child(mark)
+	trip.position=Vector3(-.164,1.028,-.577)
+	trip.font_size=44
+	trip.pixel_size=.00054
+	trip.modulate=Color("fee1ae")
+	controls.add_child(trip)
+func readings(car,litres,dt):
+	if not enabled:return
+	var e=car.power
+	aux[0].rotation.z=lerpf(1.24,-1.24,clampf(litres/e.TANK[e.model],0.,1.))
+	aux[1].rotation.z=lerpf(1.24,-1.24,clampf((e.temp+10.)/130.,0.,1.))
+	dial_time-=dt
+	if dial_time>0.:return
+	dial_time=.1
+	fascia.albedo_color=Color(["163732","4d2e25","45392a","25282c","50242c","172c40"][e.model])
+	trip.text="%06d  •  %s"%[int(e.metres/100.),"R" if car.dynamics.gear<0 else str(car.dynamics.gear)]
+	trip.modulate=Color("ff693b") if e.temp>101. or litres<4. else Color("fee1ae")

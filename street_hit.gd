@@ -1,5 +1,6 @@
 extends StaticBody3D
 # A broken fixture remains broken until this street is unloaded.
+signal flooded(hydrant)
 var water=false
 var broken=false
 var cap
@@ -159,6 +160,7 @@ func burst(dir):
 	mat.metallic=.42
 	pool.material_override=mat
 	add_child(pool)
+	flooded.emit(self)
 	if DisplayServer.get_name()!="headless":water_sound()
 	set_process(true)
 	return true

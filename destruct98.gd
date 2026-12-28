@@ -68,7 +68,8 @@ func burst(dir):
 	loose.linear_velocity=(dir.slide(Vector3.UP).normalized()*2.2+Vector3.UP*.8).limit_length(3.)
 	loose.angular_velocity=Vector3(1.7,.8,-1.2)
 	if kind=="sign":
-		loose.scale=Vector3.ONE
+		for part in loose.get_children():
+			if part is MeshInstance3D and part.position.y>.65:part.rotation.z+=.24
 		loose.angular_velocity*=2.
 	if kind=="awning":loose.angular_velocity=Vector3(.18,.06,.86)
 	get_tree().create_timer(24.,false).timeout.connect(func():

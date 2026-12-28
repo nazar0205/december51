@@ -45,6 +45,20 @@ func run():
 		if n>1 or (j.walking and n>0):conflicts+=1
 	print("OUTAGE crossings=",t.passages-before," simultaneous=",entries," conflicts=",conflicts)
 	check(t.passages-before>=6 and conflicts==0 and crossing,"traffic and pedestrians clear under all-way stop")
+	p.position=Vector3(7.21,0.,32.)
+	fx.search()
+	s.life.use("entry")
+	for i in 35:await physics_frame
+	check(fx.door and absf(fx.door.angle)>.9,"bakery door hinge and collider")
+	s.life.use("entry")
+	for i in 35:await physics_frame
+	check(fx.door and is_zero_approx(fx.door.angle),"door closes")
+	var tap=s.street.fixtures.filter(func(h):return h.water)[0]
+	tap.burst(Vector3.UP)
+	tap._process(16.)
+	for i in 2:await physics_frame
+	car.dynamics.advance(.016,Vector3.ZERO,Basis.IDENTITY,tap.position,0.,0.,0.,false)
+	check(fx.frozen.has(tap) and car.dynamics.mu<.14,"hydrant freezes and reduces grip")
 	var bottle=fx.interactive.filter(func(b):return b.kind=="bottle")[0]
 	p.position=bottle.position.slide(Vector3.UP)+Vector3.RIGHT*signf(-bottle.position.x)*.46
 	fx.search()
@@ -62,10 +76,14 @@ func run():
 	fx.search()
 	s.life.use("sit")
 	for i in 44:await physics_frame
+	s.life.use("smoke")
+	await physics_frame
+	check(fx.smoke.emitting and fx.cigarette.visible,"seated gesture")
 	check(fx.seat==bench and fx.seated==1.,"bench and seated pose")
 	bench.burst(Vector3.RIGHT)
 	for i in 3:await physics_frame
 	check(not fx.seat and p.model.position==Vector3.ZERO,"damaged bench releases Arthur")
+	for i in 18:await physics_frame
 	var w=s.city.walkers[0]
 	w.visual.show()
 	w.visual.position=p.position+Vector3.BACK*.6
@@ -99,13 +117,25 @@ func run():
 	check(not fittings.panels[3].visible and car.glazing.holes & 8,"door and attached pane detached")
 	d.service()
 	check(car.beams[0].visible and not fittings.missing and fittings.leak==0. and fittings.panels[3].visible,"service restores damage")
+	var parked=s.street.parking[0]
+	var state=parked.state
+	var point=state.node.to_global(Vector3(.68,.77,-2.36))
+	check(g.impact({"car":state,"pane":-1,"wheel":-1,"position":point})=="lens","parked right lens")
+	car.park()
+	d.take(parked)
+	check(car.broken==[false,true],"headlamp state on vehicle change")
+	d.take(parked)
+	check(car.broken==[false,false] and state.blown==2,"damage stays on correct car")
 	for i in 148:await physics_frame
 	check(fx.chips.all(func(v):return v[0].freeze and not v[0].visible),"shard pool goes to sleep")
 	s.pause_game()
 	s.city.hush()
 	car.park()
-	for child in s.sound.get_children():
-		if child is AudioStreamPlayer3D:child.stop()
+	s.life.latch.stop()
+	s.life.music.stop()
+	for a in s.sound.get_children():
+		if a is AudioStreamPlayer3D:a.stop()
+	OS.delay_msec(350)
 	s.queue_free()
 	for i in 5:await process_frame
 	print("IMMERSIVE FAILURES ",failures)

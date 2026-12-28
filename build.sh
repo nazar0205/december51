@@ -49,7 +49,7 @@ grep -q "^SANDBOX FAILURES 0" out/sandbox98.log
 grep -q "^CITY99 FAILURES 0" out/city99.log
 grep -q "^WORLD010 FAILURES 0" out/world010.log
 test "$(grep -c '^TURN ' out/turn92.log)" -eq 2
-for suite in stride advanced bench101 immersive; do
+for suite in stride advanced bench101 immersive cost102; do
   godot --headless --fixed-fps 60 -s "tests/${suite}.gd" 2>&1 | tee "out/${suite}.log"
   if grep -E "SCRIPT ERROR|^ERROR:" "out/${suite}.log"; then exit 1; fi
 done

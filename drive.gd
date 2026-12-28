@@ -279,7 +279,8 @@ func refresh():
 	var choice=nearest()
 	var theft=choice!=null and not choice.is_empty() and not choice.owned
 	widgets.enter.text=("Высадить" if choice.has("driver") else "Угнать") if theft else "Сесть"
-	scene.sound.radio.volume_db=-6. if music_allowed and not (riding and car.radio_on) else -80.
+	if not music_allowed or (riding and car.radio_on):scene.sound.radio.volume_db=-80.
+	elif scene.district_fx.world:scene.district_fx.update_radio()
 	hud.driving=mode!=WALK
 	scene.run.visible=mode==WALK
 	for key in widgets:
@@ -626,6 +627,7 @@ func transition(dt):
 var horn_delay=0.
 func _physics_process(dt):
 	horn_delay=maxf(0.,horn_delay-dt)
+	car.dynamics.standing_water=scene.district_fx.frozen
 	car.fittings.tick(dt,scene.winter.calendar.weather.x)
 	fuel=maxf(0.,fuel-car.fittings.leak*dt)
 	if car.velocity.length_squared()>4.:

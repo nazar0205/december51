@@ -22,6 +22,7 @@ var engine_factor=1.
 var grip_factor=1.
 var punctures=0
 var pressure_loss=0.
+var standing_water=[]
 var pull=0.
 var mu=.58
 var storm=0.
@@ -69,6 +70,11 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	var side=vel.dot(basis.x)
 	var abs_speed=absf(speed)
 	mu=grip(p)*(1.-.24*smoothstep(.25,1.,storm))
+	for h in standing_water:
+		var wet=Vector2(p.x-h.position.x,p.z-h.position.z)
+		var radius=Vector2(h.pool.scale.x,h.pool.scale.z)*.5+Vector2(.86,1.52)
+		if (wet/radius).length_squared()<1.:
+			mu=minf(mu,lerpf(.29,.12,smoothstep(3.,16.,h.elapsed)))
 	mu*=grip_factor
 	mu*=maxf(.42,1.-.145*pressure_loss)
 	var angle_limit=lerpf(.66,.175,smoothstep(2.,21.,abs_speed))

@@ -16,6 +16,7 @@ var sedan
 var fixtures=[]
 var stacks=[]
 var storefronts=[]
+var doors=[]
 var parking=[]
 var windows=[]
 var breakables=[]
@@ -169,7 +170,7 @@ func flush():
 			m.set_instance_color(i,group[1][i][1])
 			if group[1][i].size()==3:
 				var owner=group[1][i][2]
-				if owner.has_method("burst"):owner.pieces.append([m,i,group[1][i][0],group[1][i][1]])
+				if owner.has_method("burst") or owner.has_method("swing"):owner.pieces.append([m,i,group[1][i][0],group[1][i][1]])
 				else:owner.batch=m
 		inst.multimesh=m
 		inst.visibility_range_end=group[2]
@@ -455,11 +456,19 @@ func front(side,z,j):
 			for i in 32:block(base+up*y+out*1.65+along*(i*.25-3.875),Vector3.ONE*.083,"fff0ac",false,"oval")
 	capturing=null
 	if cinema:label(base+out*1.61+up*2.83,side,"СЕГОДНЯ     •     НА ЗАПАД",.188)
+	var entry=preload("res://entrance.gd").new()
+	entry.setup(base,out)
+	add_child(entry)
+	doors.append(entry)
+	capturing=entry
 	block(base+up*1.5-out*.49,Vector3(.16,3,1.73),WOOD,true)
+	capturing=null
 	for k in [-1,1]:
+		capturing=entry
 		var door=base-out*.38+along*k*.382
 		block(door+up*1.69,Vector3(.09,1.76,.626),GLASS[3])
 		block(door+up*1.19+out*.08-along*k*.23,Vector3(.07,.36,.044),"cb9e60")
+		capturing=null
 		var shop=base+along*k*2.45
 		detail=true
 		block(shop+up*1.72+out*.019,Vector3(3.01,2.29,1),"window_pane",false,"pane",Basis(up,-side*PI/2))
@@ -549,7 +558,9 @@ func lamp(p):
 	block(p+Vector3.UP*3.86,Vector3(3.21,3.21,1.),"halo",false,"pane")
 	capturing=null
 	contact_patch(p+Vector3.UP*.004,1.08,1.08)
-	block(p+Vector3.UP*1.81,Vector3(.113,3.62,.113),IRON,true,"round")
+	var pole=solid_box(p+Vector3.UP*1.81,Vector3(.113,3.62,.113))
+	pole.set_meta("bulb",bulb)
+	block(p+Vector3.UP*1.81,Vector3(.113,3.62,.113),IRON,false,"round")
 	block(p+Vector3.UP*.19,Vector3(.32,.38,.32),IRON,false,"round")
 	for y in [.16,.42,3.51,4.19]:
 		block(p+Vector3.UP*y,Vector3(.38,.28,.38),IRON,false,"cap")

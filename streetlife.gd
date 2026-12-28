@@ -1,6 +1,7 @@
 extends Node3D
 var world
 var p
+var frozen=[]
 var seat
 var seated=0.
 var rest=0.
@@ -32,6 +33,8 @@ func setup(scene):
 	for b in scene.street.breakables:
 		if b.kind in ["bench","bottle","barrel","crate"]:interactive.append(b)
 		if b.kind in ["signal","lamp","bottle","awning"]:b.shattered.connect(damaged.bind(b))
+	for hydrant in scene.street.fixtures:
+		if hydrant.water:hydrant.flooded.connect(flood)
 	for pane in scene.street.windows:pane.splintered.connect(glass)
 	for i in 20:
 		var chip=RigidBody3D.new()
@@ -116,6 +119,10 @@ func roadside(dt):
 	witness.speaking=walk
 	witness.animate(dt,minf(1.3,speed),0.,age,to.distance_to(p.position))
 
+func flood(hydrant):
+	frozen.append(hydrant)
+	world.fight.panic(hydrant.position,8.,"debris")
+
 func glass(pane):
 	scatter(pane.global_position,pane.global_basis.z,8)
 	world.quarters.report(pane.global_position,"debris",9.)
@@ -148,6 +155,11 @@ func damaged(at,b):
 		world.fight.sound(4,at)
 
 func search():
+	door=null
+	for entry in world.street.doors:
+		if p.position.distance_squared_to(entry.center)<5.4:
+			door=entry
+			break
 	focus=null
 	person=null
 	var best=3.45
@@ -190,6 +202,10 @@ func choices():
 
 func act(cmd):
 	match cmd:
+		"entry":
+			door.swing()
+			world.life.latch.play()
+			perform("push",.61)
 		"sit":
 			seat=focus
 			rest=0.
@@ -198,6 +214,7 @@ func act(cmd):
 		"stand":leave()
 		"smoke":perform("smoke",6.)
 		"pick":
+			picked=focus
 			carry=true
 			focus.broken=true
 			focus.collision_layer=0
@@ -237,7 +254,7 @@ func act(cmd):
 			world.life.show_note("— "+line)
 			perform("wave",1.1)
 		"taunt":
-			if person.style in [1,3]:world.city.provoked.emit(person)
+			if person.style in [0,2]:world.city.provoked.emit(person)
 			else:
 				person.danger=p.position
 				world.city.frighten(person,4.)
@@ -247,11 +264,11 @@ func act(cmd):
 			world.life.latch.play()
 			perform("push",.6)
 		_:return false
-	if cmd=="pick":picked=focus
 	action_delay=.28
 	return true
 
 var picked
+var door
 func perform(which,duration):
 	gesture=which
 	remaining=duration
@@ -332,3 +349,19 @@ func _physics_process(dt):
 		cigarette.global_position=hand.origin-p.model.basis.z*.048
 		cigarette.rotation=Vector3(PI*.5,p.model.rotation.y,0)
 		smoke.global_position=cigarette.global_position-p.model.basis.z*.05
+
+func update_radio():
+	if not world.life.inside and world.setting("Музыка")==1:
+		var speaker=world.sound.radio
+		var cafe
+		var distance=INF
+		for entry in world.street.doors:
+			if absf(entry.angle)<.21:continue
+			for venue in world.street.venues:
+				if venue.kind=="clothes" or venue.at.distance_squared_to(entry.center)>1.:continue
+				var d=p.position.distance_squared_to(entry.center)
+				if d<distance:
+					distance=d
+					cafe=entry
+		speaker.position=cafe.center+Vector3.UP*1.5 if distance<324. else Vector3(7,2,14)
+		speaker.volume_db=-80. if world.driving.car.radio.playing else (-4. if distance<324. else -19.)

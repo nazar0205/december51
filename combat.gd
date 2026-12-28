@@ -457,7 +457,7 @@ func assist():
 		var prop=bullet_wall(eye0,eye0-cam.global_basis.z*36.)
 		if prop and (prop.collider.has_method("burst") or prop.collider.has_method("shatter")):return
 		var aimed=world.street.garage.trace(eye0,eye0-cam.global_basis.z*36.)
-		if aimed and (aimed.pane>=0 or aimed.wheel>=0):return
+		if aimed:return
 	var best=.978 if weapon else .49
 	var choice=null
 	var eye=p.global_position+W*1.5
@@ -550,7 +550,7 @@ func fire():
 		if kind=="lens":
 			tell("Фара разбита")
 			reticle=.17
-		if kind=="" :sound(7,vehicle.position)
+		if kind=="":sound(7,vehicle.position)
 		if kind in ["glass","lens"]:
 			shards.global_position=vehicle.position
 			shards.direction=line+W*.52
@@ -566,7 +566,7 @@ func fire():
 		var hit=barrier if barrier else wall
 		if hit and hit.position.distance_to(end)<.04 and not hit.collider.has_method("shatter"):
 			var material=hit.collider.get("kind")
-			var wood=material in ["bench","fence","crate"]
+			var wood=material in ["bench","fence","crate"] or hit.collider.has_method("swing")
 			var metal=hit.collider.has_method("burst") and not wood and material!="bottle"
 			sound(6 if wood else (7 if metal else 8),hit.position)
 			effects.mark(hit.collider,hit.position,hit.normal,metal,wood)

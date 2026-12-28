@@ -231,19 +231,25 @@ func in_reach(pane):
 	var delta=pane.to_local(p.position)
 	return absf(delta.x)<pane.width*.5+.15 and delta.z>.02 and delta.z<1.84 and absf(delta.y)<2.45
 
+func entry_actions(primary=[]):
+	var door=scene.district_fx.door
+	if door and p.position.distance_squared_to(door.center)<5.4:
+		return primary+[["entry","Закрыть дверь" if door.opened else "Открыть дверь"]]
+	return primary
+
 func nearby():
 	if scene.driving.mode!=scene.driving.WALK or wait>0.:return []
 	if not inside:
 		if scene.district_fx.seat or scene.district_fx.carry:return scene.district_fx.choices()
 		for i in [HOME,BAKERY]:
-			if p.position.distance_squared_to(ENTRIES[i])<3.65:return [["home","В квартиру"] if i==HOME else ["shop","В пекарню"]]
+			if p.position.distance_squared_to(ENTRIES[i])<3.65:return entry_actions([["home","В квартиру"] if i==HOME else ["shop","В пекарню"]])
 		if robbery:return [["cancel","Отойти от кассы"]]
 		if scene.events.scene!=null:
 			var help=scene.events.commands()
 			if not help.is_empty():return help
 		for shop in scene.street.venues:
 			if p.position.distance_squared_to(shop.at)<2.2:
-				return [["venue:"+str(scene.street.venues.find(shop)),{"cafe":"В кафе","bar":"В бар","clothes":"В ателье"}[shop.kind]]]
+				return entry_actions([["venue:"+str(scene.street.venues.find(shop)),{"cafe":"В кафе","bar":"В бар","clothes":"В ателье"}[shop.kind]]])
 		for telephone in scene.street.phones:
 			if p.position.distance_squared_to(telephone)<3.8:
 				return [["call","Позвонить диспетчеру"]] if job<0 else [["dispatch","Уточнить адрес"]]
@@ -259,7 +265,8 @@ func nearby():
 			return actions if actions else [["station","Узнать цену бензина"]]
 		if nearby_glass and in_reach(nearby_glass) and nearby_glass.shop not in stolen:
 			return [["rob","Ограбить магазин"]]
-		return scene.district_fx.choices()
+		var choices=scene.district_fx.choices()
+		return choices if choices else entry_actions()
 	var v=p.position-ORIGIN
 	if inside in [HOME,BAKERY] and room and v.z< -2. and absf(v.x)>2.24:
 		var i=int(v.x>0.)

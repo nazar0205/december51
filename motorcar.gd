@@ -246,6 +246,7 @@ func drive(dt,turn,gas,brake,hand):
 		var n=hit.get_normal().slide(Vector3.UP).normalized()
 		var severity=maxf(0.,-velocity.dot(n))
 		if severity>2.7 and crash_delay<=0.:
+			if hit.get_collider().has_meta("bulb"):hit.get_collider().get_meta("bulb").burst(-n)
 			if hit.get_collider().has_method("shatter"):hit.get_collider().shatter()
 			if hit.get_collider().has_method("burst"):hit.get_collider().burst(-n)
 			impacts+=1

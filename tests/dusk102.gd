@@ -46,6 +46,7 @@ func run():
 		await RenderingServer.frame_post_draw
 		print("CAPTURE ",i)
 		if root.get_texture().get_image().save_png("res://out/Dusk%d.png"%i)!=OK:quit(1)
+	RenderingServer.force_sync()
 	s.pause_game()
 	s.city.hush()
 	car.park()
@@ -56,5 +57,6 @@ func run():
 	OS.delay_msec(350)
 	s.queue_free()
 	for i in 5:await process_frame
+	RenderingServer.force_sync()
 	print("DUSK COMPLETE")
 	quit()

@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 #include "res://lacquer.gdshaderinc"
 uniform float powder=.25;
 uniform bool snow=false;

@@ -12,7 +12,7 @@ void fragment(){
  float body=abs(dot(NORMAL,VIEW));
  float falloff=(1.-smoothstep(.02,1.,height))*smoothstep(-.02,.08,height);
  float floor_fade=smoothstep(.02,.42,world.y);
- float soft=smoothstep(.01,.42,body);
+ float soft=pow(smoothstep(.0,.84,body),1.85);
  ALBEDO=warmth;
- ALPHA=strength*soft*floor_fade*falloff*smoothstep(.2,1.3,length(VERTEX));
+ ALPHA=.76*strength*soft*floor_fade*falloff*smoothstep(.2,1.3,length(VERTEX));
 }

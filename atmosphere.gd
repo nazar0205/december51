@@ -124,9 +124,9 @@ func nearest(pool,at,limit,range_sq):
 func air(at,c,tier):
 	var active=tier>0 and c.lamps>.075 and not world.life.inside
 	var density=.66+c.weather.y*.59+c.weather.x*.31
-	lantern.set_shader_parameter("strength",.105*c.lamps*density)
+	lantern.set_shader_parameter("strength",.086*c.lamps*density)
 	display.set_shader_parameter("strength",.066*c.lamps*density)
-	headlight.set_shader_parameter("strength",.14*density)
+	headlight.set_shader_parameter("strength",.098*density)
 	for m in heads:m.visible=tier>0
 	var count=[0,2,4,6][tier]
 	var posts=nearest(lamps,at,count,529.) if active else []

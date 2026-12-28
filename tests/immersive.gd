@@ -113,6 +113,10 @@ func run():
 	for i in 82:await physics_frame
 	check(d.fuel<fuel and fittings.leak>0.,"rear damage drains fuel")
 	check(fittings.panels[0].rotation.x>.9 and fittings.panels[1].rotation.x< -.9,"independent hinged panels")
+	check(fittings.wells_list[1].visible and fittings.panels[1].get_child(0).visible,"lining and compartment under open lid")
+	for i in 2:
+		var bounds=fittings.panels[i].mesh.get_aabb()
+		check(bounds.size.x>1. and bounds.size.x<1.08 and bounds.size.z>.68 and bounds.position.y>.87,"clipped panel geometry "+str(i))
 	fittings.strike(Vector3(.9,.65,.1),.92)
 	check(not fittings.panels[3].visible and car.glazing.holes & 8,"door and attached pane detached")
 	d.service()

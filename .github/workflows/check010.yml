@@ -61,12 +61,16 @@ jobs:
           godot --headless --editor --import
       - name: Capture street and vehicle damage
         env:
+          LP_NUM_THREADS: "2"
+          MESA_SHADER_CACHE_DISABLE: "true"
           renderer: ${{ matrix.renderer }}
         run: |
             set -eo pipefail
-            timeout -k 8 300 xvfb-run -a godot --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method "$renderer" -s tests/dusk102.gd 2>&1 | tee "out/$renderer.log"
+            timeout -k 8 300 xvfb-run -a godot --render-thread safe --disable-vsync --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method "$renderer" -s tests/dusk102.gd 2>&1 | tee "out/$renderer.log"
             grep -q '^DUSK COMPLETE' "out/$renderer.log"
             if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' "out/$renderer.log"; then exit 1; fi
+            test "$(find out -name 'Dusk*.png' | wc -l)" -eq 6
+            if [ "$renderer" = mobile ]; then grep -q 'Vulkan' "out/$renderer.log"; fi
             mkdir -p "out/$renderer"
             mv out/Dusk*.png "out/$renderer/"
       - uses: actions/upload-artifact@v4

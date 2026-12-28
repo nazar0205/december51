@@ -17,6 +17,90 @@ var snow_mat
 var losses=Vector4.ZERO
 var timer=0.
 
+var wells_list=[]
+# Split triangles along the lid seams, interpolating their smooth normals.
+# The two cut halves use identical edge vertices to avoid cracks when closed.
+func clip_face(poly,axis,offset,groups):
+	var keep=[]
+	var last=poly.back()
+	var prev=last[0].dot(axis)-offset
+	for point in poly:
+		var d=point[0].dot(axis)-offset
+		if (d<0.)!=(prev<0.):
+			var t=prev/(prev-d)
+			var cut=[last[0].lerp(point[0],t),last[1].lerp(point[1],t).normalized()]
+			keep.append(cut)
+			groups.append(cut)
+		if d>=0.:keep.append(point)
+		else:groups.append(point)
+		last=point
+		prev=d
+	return keep
+
+func emit_face(data,face):
+	for k in range(1,face.size()-1):
+		for index in [0,k,k+1]:
+			data[0].append(face[index][0])
+			data[1].append(face[index][1])
+
+func separate(a):
+	var groups=[]
+	for i in 3:groups.append([PackedVector3Array(),PackedVector3Array()])
+	var ids=a[Mesh.ARRAY_INDEX]
+	for j in range(0,ids.size(),3):
+		var face=[]
+		for k in 3:
+			var id=ids[j+k]
+			face.append([a[Mesh.ARRAY_VERTEX][id],a[Mesh.ARRAY_NORMAL][id]])
+		var center=(face[0][0]+face[1][0]+face[2][0])/3.
+		if center.y<.74 or center.y>1.18 or (center.z>-.92 and center.z<1.46):
+			emit_face(groups[0],face)
+			continue
+		var front=center.z<0.
+		var planes=[[Vector3.RIGHT,-.534],[Vector3.LEFT,-.534],[Vector3.UP,.875],[Vector3.FORWARD if front else Vector3.BACK,1.05 if front else 1.57]]
+		for plane in planes:
+			var outside=[]
+			face=clip_face(face,plane[0],plane[1],outside)
+			emit_face(groups[0],outside)
+			if face.size()<3:break
+		if face.size()>=3:emit_face(groups[1 if front else 2],face)
+	return groups
+
+func lining(parent,at,dims,color):
+	var block=MeshInstance3D.new()
+	block.mesh=BoxMesh.new()
+	block.mesh.size=dims
+	block.position=at
+	block.mesh.material=StandardMaterial3D.new()
+	block.mesh.material.albedo_color=Color(color)
+	block.mesh.material.roughness=.59
+	block.mesh.material.metallic=.43
+	block.cast_shadow=0
+	block.visibility_range_end=13.
+	parent.add_child(block)
+	return block
+
+func wells():
+	for i in 2:
+		var z=-1.63 if i==0 else 1.93
+		var length=1.19 if i==0 else .76
+		var well=lining(self,Vector3(0,.71,z),Vector3(1.09,.12,length),"191d20")
+		for side in [-1,1]:
+			lining(well,Vector3(.52*side,.107,0),Vector3(.039,.24,length),"282627")
+			lining(well,Vector3(0,.1,length*.48*side),Vector3(1.04,.21,.036),"302826")
+		if i==0:
+			lining(well,Vector3(0,.117,0),Vector3(.51,.135,.81),"424948")
+			for n in 5:lining(well,Vector3(0,.195,n*.12-.25),Vector3(.46,.018,.02),"66645c")
+		else:
+			lining(well,Vector3(-.14,.095,0),Vector3(.54,.117,.34),"643d29")
+		# Interior trim follows the same hinge as the painted skin.
+		var inset=lining(panels[i],Vector3(0,.963,z),Vector3(1.01,.026,length*.93),"263d37")
+		inset.rotation.x=-.105 if i==0 else .13
+		for side in [-1,1]:
+			lining(inset,Vector3(.32*side,-.026,0),Vector3(.039,.038,length*.81),"374644")
+		well.hide()
+		wells_list.append(well)
+
 func setup(vehicle):
 	car=vehicle
 	var body=car.body
@@ -31,26 +115,26 @@ func setup(vehicle):
 		panels.append(part)
 	for i in src.get_surface_count():
 		var a=src.surface_get_arrays(i)
-		var points=a[Mesh.ARRAY_VERTEX]
-		var ids=a[Mesh.ARRAY_INDEX]
 		var mat=src.surface_get_material(i)
 		var override=body.get_surface_override_material(i)
 		if mat.resource_name=="Snow":snow_mat=override
-		var groups=[PackedInt32Array(),PackedInt32Array(),PackedInt32Array()]
-		for j in range(0,ids.size(),3):
-			var center=(points[ids[j]]+points[ids[j+1]]+points[ids[j+2]])/3.
-			var group=0
-			if mat.resource_name in ["Oxide","Snow","Nickel"] and absf(center.x)<.64 and center.y>.905 and center.y<1.23:
-				if center.z< -1.03:group=1
-				elif center.z>1.55:group=2
-			for k in 3:groups[group].append(ids[j+k])
+		if mat.resource_name not in ["Oxide","Snow"]:
+			base.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+			base.surface_set_material(base.get_surface_count()-1,mat)
+			overrides.append(override)
+			continue
+		var groups=separate(a)
 		for k in 3:
-			if groups[k].is_empty():continue
-			a[Mesh.ARRAY_INDEX]=groups[k]
+			if groups[k][0].is_empty():continue
+			var data=[]
+			data.resize(Mesh.ARRAY_MAX)
+			data[Mesh.ARRAY_VERTEX]=groups[k][0]
+			data[Mesh.ARRAY_NORMAL]=groups[k][1]
 			var mesh=base if k==0 else panels[k-1].mesh
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
 			mesh.surface_set_material(mesh.get_surface_count()-1,mat if k==0 or not override else override)
 			if k==0:overrides.append(override)
+	wells()
 	body.mesh=base
 	for i in overrides.size():body.set_surface_override_material(i,overrides[i])
 	for key in ["DoorL","DoorR"]:panels.append(car.shell.get_node(key))
@@ -91,6 +175,7 @@ func strike(local,amount):
 		col.shape.size=Vector3(1.19,.12,1.) if side<2 else Vector3(.13,.74,1.16)
 		loose.add_child(col)
 		var copy=panel.duplicate()
+		if side<2:copy.get_child(0).show()
 		copy.show()
 		loose.add_child(copy)
 		var center=Vector3(0,1.,-1.6 if side==0 else 1.94) if side<2 else Vector3(0,.82,.59)
@@ -111,7 +196,10 @@ func reset():
 		opened[i]=false
 		panels[i].show()
 		panels[i].rotation=Vector3.ZERO
-		if i<2:panels[i].position=Vector3.ZERO
+		if i<2:
+			panels[i].position=Vector3.ZERO
+			wells_list[i].hide()
+			panels[i].get_child(0).hide()
 
 func tick(dt,flakes):
 	var speed=car.velocity.length()
@@ -129,6 +217,8 @@ func tick(dt,flakes):
 			var angle=(1.03 if i==0 else -1.18) if opened[i] else 0.
 			panel.rotation.x=move_toward(panel.rotation.x,angle,dt*1.95)
 			panel.position=hinges[i]-panel.basis*hinges[i]
+			wells_list[i].visible=absf(panel.rotation.x)>.01 or bool(missing & (1<<i))
+			panel.get_child(0).visible=absf(panel.rotation.x)>.01
 	car.dynamics.pull=pull
 	car.dynamics.pressure_loss=deflated
 	if deflated and not car.occupied:car.pose()

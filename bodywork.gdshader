@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 #include "res://lacquer.gdshaderinc"
 varying vec3 local;
 

@@ -6,7 +6,7 @@ const WOOD="614334"
 const BRICK=["854f41","70463e","916052","67504a","826958"]
 const GLASS=["eabe83","ffce8c","ba8053","394151","263345"]
 const BULBS=["ffc379","ff654c","fff0ac"]
-const SHOPS=["БАНК ЭШФОРДА","ОТЕЛЬ СОСНЫ","МИЛЛЕР И К°","РИАЛЬТО","КАФЕ","АПТЕКА","БЛЮЗ","АТЕЛЬЕ","ПЕКАРНЯ","КНИГИ"]
+const SHOPS=["БАНК ЭШФОРДА","КВАРТИРЫ","АВТОСЕРВИС","РИАЛЬТО","КАФЕ","АПТЕКА","БЛЮЗ","АТЕЛЬЕ","ПЕКАРНЯ","РЕСТОРАН"]
 var district=preload("res://districts.gd").new()
 var batches={}
 var materials={}
@@ -366,7 +366,7 @@ func label(p,side,title,size):
 func front(side,z,j):
 	var index=(j+(3 if side<0 else 0))%10
 	storefront="центр %d %d"%[side,j]
-	if index in [4,6,7]:venues.append({"kind":{4:"cafe",6:"bar",7:"clothes"}[index],"at":Vector3(side*8.15,0,z)})
+	if index in [1,2,4,6,7,9] and not (side==1 and j==6):venues.append({"kind":{1:"flat",2:"garage",9:"restaurant",4:"cafe",6:"bar",7:"clothes"}[index],"at":Vector3(side*8.15,0,z)})
 	var cinema=index==3
 	var bank=index==0
 	var h=[10,16,13,10,7,10,13,10,7,13][index]
@@ -449,7 +449,7 @@ func front(side,z,j):
 	var sign_depth=1.58 if cinema else .32
 	capturing=breakable(base+up*3.54+out*sign_depth*.5,Vector3(sign_depth+.12,1.,8.08),"awning")
 	block(base+up*3.54+out*sign_depth*.5,Vector3(sign_depth,1,8.04),paint)
-	capturing.visual_label=label(base+out*(sign_depth+.025)+up*3.55,side,SHOPS[index],.74 if cinema else .49)
+	capturing.visual_label=label(base+out*(sign_depth+.025)+up*3.55,side,"ДОМ АРТУРА" if side==1 and j==6 else SHOPS[index],.74 if cinema else .49)
 	for y in [3.11,3.97]:
 		block(base+up*y+out*sign_depth,Vector3(.095,.059,8.1),"cb9e60")
 		if cinema:

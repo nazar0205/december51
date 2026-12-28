@@ -3,6 +3,7 @@ var merchant
 var clock=0.
 var type=""
 var mats={}
+var guests=[]
 func piece(p,d,color,solid=false):
 	var mesh=MeshInstance3D.new()
 	mesh.mesh=BoxMesh.new()
@@ -26,8 +27,8 @@ func piece(p,d,color,solid=false):
 	return mesh
 func setup(scene,kind):
 	type=kind
-	var walls={"bar":"46312d","cafe":"b5a389","clothes":"686a62"}[kind]
-	piece(Vector3(0,-.12,0),Vector3(10,.24,8),"584130",true)
+	var walls={"bar":"46312d","cafe":"b5a389","clothes":"686a62","garage":"526364","restaurant":"742d34"}[kind]
+	piece(Vector3(0,-.12,0),Vector3(10,.24,8),"606465" if kind=="garage" else "584130",true)
 	piece(Vector3(0,3.3,0),Vector3(10,.2,8),"bdb2a0",true)
 	for k in [-1,1]:
 		piece(Vector3(k*4.9,1.6,0),Vector3(.2,3.2,8),walls,true)
@@ -51,12 +52,45 @@ func setup(scene,kind):
 			for i in 5:
 				piece(Vector3(x-.8+i*.4,y+.17,-3.36),Vector3(.17,.28,.15),["6f7748","c3a06d","8e4340","354857","d0bfa5"][i])
 	for x in [-3.35,3.35]:
+		if kind=="garage":
+			piece(Vector3(x,.45,1.),Vector3(1.7,.9,1.3),"802e27",true)
+			for i in 4:
+				piece(Vector3(x,.18+i*.19,1.67),Vector3(1.58,.15,.06),"ad4437")
+				piece(Vector3(x,.2+i*.19,1.72),Vector3(.57,.04,.05),"bab5a6")
+			for i in 3:
+				var tire=MeshInstance3D.new()
+				tire.mesh=TorusMesh.new()
+				tire.mesh.inner_radius=.21
+				tire.mesh.outer_radius=.43
+				tire.mesh.rings=24
+				tire.mesh.ring_segments=10
+				tire.position=Vector3(x,1.01+i*.22,1.)
+				tire.material_override=mats["41322c"]
+				add_child(tire)
+			continue
+		if kind=="clothes":
+			for i in [-1,1]:
+				piece(Vector3(x+i*.79,.94,1),Vector3(.05,1.88,.05),"af9060")
+			piece(Vector3(x,1.87,1),Vector3(1.68,.06,.06),"af9060")
+			piece(Vector3(x,.06,1),Vector3(1.7,.12,.65),"46312d",true)
+			for i in 5:
+				var at=Vector3(x-.6+i*.3,1.05,1)
+				piece(at,Vector3(.2,1.33,.57),["243a4b","72563e","453e39"][i%3],true)
+				piece(at+Vector3.UP*.74,Vector3(.04,.18,.04),"d7bb8a")
+			continue
+		if kind=="restaurant":
+			piece(Vector3(x,.79,1),Vector3(1.42,.09,1.2),"efe0c4")
+			piece(Vector3(x,.85,1),Vector3(.36,.03,1.21),"902b38")
+		for tz in [.68,1.32]:
+			piece(Vector3(x+.32,.94,tz),Vector3(.14,.21,.14),"f8dbac")
+		piece(Vector3(x,1.,1.),Vector3(.12,.33,.12),"b47943")
+		piece(Vector3(x,1.24,1.),Vector3(.32,.23,.32),"f9c578")
 		piece(Vector3(x,.74,1.),Vector3(1.38,.1,1.15),"805337",true)
 		piece(Vector3(x,.35,1.),Vector3(.26,.7,.26),"45372c",true)
 		for z in [.12,1.9]:
 			piece(Vector3(x,.44,z),Vector3(.56,.16,.51),"a17a51",true)
 	var title=Label3D.new()
-	title.text={"bar":"БАР «БЛЮЗ»","cafe":"КОФЕ • ГОРЯЧИЙ ОБЕД","clothes":"АТЕЛЬЕ • ПАЛЬТО"}[kind]
+	title.text={"bar":"БАР «БЛЮЗ»","cafe":"КОФЕ • ГОРЯЧИЙ ОБЕД","clothes":"АТЕЛЬЕ • ПАЛЬТО","restaurant":"РЕСТОРАН  •  СЕВЕР","garage":"МОТОРЫ  •  24 ЧАСА"}[kind]
 	title.position=Vector3(0,2.85,-3.42)
 	title.pixel_size=.009
 	title.font_size=48
@@ -67,6 +101,46 @@ func setup(scene,kind):
 	merchant.outfit(13,scene.street)
 	merchant.position=Vector3(.2,0,-2.36)
 	merchant.rotation.y=PI
+	# Leave the middle lane clear for Arthur.
+	for side in [-1,1]:
+		var visitor=preload("res://resident.gd").new()
+		add_child(visitor)
+		visitor.outfit((6 if side<0 else 9)+kind.length(),scene.street)
+		visitor.position=Vector3(side*2.,0,2.52 if side<0 else .03)
+		guests.append({"actor":visitor,"side":side,"step":0 if side<0 else 2,"pause":0.})
+	piece(Vector3(0,1.26,3.8),Vector3(1.95,2.52,.05),"32251d")
+	for side in [-1,1]:
+		piece(Vector3(.43*side,1.26,3.76),Vector3(.8,2.45,.05),"75523a")
+		piece(Vector3(.43*side,1.63,3.72),Vector3(.61,1.24,.04),"b6a48b")
+		piece(Vector3(.14*side,1.,3.66),Vector3(.06,.32,.08),"e4b760")
+	var exit=Label3D.new()
+	exit.text="ВЫХОД"
+	exit.position=Vector3(0,2.7,3.72)
+	exit.rotation.y=PI
+	exit.font_size=42
+	add_child(exit)
 func update(dt,p,_day):
 	clock+=dt
+	merchant.speaking=maxf(0.,merchant.speaking-dt)
 	merchant.animate(dt,0.,clampf(p.x*.2,-.5,.5),clock,3.)
+	for guest in guests:
+		var actor=guest.actor
+		var side=guest.side
+		var goal=Vector3(side*1.94,0,[.04,.98,2.68,.98][guest.step])
+		var speed=0.
+		guest.pause=maxf(0.,guest.pause-dt)
+		actor.speaking=maxf(0.,actor.speaking-dt)
+		var gap=goal-actor.position
+		if guest.pause>0.:
+			actor.rotation.y=lerp_angle(actor.rotation.y,0. if guest.step==1 else -side*PI*.5,dt*4.)
+		elif gap.length()<.05:
+			guest.step=(guest.step+1)%4
+			guest.pause=3.+float(guest.step)*.62
+			if guest.step==1:
+				actor.speaking=1.6
+				merchant.speaking=1.
+		elif actor.position.distance_to(p)>.78 or gap.dot(p-actor.position)<0.:
+			speed=.88
+			actor.rotation.y=lerp_angle(actor.rotation.y,atan2(-gap.x,-gap.z),dt*6.)
+			actor.position=actor.position.move_toward(goal,speed*dt)
+		actor.animate(dt,speed,0.,clock,3.)

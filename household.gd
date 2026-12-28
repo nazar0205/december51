@@ -41,6 +41,11 @@ var tap=-1
 var venue=null
 var venue_id=-1
 var coat=0
+var owned=1
+var prepared=null
+var prepared_kind=""
+const LABELS={"flat":"В квартиру","garage":"В автосервис","restaurant":"В ресторан","cafe":"В кафе","bar":"В бар","clothes":"В ателье"}
+const COLORS=["Графит","Синее","Рыжее"]
 
 func setup(world):
 	scene=world
@@ -121,7 +126,7 @@ func setup(world):
 func checkpoint_file():
 	if not enabled:return true
 	var cfg=ConfigFile.new()
-	var data={"version":2,"earned":earnings,"stolen":stolen,"job":job,"fuel":scene.driving.fuel,"cash":wallet,"bread":bag[0],"roll":bag[1],"hat":hat,"radio":radio,"door":checkpoint,"room":inside if inside<=2 else 0,"hour":scene.winter.calendar.hour,"coat":coat}
+	var data={"version":2,"earned":earnings,"stolen":stolen,"job":job,"fuel":scene.driving.fuel,"cash":wallet,"bread":bag[0],"roll":bag[1],"hat":hat,"radio":radio,"door":checkpoint,"room":inside if inside<=2 else 0,"hour":scene.winter.calendar.hour,"coat":coat,"owned":owned}
 	for key in data:cfg.set_value("life",key,data[key])
 	var tmp=path+".new"
 	if cfg.save(tmp)!=OK:return false
@@ -157,6 +162,7 @@ func restore():
 	radio=d.radio
 	p.equip("Fedora",hat)
 	coat=clampi(int(cfg.get_value("life","coat",0)),0,2)
+	owned=(int(cfg.get_value("life","owned",1))&7)|1|(1<<coat)
 	p.recolor(coat)
 	checkpoint=d.door
 	if scene.winter.calendar.clock_mode==1:scene.winter.calendar.hour=d.hour
@@ -166,6 +172,48 @@ func restore():
 func show_note(message):
 	hints.text=message
 	time_left=3.1
+
+func prepare(kind):
+	if prepared_kind==kind:return
+	if prepared:prepared.free()
+	prepared_kind=kind
+	var basic=kind in ["flat","home","bakery"]
+	prepared=preload("res://room.gd").new() if basic else preload("res://venue98.gd").new()
+	add_child(prepared)
+	prepared.position=ORIGIN
+	if basic:prepared.setup(scene,kind=="bakery")
+	else:prepared.setup(scene,kind)
+	prepared.hide()
+
+func cross(dest):
+	latch.play()
+	place(dest)
+	show_note(["Эшфорд","Квартира Артура","— Добрый день! Что вам положить?","Добро пожаловать!"][inside])
+	if not checkpoint_file():show_note("Ошибка записи сохранения")
+
+func threshold():
+	if inside:
+		var v=p.position-ORIGIN
+		if absf(v.x)<.94 and v.z>3.18 and p.velocity.z>.1:cross(0)
+		return
+	if absf(absf(p.position.x)-8.15)>3. or scene.district_fx.carry or scene.district_fx.seat or robbery:return
+	for i in [HOME,BAKERY]:
+		if p.position.distance_squared_to(ENTRIES[i])<10.:
+			approach(ENTRIES[i],i,null)
+			return
+	for shop in scene.street.venues:
+		if p.position.distance_squared_to(shop.at)<10.:
+			approach(shop.at,3,shop)
+			return
+
+func approach(at,dest,shop):
+	prepare(shop.kind if shop else ("home" if dest==HOME else "bakery"))
+	if absf(p.position.z-at.z)>.76 or absf(p.position.x)<8.12 or p.velocity.x*signf(at.x)<=0.:return
+	for door in scene.street.doors:
+		if door.opened and absf(door.angle)>.63 and door.center.distance_squared_to(at)<1.:
+			venue=shop
+			cross(dest)
+			return
 
 func place(dest):
 	if room:
@@ -189,11 +237,11 @@ func place(dest):
 	scene.pad.reset()
 	scene.end_run()
 	if indoors:
-		room=preload("res://venue98.gd").new() if dest==3 else preload("res://room.gd").new()
-		add_child(room)
-		room.position=ORIGIN
-		if dest==3:room.setup(scene,venue.kind)
-		else:room.setup(scene,dest==BAKERY)
+		prepare(venue.kind if dest==3 else ("home" if dest==HOME else "bakery"))
+		room=prepared
+		prepared=null
+		prepared_kind=""
+		room.show()
 		if dest==BAKERY:
 			seller.merchant=true
 			seller.visual=room.merchant
@@ -209,7 +257,7 @@ func place(dest):
 			p.position=venue.at-Vector3.RIGHT*signf(venue.at.x)*1.1+Vector3.UP*.035
 			venue=null
 		else:p.position=Vector3(7.23,.035,ENTRIES[checkpoint].z)
-		p.pivot.rotation=Vector3(-.14,PI/2,0)
+		p.pivot.rotation=Vector3(-.14,signf(p.position.x)*PI/2,0)
 	p.model.rotation.y=p.pivot.rotation.y
 	scene.driving.refresh()
 	sync_radio()
@@ -249,7 +297,7 @@ func nearby():
 			if not help.is_empty():return help
 		for shop in scene.street.venues:
 			if p.position.distance_squared_to(shop.at)<2.2:
-				return entry_actions([["venue:"+str(scene.street.venues.find(shop)),{"cafe":"В кафе","bar":"В бар","clothes":"В ателье"}[shop.kind]]])
+				return entry_actions([["venue:"+str(scene.street.venues.find(shop)),LABELS[shop.kind]]])
 		for telephone in scene.street.phones:
 			if p.position.distance_squared_to(telephone)<3.8:
 				return [["call","Позвонить диспетчеру"]] if job<0 else [["dispatch","Уточнить адрес"]]
@@ -268,13 +316,22 @@ func nearby():
 		var choices=scene.district_fx.choices()
 		return choices if choices else entry_actions()
 	var v=p.position-ORIGIN
-	if inside in [HOME,BAKERY] and room and v.z< -2. and absf(v.x)>2.24:
+	if (inside in [HOME,BAKERY] or (venue and venue.kind=="flat")) and room and v.z< -2. and absf(v.x)>2.24:
 		var i=int(v.x>0.)
 		return [["window"+str(i),"Закрыть окно" if room.opened[i] else "Открыть окно"]]
 	if v.z>2.32 and absf(v.x)<1.22:return [["exit","На улицу"]]
-	if inside==3:
-		if v.z>.1 and v.z<1.6 and absf(v.x)<2.6:
-			return {"bar":[["drink98","Напиток • 20¢"]],"cafe":[["meal98","Горячий обед • 35¢"]],"clothes":[["coat98","Новое пальто • 75¢"]]}[venue.kind]
+	if inside==3 and venue.kind!="flat":
+		if v.z>-.72 and v.z<1.6 and absf(v.x)<2.6:
+			if venue.kind=="garage":
+				if scene.driving.car.position.distance_to(venue.at)>12.:return [["park","Где оставить авто?"]]
+				return [["repair98","Ремонт • $1"],["paint98","Покраска • 60¢"]]
+			if venue.kind=="clothes":
+				var options=[]
+				for j in [1,2]:
+					var c=(coat+j)%3
+					options.append(["coat"+str(c),COLORS[c]+(" • надеть" if owned&(1<<c) else " • 75¢")])
+				return options
+			return {"bar":[["drink98","Напиток • 20¢"]],"cafe":[["meal98","Горячий обед • 35¢"]],"restaurant":[["dinner","Стейк • 55¢"],["meal98","Суп • 35¢"]]}[venue.kind]
 		return []
 	if inside==BAKERY:
 		if seller.hp==0:return []
@@ -304,9 +361,7 @@ func use(cmd):
 		return
 	if cmd.begins_with("venue:"):
 		venue=scene.street.venues[int(cmd.get_slice(":",1))]
-		wait=.64
-		target=3
-		scene.pad.reset()
+		cross(3)
 		return
 	match cmd:
 		"assist98":
@@ -326,21 +381,31 @@ func use(cmd):
 			wallet-=100
 			scene.driving.service()
 			show_note("Машина отремонтирована")
-		"drink98","meal98","coat98":
-			var price={"drink98":20,"meal98":35,"coat98":75}[cmd]
+		"park":
+			show_note("Оставьте машину в радиусе 12 м от входа")
+			return
+		"coat0","coat1","coat2":
+			var c=int(cmd.right(1))
+			if not (owned&(1<<c)):
+				if wallet<75:
+					show_note("Не хватает денег")
+					return
+				wallet-=75
+				owned|=1<<c
+			coat=c
+			p.recolor(coat)
+			room.merchant.speaking=1.5
+			show_note("Артур сменил пальто")
+		"drink98","meal98","dinner":
+			var price={"drink98":20,"meal98":35,"dinner":55}[cmd]
 			if wallet<price:
 				show_note("Не хватает денег")
 				return
 			wallet-=price
 			room.merchant.speaking=1.5
-			if cmd=="coat98":
-				coat=(coat+1)%3
-				p.recolor(coat)
-				show_note("Артур сменил пальто")
-			else:
-				scene.district_fx.perform("eat",1.9)
-				scene.fight.hp=min(100,scene.fight.hp+(12 if cmd=="drink98" else 30))
-				show_note("Артур отдохнул")
+			scene.district_fx.perform("eat",1.9)
+			scene.fight.hp=min(100,scene.fight.hp+{"drink98":12,"meal98":30,"dinner":55}[cmd])
+			show_note("Артур отдохнул")
 		"call","dispatch":
 			if job<0:job=0 if p.position.z<0. else 1
 			latch.play()
@@ -374,11 +439,13 @@ func use(cmd):
 			robbery=null
 			show_note("Вы отошли от кассы")
 			return
-		"home","shop","exit","sleep":
+		"home","shop","exit":
+			cross({"home":HOME,"shop":BAKERY,"exit":0}[cmd])
+			return
+		"sleep":
 			wait=.64
-			target={"home":HOME,"shop":BAKERY,"exit":0,"sleep":-2}[cmd]
+			target=-2
 			scene.pad.reset()
-			if cmd!="sleep":latch.play()
 			return
 		"bread","roll":
 			var i=int(cmd=="roll")
@@ -432,6 +499,7 @@ func route(e):
 
 func _physics_process(dt):
 	age+=dt
+	if wait<=0. and scene.driving.mode==scene.driving.WALK and not scene.fight.active:threshold()
 	time_left-=dt
 	if wait>0.:
 		wait=maxf(0.,wait-dt)

@@ -1,4 +1,4 @@
-name: Android 010.2
+name: Android 010.3
 on:
   push:
     branches: ['build-010*']
@@ -32,11 +32,11 @@ jobs:
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: December51-010.2
+          name: December51-010.3
           if-no-files-found: error
           path: |
-            out/December51-010.2.apk
-            out/December51-010.2.apk.sha256
+            out/December51-010.3.apk
+            out/December51-010.3.apk.sha256
             out/*.log
   render:
     strategy:
@@ -59,14 +59,14 @@ jobs:
           sudo install /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
           mkdir -p out
           godot --headless --editor --import
-      - name: Capture street and vehicle damage
+      - name: Capture six interiors
         env:
           LP_NUM_THREADS: "2"
           MESA_SHADER_CACHE_DISABLE: "true"
           renderer: ${{ matrix.renderer }}
         run: |
             set -eo pipefail
-            timeout -k 8 300 xvfb-run -a godot --render-thread safe --disable-vsync --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method "$renderer" -s tests/dusk102.gd 2>&1 | tee "out/$renderer.log"
+            timeout -k 8 300 xvfb-run -a godot --render-thread safe --disable-vsync --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method "$renderer" -s tests/rooms103.gd 2>&1 | tee "out/$renderer.log"
             grep -q '^DUSK COMPLETE' "out/$renderer.log"
             if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' "out/$renderer.log"; then exit 1; fi
             test "$(find out -name 'Dusk*.png' | wc -l)" -eq 6
@@ -76,7 +76,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Scene010.2-${{ matrix.renderer }}
+          name: Scene010.3-${{ matrix.renderer }}
           path: |
             out/**/*.png
             out/*.log

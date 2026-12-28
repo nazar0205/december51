@@ -358,7 +358,7 @@ func update_radio():
 		for entry in world.street.doors:
 			if absf(entry.angle)<.21:continue
 			for venue in world.street.venues:
-				if venue.kind=="clothes" or venue.at.distance_squared_to(entry.center)>1.:continue
+				if venue.kind not in ["cafe","restaurant","bar"] or venue.at.distance_squared_to(entry.center)>1.:continue
 				var d=p.position.distance_squared_to(entry.center)
 				if d<distance:
 					distance=d

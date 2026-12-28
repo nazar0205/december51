@@ -22,6 +22,8 @@ func run():
 	cam.current=true
 	for i in 8:await physics_frame
 	var at=car.transform
+	s.city.traffic.hide()
+	s.player.hide()
 	for k in 6:
 		if k>0:
 			var slot=s.street.parking[k-1]
@@ -38,6 +40,8 @@ func run():
 			await process_frame
 			await shot(k*18+j)
 	cam.current=false
+	s.city.traffic.show()
+	s.player.show()
 	s.player.arm.get_child(0).make_current()
 	d.action("enter")
 	for i in 190:

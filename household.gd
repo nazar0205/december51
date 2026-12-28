@@ -16,6 +16,7 @@ var earnings=0
 var stolen=[]
 var robbery=null
 var timer=0.
+var pump_ready=-1.
 var navigator=Label.new()
 var check_time=0.
 var nearby_glass=null
@@ -421,12 +422,14 @@ func use(cmd):
 			if litres<=.001:
 				show_note("Бак полон")
 				return
+			if age<pump_ready:return
 			var cost=ceili(litres*5.)
 			if wallet<cost:
 				show_note("Не хватает денег")
 				return
 			wallet-=cost
 			scene.driving.fuel+=litres
+			pump_ready=age+.5
 			latch.play()
 			show_note("В баке %.1f л   •   Осталось $%.2f"%[scene.driving.fuel,wallet*.01])
 		"station":

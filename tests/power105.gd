@@ -28,6 +28,13 @@ func _initialize():
 		e.update(dt,0.,d,0.,1.,10.,false)
 		var coast=d.advance(dt,v,Basis.IDENTITY,Vector3.ZERO,0.,1.,0.,false)
 		check(not d.powered and coast.length()<v.length() and coast.length()>v.length()-.05,"empty coasting")
+		e.start(15.,false)
+		for step in 90:e.update(dt,-8.,d,15.,0.,0.,false)
+		check(e.running and e.litres_sec>0.,"idle burn")
+		e.coolant=0.
+		for step in 5000:e.update(dt,-8.,d,15.,1.,0.,false)
+		check(e.seized and not e.running,"overheat stall")
+		e.repair()
 		d.manual=true
 		check(not d.shift(-1,37.) and d.shift(-1,10.),"overrev guard")
 		e.strike(Vector3(-1,0,-2),.9)

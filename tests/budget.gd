@@ -33,6 +33,8 @@ func run():
 	var upright=true
 	for n in scene.street.find_children("*","MeshInstance3D",true,false):
 		if not n.mesh is ArrayMesh or n.mesh==scene.street.sedan:continue
+		# Parked coachwork shares the street subtree with the eight snow banks.
+		if n.mesh in scene.quarters.trims and n.get_parent() is MeshInstance3D and n.get_parent().mesh==scene.street.sedan:continue
 		banks+=1
 		var normals=n.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
 		var y_sum=0.

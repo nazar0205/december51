@@ -104,12 +104,6 @@ func setup(owner_scene):
 	info.add_theme_font_size_override("font_size",22)
 	info.add_theme_constant_override("outline_size",6)
 	hud.add_child(info)
-	info.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	info.size=Vector2(650,40)
-	info.offset_left=-325
-	info.offset_top=-74
-	info.offset_right=325
-	info.offset_bottom=-34
 	info.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	info.offset_left=-402
 	info.offset_right=402

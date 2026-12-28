@@ -99,12 +99,12 @@ func advance(dt,vel,basis,p,turn,gas,brake,hand):
 	steer=move_toward(steer,turn*angle_limit,dt*(2.08 if absf(turn)<.1 or turn*steer<0. else lerpf(1.34,.66,smoothstep(4.,20.,abs_speed))))
 	changing=maxf(0.,changing-dt)
 	brake_lit=hand or (brake>0. and gear>0) or (gas>0. and speed<-.22)
-	if abs_speed<.2 and brake>0. and gas==0. and not hand:
+	if powered and abs_speed<.2 and brake>0. and gas==0. and not hand:
 		reverse_delay+=dt
 		if reverse_delay>.44:gear=-1
 	else:reverse_delay=0.
 	if gas>0. and speed>-.22 and gear==-1:gear=1
-	if not manual and gear>0 and changing<=0.:
+	if powered and not manual and gear>0 and changing<=0.:
 		var old=gear
 		if gear<3 and abs_speed>[10.8,18.3][gear-1]:gear+=1
 		elif gear>1 and abs_speed<[7.5,14.4][gear-2]:gear-=1

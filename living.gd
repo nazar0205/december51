@@ -689,8 +689,8 @@ func walk(w:Walker,dt:float):
 			w.visual.animate(dt,w.stride,w.look,time,dist)
 			w.visual.balance(w.visual.basis.inverse()*w.lean)
 		else:w.visual.animate(dt,w.stride,w.look,time,dist)
-		w.visual.reading(w.wait>.2 and w.partner<0 and w.fear<=0. and not w.in_road and w.hp==100 and dist<16. and w.style==2)
-		if w.wait>.2 and w.partner<0 and w.fear<=0. and not w.in_road and w.hp==100 and dist<16.:
+		w.visual.reading(w.visit_at==null and w.wait>.2 and w.partner<0 and w.fear<=0. and not w.in_road and w.hp==100 and dist<16. and w.style==2)
+		if w.visit_at==null and w.wait>.2 and w.partner<0 and w.fear<=0. and not w.in_road and w.hp==100 and dist<16.:
 			if w.style==2:
 				w.visual.pose("Head",.27)
 				w.visual.pose("ArmL",-.58,0,.24)

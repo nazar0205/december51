@@ -28,7 +28,9 @@ func run():
 	s.player.set_physics_process(false)
 	var a=c.walkers[4]
 	var b=c.walkers[8]
-	var mid=Vector3(6.54,0,13.)
+	var mid=Vector3(6.54,0,11.)
+	s.driving.car.hide()
+	traffic.hide()
 	s.player.position=mid+Vector3.LEFT*3.
 	c.set_physics_process(false)
 	for w in [a,b]:
@@ -38,6 +40,8 @@ func run():
 		w.visual.next_pose=0.
 		w.visual.fear=0.
 	c.chat(a,b)
+	a.visual.activity="talk"
+	b.visual.activity="talk"
 	var best=INF
 	var states={}
 	for i in 180:
@@ -48,7 +52,7 @@ func run():
 		var clock=(i%45)/15.
 		var focus=mid+Vector3.UP*1.11
 		if section==0:
-			cam.position=mid+Vector3(-3.1,1.39,-.64+.42*t)
+			cam.position=mid+Vector3(-3.1,1.39,-.42+.23*t)
 			a.visual.speaking=float(t>1.5)
 			b.visual.speaking=1.-a.visual.speaking
 		else:
@@ -58,7 +62,7 @@ func run():
 			a.visual.activity=["","warm","drink","slip"][section]
 			if section==3 and clock>1.1:a.visual.activity="duck"
 			focus=a.visual.position+Vector3.UP*(1.23 if section!=3 else .98)
-			cam.position=focus+Vector3(-2.05 if section!=3 else -3.2,.19,.85*sin(t*.9))
+			cam.position=focus+Vector3(-2.05 if section!=3 else -3.2,.19,.42*sin(t*.9))
 		cam.look_at(focus)
 		for w in [a,b]:
 			if w.visual.visible:w.visual.animate(1./15.,0.,.08*sin(t),c.time,3.)
@@ -80,6 +84,24 @@ func run():
 	c.leave_chat(a)
 	c.bump(a,Vector3.LEFT,2.1,true)
 	check(a.memory_until>c.time,"remember hostile shove")
+	for place in s.street.venues:
+		if place.kind!="cafe" or absf(place.at.z)<=10.:continue
+		c.calendar.hour=14.
+		a.lane=6.56*signf(place.at.x)
+		a.s=place.at.z
+		a.visual.position=Vector3(a.lane,0.,a.s)
+		a.hunger=1.
+		a.next_stop=0.
+		a.wait=0.
+		a.fear=0.
+		a.in_road=false
+		a.anger=0.
+		c.walk(a,1./60.)
+		check(a.visit_at==place and c.reservations.has(place.at),"select available cafe")
+		a.wait=0.
+		c.walk(a,1./60.)
+		check(not c.reservations.has(place.at),"release cafe reservation")
+		break
 	for shop in s.street.venues:
 		if shop.kind=="cafe":
 			s.life.venue=shop

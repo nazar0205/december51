@@ -38,16 +38,14 @@ var pins={}
 var cup
 var ember
 func prop(r,smoking):
-	var link=BoneAttachment3D.new()
-	link.bone_name="HandR"
-	r.sk.add_child(link)
+	var link=r
 	var obj=MeshInstance3D.new()
 	obj.mesh=CylinderMesh.new()
 	obj.mesh.radial_segments=10
 	obj.mesh.height=.103
 	obj.mesh.top_radius=.005 if smoking else .041
 	obj.mesh.bottom_radius=.005 if smoking else .032
-	obj.position=Vector3(0,-.055,0)
+	obj.position=Vector3.ZERO
 	var mat=StandardMaterial3D.new()
 	mat.albedo_color=Color("f7ede1") if smoking else Color("973f2a")
 	obj.material_override=mat
@@ -96,23 +94,23 @@ func sample(r,dt,speed,clock,distance):
 			r.overlay("Head",w*(.19+h*.24 if both else -.18*lift))
 			for side in ["R","L"]:
 				if side=="L" and not both:continue
-				var d=1. if side=="L" else -1.
-				var goal=Vector3(d*(.046 if state=="warm" else .107),1.37+h*.19 if both else 1.05+.49*lift,-.285 if both else -.37+.18*lift)
+				var d=-1. if side=="L" else 1.
+				var goal=Vector3(d*(.082 if state=="warm" else .118-.058*lift),1.37+d*h*.25 if both else 1.05+.46*lift,-.332 if both else -.39+.166*lift)
 				solve(r,side,r.to_global(goal*r.height),w)
 			if state=="drink" and w>.15:
 				if not cup:cup=prop(r,false)
 				cup.show()
-				cup.global_basis=r.global_basis*Basis(Vector3.RIGHT,.65*lift)
+				cup.global_transform=Transform3D(r.global_basis*Basis(Vector3.RIGHT,.72*lift),r.sk.to_global(r.sk.get_bone_global_pose(r.bones.HandR).origin)+r.global_basis*Vector3(-.052,.065,-.028))
 			if state=="smoke" and w>.15:
 				if not ember:ember=prop(r,true)
 				ember.show()
-				ember.global_basis=r.global_basis*Basis(Vector3.RIGHT,1.4)
+				ember.global_transform=Transform3D(r.global_basis*Basis(Vector3.RIGHT,1.4),r.sk.to_global(r.sk.get_bone_global_pose(r.bones.HandR).origin)+r.global_basis*Vector3(-.035,.068,-.067))
 		"duck","slip":
 			r.overlay("Chest",(.27 if state=="duck" else -.24)*w,0.,.17*w*beat)
 			for side in ["R","L"]:
 				r.overlay("Arm"+side,-.42*w,0.,w*(.8 if state=="slip" else .32)*(1. if side=="L" else -1.))
 				r.overlay("Elbow"+side,-.47*w)
-	if distance>8. or speed>2. or r.fear>.1:
+	if distance>6.5 or speed>2. or r.fear>.1:
 		pins.clear()
 		return
 	# Plant each ankle during stance only. Release it before swing or a large correction.

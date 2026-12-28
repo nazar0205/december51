@@ -77,11 +77,13 @@ func outside(q,v,dt):
 			if d<closest:
 				closest=d
 				target=other.ai.actor.position
+	actor.activity=("argue" if argue else "inspect") if t>.8 and mode!="park" else ""
 	actor.speaking=float(argue and t==1.)
 	var dir=movement if movement.length_squared()>.000001 else target-at
 	actor.rotation.y=rotate_toward(actor.rotation.y,atan2(-dir.x,-dir.z),dt*6.)
 	actor.animate(dt,movement.length()/dt,0.,q.city.time,at.distance_to(q.city.player.position))
 	if duration>stay+1.35 or not v.body.visible:
+		actor.activity=""
 		actor.hide()
 		actor.speaking=0.
 		actor=null
@@ -100,7 +102,7 @@ func hazard(q,v):
 			var ahead=diff.dot(v.dir)
 			if ahead<=0. or ahead>19.:continue
 			var future=diff+w.axis*w.sign_dir*w.stride*clampf((ahead-2.6)/maxf(v.speed,1.),0.,1.45)
-			if minf(absf(diff.dot(side)),absf(future.dot(side)))<1.6:
+			if diff.dot(side)*future.dot(side)<=0. or minf(absf(diff.dot(side)),absf(future.dot(side)))<1.6:
 				limit=minf(limit,ahead-3.85)
 	for a in q.locals:
 		if a.id<0 or not a.actor.visible:continue
@@ -110,7 +112,10 @@ func hazard(q,v):
 		if c==v:continue
 		var diff=c.body.position-pos
 		var ahead=diff.dot(v.dir)
-		if ahead<=0. or ahead>28. or absf(diff.dot(side))>2.12 or c.dir.dot(v.dir)==0.:continue
+		if ahead<=0. or ahead>28. or absf(diff.dot(side))>2.12  :continue
+		if c.dir.dot(v.dir)==0.:
+			if absf(diff.dot(side)+c.dir.dot(side)*c.speed*ahead/maxf(v.speed,1.))<2.1:limit=minf(limit,ahead-5.8)
+			continue
 		var closing=maxf(0.,v.speed-c.speed*v.dir.dot(c.dir))
 		limit=minf(limit,ahead-5.8-closing*.32)
 	for node in q.debris:

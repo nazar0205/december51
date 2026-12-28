@@ -1,4 +1,7 @@
 extends Node3D
+var performance=preload("res://performance106.gd").new()
+var activity=""
+var sampled=-1.
 const COATS=["734235","36534f","465976","745f45","50394b","3e4144","83715e","344251"]
 const SCARVES=["c49855","852632","ae7741","24403a"]
 const MODELS=[
@@ -132,6 +135,9 @@ func animate(dt,speed,look,clock,distance):
 		pose("Head",-.08,.55*sin(clock*.9+variant))
 		pose("Chest",.05,.17*sin(clock*.9+variant))
 
+	performance.sample(self,clampf(clock-sampled,dt,.1),speed,clock,distance)
+	sampled=clock
+
 func overlay(joint,x,y=0.,z=0.):
 	var id=bones[joint]
 	sk.set_bone_pose_rotation(id,sk.get_bone_pose_rotation(id)*Quaternion.from_euler(Vector3(x,y,z)))
@@ -161,3 +167,4 @@ func balance(tilt:Vector3):
 		elif joint.begins_with("Arm"):rot=Vector3(-tilt.z,side*tilt.x,side*tilt.length()*1.7)
 		elif joint.begins_with("Thigh"):rot*=(-.82 if side*tilt.x>0. else .27)
 		sk.set_bone_pose_rotation(id,sk.get_bone_pose_rotation(id)*Quaternion.from_euler(rot))
+

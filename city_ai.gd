@@ -27,6 +27,8 @@ class Mind:
 	var stop=0.
 	var last_seen=0.
 	var threat=Vector3.ZERO
+	var favourite=-1
+	var last_store=-1
 	var memory=0.
 	var wait=0.
 	var steer=0.
@@ -109,6 +111,9 @@ func choose(r,hour,now):
 		var shop=stores[id]
 		if id==r.prev or hour<shop.opens or hour>=shop.closes:continue
 		var score=r.hunger+(.37 if r.style==1 else .08)-origin.distance_to(graph.get_point_position(id))*.009
+		if id==r.favourite:score+=.16
+		if id==r.last_store:score-=.23
+		if now<r.memory and graph.get_point_position(id).distance_to(r.threat)<13.:continue
 		if score>best:
 			best=score
 			r.task="shop"
@@ -167,6 +172,8 @@ func arrive(r,hour,now):
 		elif r.task=="shop":
 			var shop=stores[r.prev]
 			if hour>=shop.opens and hour<shop.closes:
+				r.last_store=r.prev
+				if r.favourite<0:r.favourite=r.prev
 				r.hunger=0.
 				r.stop=now+4.+r.style
 		elif r.task=="meet":
@@ -256,3 +263,4 @@ func guide(w,r,dt,now,hour,city,vans):
 	w.sign_dir=1.
 	w.lateral=dir.cross(Vector3.UP)
 	return dir
+

@@ -49,7 +49,7 @@ grep -q "^SANDBOX FAILURES 0" out/sandbox98.log
 grep -q "^CITY99 FAILURES 0" out/city99.log
 grep -q "^WORLD010 FAILURES 0" out/world010.log
 test "$(grep -c '^TURN ' out/turn92.log)" -eq 2
-for suite in stride advanced bench101 immersive cost102 interiors walk103 power105 fleet105; do
+for suite in stride advanced bench101 immersive cost102 interiors walk103 power105 fleet105 show106; do
   godot --headless --fixed-fps 60 -s "tests/${suite}.gd" 2>&1 | tee "out/${suite}.log"
   if grep -E "SCRIPT ERROR|^ERROR:" "out/${suite}.log"; then exit 1; fi
 done
@@ -62,7 +62,7 @@ grep -q "^ADVANCED FAILURES 0" out/advanced.log
 grep -q "^STRIDE FAILURES 0" out/stride.log
 godot --headless -s tests/profile_world.gd | tee out/profile.log
 godot --headless --export-release Android out/raw.apk
-apk=out/December51-010.5.apk
+apk=out/December51-010.6.apk
 if [[ -z "${KEYSTORE:-}" ]]; then
   KEYSTORE=$(mktemp -d)/test.jks
   keytool -genkeypair -keystore "$KEYSTORE" -alias test -storepass android -keypass android -dname CN=December51 -keyalg RSA -validity 10000
@@ -74,4 +74,4 @@ fi
 "$bt/aapt2" dump badging "$apk" >out/badging.log
 grep -Fx "native-code: 'arm64-v8a'" out/badging.log
 if grep -q android.permission.INTERNET out/badging.log; then exit 1; fi
-(cd out && sha256sum December51-010.5.apk > December51-010.5.apk.sha256)
+(cd out && sha256sum December51-010.6.apk > December51-010.6.apk.sha256)

@@ -116,6 +116,7 @@ func roadside(dt):
 	witness.position=to
 	var toward=world.driving.car.position-to
 	witness.rotation.y=atan2(-toward.x,-toward.z)
+	witness.activity="inspect" if road_time<3. else "argue"
 	witness.speaking=walk
 	witness.animate(dt,minf(1.3,speed),0.,age,to.distance_to(p.position))
 
@@ -343,6 +344,8 @@ func _physics_process(dt):
 		var lift=.5+.5*sin(age*3.6)
 		pose("ArmR",Vector3(-.69-lift*.26,0.,.18),t)
 		pose("ElbowR",Vector3(-.45,0.,0.) if gesture=="push" else Vector3(-1.18-lift*.81,.18,.1),t)
+		if gesture=="push" and door and remaining>0. and door.center.distance_to(p.position)<1.8:
+			world.driving.reach(1,door.to_global(Vector3(0,1.08,-1.44)),sin(PI*clampf(remaining/.61,0.,1.)))
 		var sk=p.skeleton
 		var hand=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("HandR"))
 		bottle.global_position=hand.origin
@@ -365,3 +368,4 @@ func update_radio():
 					cafe=entry
 		speaker.position=cafe.center+Vector3.UP*1.5 if distance<324. else Vector3(7,2,14)
 		speaker.volume_db=-80. if world.driving.car.radio.playing else (-4. if distance<324. else -19.)
+

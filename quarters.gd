@@ -188,6 +188,7 @@ func visit(a,dt):
 				a.delay=.7
 			actor.position=body.position
 	if actor.visible:
+		actor.activity="push" if a.stage==2 and body.position.distance_to(shop.path[2])<.84 else ""
 		actor.cold=city.storm
 		actor.fear=maxf(0.,actor.fear-dt*.42)
 		actor.animate(dt,speed,0.,city.time,actor.position.distance_to(city.player.position))
@@ -397,7 +398,7 @@ func patrol(w,dt):
 		w.visual.reading(w.leisure_kind==1)
 		# Two nearby free walkers can stop for a short conversation.
 		for other in walkers:
-			if other==w or other.route<0 or other.engaged or other.hp<100 or other.fear>0. or other.recovery>0. or other.leisure_until>0.:continue
+			if other==w or other.in_road or other.route<0 or other.engaged or other.hp<100 or other.fear>0. or other.recovery>0. or other.leisure_until>0.:continue
 			var gap=other.visual.position-pos
 			if gap.length_squared()<.65 or gap.length_squared()>4.:continue
 			mind.social=0.

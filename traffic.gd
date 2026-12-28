@@ -2,6 +2,20 @@ extends Node3D
 var private_car
 var storm=0.
 var daylight=0.
+var predictions=0
+static func conflict_gap(diff,dir,speed,velocity):
+	var ahead=diff.dot(dir)
+	if ahead<1. or ahead>26.:return INF
+	var across=dir.cross(Vector3.UP)
+	var lateral=diff.dot(across)
+	var crossing=velocity.dot(across)
+	if absf(crossing)<.25 or lateral*crossing>=0.:return INF
+	var arrival=-lateral/crossing
+	if arrival>2.6:return INF
+	var remaining=ahead+(velocity.dot(dir)-speed)*arrival
+	if absf(remaining)>4.4:return INF
+	return maxf(0.,ahead+minf(0.,velocity.dot(dir)*arrival)-4.1)
+
 var turns=0
 var overtakes=0
 var peak_queue=0
@@ -442,6 +456,11 @@ func drive(dt:float):
 				ahead=INF
 		var room=ahead
 		var profile=c.index%4
+		if player.collision_layer!=0 and hero.distance_squared_to(c.body.position)<784.:
+			var projected_gap=conflict_gap(hero-c.body.position,c.dir,c.speed,player.velocity)
+			if projected_gap<room:
+				room=projected_gap
+				predictions+=1
 		if ahead<23. and ahead>0. and c.lead!=c:
 			var closing=maxf(0.,c.speed-c.lead.speed)
 			var buffer=closing*[.53,.32,.71,.83][profile]+.12*closing*closing
@@ -560,7 +579,10 @@ func drive(dt:float):
 			c.caution=maxf(0.,c.caution-dt)
 			cruise*=.64
 		if c.turn!=0 and absf(c.s)<8.:cruise=minf(cruise,5.6)
-		var target=minf(cruise,sqrt(2.*4.2*maxf(0.,room)))
+		var ice=smoothstep(.58,.88,sin(.22*c.body.position.x+.074*c.body.position.z)*cos(.19*c.body.position.z-.09*c.body.position.x))
+		var slick=storm*(.35+.65*ice)
+		var deceleration=4.2-slick*[1.9,1.55,2.1,2.3][profile]
+		var target=minf(cruise*(1.-.14*slick),sqrt(2.*deceleration*maxf(0.,room)))
 		if c.incident>0.:
 			c.incident=maxf(0.,c.incident-dt)
 			target=0.

@@ -1,5 +1,9 @@
 extends Node3D
 signal provoked(walker)
+var meetings=0
+var errands=0
+var venues=[]
+var reservations={}
 var shoves=0
 var replans=0
 var ordered:Array[Walker]=[]
@@ -39,6 +43,11 @@ var count=20
 const Resident=preload("res://resident.gd")
 class Walker:
 	var body:CharacterBody3D
+	var hello=-10.
+	var last_friend=-1
+	var trust=0.
+	var next_stop=10.
+	var visit_at=null
 	var route=-1
 	var leisure_until=0.
 	var leisure_next=0.
@@ -108,6 +117,7 @@ class Walker:
 func setup(street,p):
 	process_mode=Node.PROCESS_MODE_PAUSABLE
 	player=p
+	venues=street.venues
 	priorities=[escape_threat,detour,respond]
 	add_child(junction)
 	add_child(traffic)
@@ -189,9 +199,15 @@ func frighten(w:Walker,duration):
 	w.wait=0.
 
 func chat(w:Walker,other):
+	w.hello=time
+	other.hello=time
+	if w.last_friend==other.index:w.trust=minf(1.,w.trust+.35)
+	w.last_friend=other.index
+	other.last_friend=w.index
 	w.partner=other.index
 	other.partner=w.index
 	w.wait=w.random.randf_range(2.6,4.7)
+	w.wait+=w.trust
 	other.wait=w.wait
 	w.cooldown=23.
 	other.cooldown=23.
@@ -483,6 +499,10 @@ func injury(w,dt):
 	root.pose("Elbow"+side,-.75-.76*brace)
 
 func walk(w:Walker,dt:float):
+	if w.visit_at!=null and (w.hp<100 or w.engaged or w.fear>0. or w.wait<=0.):
+		reservations.erase(w.visit_at.at)
+		w.visit_at=null
+		w.visual.activity=""
 	if w.hp==0:
 		w.visual.reading(false)
 		settle(w,dt)
@@ -511,6 +531,24 @@ func walk(w:Walker,dt:float):
 		if w.engaged:return
 	var target=w.pace*(1.+.21*storm+.09*(1.-daylight))
 	var shift=w.obstacle
+	if w.line<2 and w.visit_at==null and not w.in_road and w.partner<0 and w.hp==100 and w.fear<=0. and time>w.next_stop and w.wait<=0. and absf(w.s)>10.:
+		w.next_stop=time+.35
+		for place in venues:
+			if place.kind not in ["cafe","bar","restaurant","clothes"] or reservations.has(place.at):continue
+			if signf(place.at.x)!=signf(w.lane) or absf(place.at.z-w.s)>.62:continue
+			var hour=calendar.hour if calendar else 14.
+			if hour<7. or (place.kind=="bar" and hour<15.) or (hour>21. and place.kind!="bar"):continue
+			if w.hunger<.19 and w.style!=2 and place.kind!="clothes":continue
+			w.visit_at=place
+			reservations[place.at]=w.index
+			w.wait=3.7+.3*w.style
+			w.next_stop=time+46.
+			w.hunger=0.
+			errands+=1
+			break
+	if w.visit_at!=null:
+		shift=.66*signf(w.lane)
+		w.visual.activity="push" if w.wait>3. else ("collar" if w.visit_at.kind=="clothes" else "drink")
 	var progress=w.s*w.sign_dir
 	if not w.decision and not w.in_road and progress>=-6.92 and progress< -6.55 and w.fear<=0.:
 		choose_route(w)
@@ -629,6 +667,7 @@ func walk(w:Walker,dt:float):
 	var heading=actual.normalized() if w.stride>.24 else w.axis*w.sign_dir
 	var angle=atan2(-heading.x,-heading.z)
 	if w.wait>.2 and absf(w.s)<END:angle+=w.look*.74
+	if w.visit_at!=null:angle=-signf(w.lane)*PI*.5
 	if w.intent=="protest":
 		var toward=player.position-w.visual.position
 		angle=atan2(-toward.x,-toward.z)
@@ -639,6 +678,8 @@ func walk(w:Walker,dt:float):
 	w.visual.rotation.y=rotate_toward(w.visual.rotation.y,angle,dt*4.)
 	if w.visual.visible:
 		w.visual.speaking=float(w.intent=="protest" or w.partner>=0 and (int(time*1.4)%2==0)==(w.partner>w.index))
+		if not w.visit_at:
+			w.visual.activity="argue" if w.intent=="protest" else ("slip" if w.spin.length_squared()>.3 else "")
 		w.visual.cold=storm
 		w.visual.fear=minf(1.,w.fear)
 		if w.lean.length_squared()+w.spin.length_squared()>.00001:
@@ -693,6 +734,7 @@ func bump(w:Walker,n:Vector3,force:float,hero:bool):
 	if hero:
 		shoves+=1
 		w.anger=minf(5.,w.anger+.36*force)
+		if force>1.8:w.memory_until=maxf(w.memory_until,time+6.+2.*w.style)
 	if force>5.6:
 		w.fall=clampf(force*.13,0.,1.)
 		w.recovery=.92+2.55*w.fall
@@ -770,6 +812,21 @@ func _physics_process(dt):
 	traffic.drive(dt)
 	for w in walkers:walk(w,dt)
 	contacts()
+	for w in walkers:
+		if w.partner>w.index and time-w.hello<1.6:handshake(w,walkers[w.partner],time-w.hello)
+
+func handshake(a,b,t):
+	var x=a.visual
+	var y=b.visual
+	if not x.visible or not y.visible or x.position.distance_squared_to(player.position)>144.:return
+	var gap=y.position-x.position
+	if gap.length()>1.24 or gap.length()<.58:return
+	var weight=smoothstep(.15,.55,t)*(1.-smoothstep(1.13,1.56,t))
+	if weight<.001:return
+	var goal=(x.position+y.position)*.5+Vector3.UP*(1.09+.047*sin(t*16.))
+	for r in [x,y]:
+		preload("res://performance106.gd").solve(r,"R",goal,weight)
+	meetings+=1
 
 func hush():
 	traffic.hush()

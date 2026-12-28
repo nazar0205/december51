@@ -573,11 +573,18 @@ func reach(index,world,weight):
 		sk.set_bone_pose_rotation(upper,old_upper.slerp(sk.get_bone_pose_rotation(upper),weight))
 		sk.set_bone_pose_rotation(elbow,old_elbow.slerp(sk.get_bone_pose_rotation(elbow),weight))
 
+var shift_hand=false
 func grip_wheel():
+	var shifting=car.dynamics.changing>0.
+	if shifting or shift_hand:last_grip=INF
+	shift_hand=shifting
 	if absf(car.dynamics.steer-last_grip)<.003:return
 	last_grip=car.dynamics.steer
 	for i in 2:
 		var hand=car.rim.to_global(Vector3(-.163 if i==0 else .163,.057,.044))
+		if shifting and i==1:
+			var t=clampf(car.dynamics.changing/.32,0.,1.)
+			hand=hand.lerp(car.to_global(Vector3(-.085,.84,-.24+.12*t)),sin(PI*t))
 		reach(i,hand,1.)
 
 func seat(blend,dip=0.):

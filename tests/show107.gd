@@ -37,6 +37,7 @@ func run():
 	c.set_physics_process(false)
 	c.traffic.hide()
 	s.driving.car.hide()
+	s.driving.car.position=Vector3(3.55,0,29.)
 	var mid=Vector3(6.54,0,11.)
 	p.position=mid
 	p.model.rotation.y=PI*.5
@@ -95,7 +96,7 @@ func run():
 			r.show()
 			if i<150:
 				r.rotation.y=PI
-				r.position=mid+Vector3.BACK*(i-150)*dt*1.4
+				r.position=Vector3(2.2,0,9.)+Vector3.BACK*(i-150)*dt*1.4
 				r.activity="walk"
 				r.animate(dt,1.4,0.,c.time,3.)
 			elif i==150:

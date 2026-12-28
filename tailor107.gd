@@ -70,7 +70,7 @@ func copy_surface(data,base,k):
 			p.z+=jaw*[.002,.0,-.004,-.003,.005][k]
 		if not base and bone!=2:
 			p.x*=1.017
-			p.y=.9+(p.y-.9)*1.045
+			p.y=.9+(p.y-.9)*.95
 		lookup[i]=pos.size()
 		vertex(p,data[1][i],bone,key,data[4][i])
 		if base:
@@ -95,12 +95,12 @@ func build(k):
 		copy_surface(fine.get_node("Ashford/Skeleton3D/Anatomy").mesh.surface_get_arrays(0),false,k)
 		fine.free()
 	for side in [-1.,1.]:
-		var brow=.002 if k in [2,3] else .0033
+		var brow=.00165 if k in [2,3] else .00235
 		oval(Vector3(.031*side,1.689,.147),Vector3(.015,.0078,.006),2,11,.055*side,18,10)
 		var arc=[]
 		for j in 8:
 			var f=j/7.
-			arc.append(Vector3(side*(.013+.041*f),1.706+.006*sin(PI*f)-.003*f,.163-.012*f*f))
+			arc.append(Vector3(side*(.013+.041*f),1.703+.004*sin(PI*f)-.002*f,.162-.012*f*f))
 		tube(arc,brow,2,7)
 		# Short hair along the temple.
 		for j in 4:
@@ -112,23 +112,23 @@ func build(k):
 				wire.append(Vector3(side*(.034+cos(a)*.026),1.688+.021*sin(a),.177-.008*cos(a)))
 			tube(wire,.0019,2,8)
 			tube([Vector3(side*.06,1.688,.169),Vector3(side*.088,1.69,.097),Vector3(side*.089,1.69,.04)],.0019,2,8)
-		if k==5 or k==1:
-			oval(Vector3(.014*side,1.616,.167),Vector3(.016,.0048,.004),2,7,-.19*side)
+		if k==1:
+			tube([Vector3(.003*side,1.614,.175),Vector3(.014*side,1.613,.171),Vector3(.026*side,1.609,.163)],.0026,2,7)
 		if k!=5:
 			oval(Vector3(side*.296,.914,.034),Vector3(.055,.027,.063),4 if side>0. else 7,6)
 	# Ribbed scarf wrap, long knitted end, brass clasp.
 	if k==4:tube([Vector3(-.009,1.69,.185),Vector3(0,1.696,.186),Vector3(.009,1.69,.185)],.0017,2,8)
 	for i in 3:
-		oval(Vector3(0,1.495+.018*i,.021),Vector3(.137-.006*i,.033,.162-.006*i),1,4,.065*sin(k+i*.37),20,6)
+		oval(Vector3(0,1.493+.018*i,.029),Vector3(.144-.006*i,.041,.178-.007*i),1,4,.065*sin(k+i*.37),20,6)
 	var x=-.072 if k%2 else .072
 	for j in 8:
 		var path=[]
 		for i in 11:
 			var u=i*.1
-			path.append(Vector3(x+.009*j-.025*u,1.49-.32*u,.164+.03*sin(PI*u)+.013*u))
-		tube(path,.0055,1,12)
+			path.append(Vector3(x+.009*j-.025*u,1.49-.32*u,.183+.017*sin(PI*u)-.007*u))
+		tube(path,.0059,1,12)
 		tube([path[-1],path[-1]+Vector3(.003,-.032-.006*(j%3),.006)],.0024,1,12)
-	oval(Vector3(x+.023,1.38,.201),Vector3(.029,.006,.007),1,8,.12)
+	oval(Vector3(x+.023,1.38,.21),Vector3(.029,.006,.007),1,8,.12)
 	var data=[]
 	data.resize(Mesh.ARRAY_MAX)
 	data[0]=pos

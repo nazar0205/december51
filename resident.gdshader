@@ -52,12 +52,12 @@ void vertex(){
 void fragment(){
  if(ocular>.5){
   vec2 q=UV*2.-1.;
-  float lid=abs(q.y+.13*q.x*q.x)-(.84-.94*eyes.z);
+  float lid=abs(q.y+.13*q.x*q.x)-(.74-.89*eyes.z);
   vec2 v=(q-eyes.xy)*vec2(1.95,1.);
   float d=length(v);
   vec3 colour=mix(iris,vec3(.009,.007,.006),1.-smoothstep(.26,.32,d));
   colour+=vec3(.77)*(1.-smoothstep(.04,.15,length(v-vec2(-.18,.21))));
-  colour=mix(colour,vec3(.73,.65,.56),smoothstep(.62,.69,d));
+  colour=mix(colour,vec3(.87,.81,.72),smoothstep(.52,.61,d));
   ALBEDO=mix(colour,skin*.86,smoothstep(-.05,.05,lid));
   ALBEDO*=.44+.56*smoothstep(.0,.13,abs(lid));
  }else if(face>.5){

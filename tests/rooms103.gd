@@ -26,12 +26,15 @@ func run():
 	s.apply()
 	cam.environment=null
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
-	var views=[Vector3(1.,1.62,13.),Vector3(-3.2,1.45,4.),Vector3(5.,1.6,18.)]
+	var views=[Vector3(-.6,2.95,19.),Vector3(-3.2,1.45,4.),Vector3(6.25,1.66,17.4)]
 	var targets=[Vector3(0.,.1,1.),Vector3(-8.,3.,-10.),Vector3(8.,2.,11.)]
 	for i in views.size():
 		cam.position=views[i]
 		cam.look_at(targets[i])
+		for j in 4:await RenderingServer.frame_post_draw
+		var start:=Time.get_ticks_usec()
 		for j in 8:await RenderingServer.frame_post_draw
+		print("RENDER sample ",i," mean_wall_ms=",(Time.get_ticks_usec()-start)/8000.," viewport_cpu_ms=",RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()))
 		print("STREET ",i," draws=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," triangles=",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)," gpu_ms=",RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())," static=",OS.get_static_memory_usage())
 		if root.get_texture().get_image().save_png("res://out/Street%d.png"%i)!=OK:
 			quit(1)

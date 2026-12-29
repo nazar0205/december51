@@ -91,11 +91,11 @@ func sync_world(scene,dt):
 	env.adjustment_enabled=true
 	env.adjustment_contrast=1.045+.038*day
 	env.adjustment_saturation=.91+.068*twilight-.04*fog
-	env.fog_density=.0072+.049*fog
+	env.fog_density=.0058+.048*fog
 	env.fog_height=1.85
-	env.fog_height_density=.018+.027*fog
-	env.fog_sun_scatter=.13+.34*twilight
-	env.fog_light_color=Color("172331").lerp(Color("a2b8c5"),day).lerp(Color("a68477"),twilight*.42)
+	env.fog_height_density=.012+.029*fog
+	env.fog_sun_scatter=.09+.26*twilight
+	env.fog_light_color=Color("172331").lerp(Color("899dab"),day).lerp(Color("a68477"),twilight*.42)
 	env.fog_sky_affect=.16+fog*.65
 	sky_mat.set_shader_parameter("phase",Vector3(day,twilight,c.weather.w))
 	sky_mat.set_shader_parameter("solar",sun.basis.z)

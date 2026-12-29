@@ -29,6 +29,14 @@ static func loft(st,ribs,slot):
 
 static func build(st,k,q):
 	# A broad chrome brow and model-specific grille bars.
+	# Convex overriders and a swept centre spear on the bonnet.
+	for side in [-1,1]:
+		var x0=side*(.47+.034*(k%3))
+		loft(st,[[-2.526,.038,.39,.61,x0],[-2.493,.061,.356,.644,x0],[-2.414,.054,.405,.597,x0]],1)
+		q.piece(st,Vector3(.936*side,.792,.14),Vector3(.026,.028,1.86),1)
+		q.piece(st,Vector3(.935*side,.91,-.044),Vector3(.041,.032,.17),1)
+	if k in [0,1,4,5]:
+		loft(st,[[-2.31,.018,.86,.92,0.],[-2.05,.034,.93,1.014,0.],[-1.42,.022,1.,1.074,0.],[-1.12,.009,.99,1.044,0.]],1)
 	var bars=[7,11,5,9,3,6][k]
 	for j in bars:
 		var x=(j/float(bars-1)-.5)*.91

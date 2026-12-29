@@ -47,7 +47,7 @@ func setup(scene):
 	lamp_mask.fill(Color.WHITE)
 	mask=ImageTexture.create_from_image(lamp_mask)
 	for mat in street.materials.values():
-		if mat is ShaderMaterial and mat.shader==preload("res://surface.gdshader"):
+		if mat is ShaderMaterial and mat in street.surface_materials:
 			mat.set_shader_parameter("power",mask)
 	road.set_shader_parameter("elevation",preload("res://avenue.png"))
 	for mat in [lantern,headlight,display]:mat.shader=preload("res://lightshaft.gdshader")

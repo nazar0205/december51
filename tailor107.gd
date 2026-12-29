@@ -66,6 +66,11 @@ func copy_surface(data,base,k):
 		elif bone not in [2,5,8]:continue
 		if not base and bone==2:
 			var jaw=(1.-smoothstep(1.59,1.688,p.y))*smoothstep(1.53,1.57,p.y)
+			# Keep the eye line fixed; vary cheekbones, chin, nose and forehead.
+			var cheek=smoothstep(.018,.056,absf(p.x))*(1.-smoothstep(.0,.046,absf(p.y-1.654)))
+			var bridge=(1.-smoothstep(.004,.024,absf(p.x)))*smoothstep(.128,.16,p.z)
+			p.z+=bridge*(1.-smoothstep(.012,.05,absf(p.y-1.651)))*[.004,-.002,.001,-.003,.006][k]
+			p.x*=1.+cheek*[.032,-.049,.051,.011,-.022][k]
 			p.x*=1.+jaw*[.06,.02,-.09,-.065,.12][k]
 			p.z+=jaw*[.002,.0,-.004,-.003,.005][k]
 		if not base and bone!=2:
@@ -102,6 +107,10 @@ func build(k):
 			var f=j/7.
 			arc.append(Vector3(side*(.013+.041*f),1.703+.004*sin(PI*f)-.002*f,.162-.012*f*f))
 		tube(arc,brow,2,7)
+		# Curved sideburns taper toward the cheek, bound to the head.
+		for strand in 3:
+			var start=Vector3(side*(.071+.002*strand),1.724,.102-.006*strand)
+			tube([start,start+Vector3(side*.008,-.034,-.008),start+Vector3(side*.009,-.058-.003*(k%3),-.016)],.0033,2,7)
 		# Short hair along the temple.
 		for j in 4:
 			oval(Vector3(side*(.075+.002*j),1.681+j*.005,.093-.006*j),Vector3(.006,.026,.008),2,7,-side*.08,6,4)
@@ -129,6 +138,15 @@ func build(k):
 		tube(path,.0059,1,12)
 		tube([path[-1],path[-1]+Vector3(.003,-.032-.006*(j%3),.006)],.0024,1,12)
 	oval(Vector3(x+.023,1.38,.21),Vector3(.029,.006,.007),1,8,.12)
+	# Double stitched edges and button row on the long scarf.
+	for edge in [0,7]:
+		var seam=[]
+		for j in 9:
+			var v=j*.125
+			seam.append(Vector3(x+.009*edge-.025*v,1.49-.32*v,.187+.017*sin(PI*v)-.007*v))
+		tube(seam,.002,1,12)
+	for j in 3:
+		oval(Vector3(x+.031-.009*j,1.339-.052*j,.202-.004*j),Vector3(.008,.008,.004),1,8,0.,8,4)
 	var data=[]
 	data.resize(Mesh.ARRAY_MAX)
 	data[0]=pos

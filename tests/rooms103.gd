@@ -39,6 +39,21 @@ func run():
 		if root.get_texture().get_image().save_png("res://out/Street%d.png"%i)!=OK:
 			quit(1)
 			return
+	# Detail cameras share the same world, weather and exposure as the benchmarks.
+	var shots=[
+		["Arthur",p.position+Vector3(-.32,1.66,-1.06),p.position+Vector3(0,1.55,0),43.],
+		["Sedan",car.position+car.basis*Vector3(-3.1,1.21,-4.89),car.position+Vector3.UP*.88,51.],
+		["Roof",Vector3(-2.,6.4,8.),Vector3(8.5,8.,19.),69.],
+		["Tree",Vector3(-2.2,3.8,-3.6),Vector3(0,4.7,-13.),63.]]
+	for shot in shots:
+		cam.fov=shot[3]
+		cam.position=shot[1]
+		cam.look_at(shot[2])
+		for j in 4:await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png("res://out/%s.png"%shot[0])!=OK:
+			quit(1)
+			return
+	cam.fov=65.
 	cam.environment=s.life.env
 	var kinds=["restaurant","garage","clothes","flat","bar","cafe"]
 	for i in kinds.size():

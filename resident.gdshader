@@ -62,11 +62,14 @@ void fragment(){
   ALBEDO*=.44+.56*smoothstep(.0,.13,abs(lid));
  }else if(face>.5){
   vec3 tone=texture(complexion,UV).rgb;
+  float warmth=clamp((tone.r-tone.b)*1.6,0.,1.);
+  tone*=mix(vec3(.94,.96,1.),vec3(1.08,.98,.90),warmth);
   vec3 complexion_tone=mix(tone*skin*3.,tone,.54)*.93;
   ALBEDO=mix(mix(complexion_tone,skin,soften*.6),vec3(.37,.04,.05),COLOR.b*.65);
  }else{
    vec4 fibres=texture(weave,UV*.79);
-   ALBEDO=tint*(.54+.58*fibres.a+.092*fold);
+   ALBEDO=tint*(.49+.66*fibres.a+.123*fold);
+   if(close_view) NORMAL=normalize(NORMAL+vec3(fibres.rg-.5,0.)*.095);
  }
  float edge=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
  ROUGHNESS=mix(mix(.92,.56,face),.31,ocular);

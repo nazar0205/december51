@@ -1,4 +1,4 @@
-name: Android 010.8
+name: Android 010.9
 on:
   push:
     branches: ['build-010*']
@@ -32,11 +32,11 @@ jobs:
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: December51-010.8
+          name: December51-010.9
           if-no-files-found: error
           path: |
-            out/December51-010.8.apk
-            out/December51-010.8.apk.sha256
+            out/December51-010.9.apk
+            out/December51-010.9.apk.sha256
             out/*.log
   render:
     strategy:
@@ -78,13 +78,13 @@ jobs:
         if: matrix.renderer == 'mobile'
         run: |
           set -eo pipefail
-          for rev in a13505f1b315a37d41c79d939308cc825f9e17c2; do
+          for rev in 4899a22920b0e34a55743bfee302e256232ba88d; do
             git fetch --depth=1 origin "$rev"
             git worktree add --detach "/tmp/$rev" "$rev"
             cp tests/rooms103.gd "/tmp/$rev/tests/"
             (cd "/tmp/$rev" && mkdir -p out && godot --headless --editor --import && godot --headless -s tests/bake107.gd && timeout 300 xvfb-run -a godot --render-thread safe --disable-vsync --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method mobile -s tests/rooms103.gd) 2>&1 | tee "out/$rev.log"
             mkdir "out/$rev"
-            cp "/tmp/$rev"/out/Street*.png "out/$rev/"
+            cp "/tmp/$rev"/out/*.png "out/$rev/"
           done
       - name: Record winter streets
         if: matrix.renderer == 'gl_compatibility'
@@ -95,18 +95,18 @@ jobs:
           grep -q '^SHOW COMPLETE' out/ride.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/ride.log; then exit 1; fi
           test "$(find out -name 'road*.png' | wc -l)" -eq 210
-          ffmpeg -loglevel error -framerate 15 -i out/road%03d.png -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart out/Ashford-010.8.mp4
+          ffmpeg -loglevel error -framerate 15 -i out/road%03d.png -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart out/Ashford-010.9.mp4
           rm out/road*.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Scene010.8-${{ matrix.renderer }}
+          name: Scene010.9-${{ matrix.renderer }}
           path: |
             out/**/*.png
             out/*.mp4
             out/*.log
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/build-010.8' && github.repository == 'nazar0205/december51'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/build-010.9' && github.repository == 'nazar0205/december51'
     needs: [build, render]
     runs-on: ubuntu-24.04
     permissions:
@@ -121,10 +121,10 @@ jobs:
         run: |
           set -euo pipefail
           cd artifacts
-          (cd December51-010.8 && sha256sum -c December51-010.8.apk.sha256)
-          assets=(December51-010.8/December51-010.8.apk{,.sha256} Scene010.8-gl_compatibility/Ashford-010.8.mp4 Scene010.8-mobile/Street{0,1,2}.png)
+          (cd December51-010.9 && sha256sum -c December51-010.9.apk.sha256)
+          assets=(December51-010.9/December51-010.9.apk{,.sha256} Scene010.9-gl_compatibility/Ashford-010.9.mp4 Scene010.9-mobile/Street{0,1,2}.png Scene010.9-mobile/{Arthur,Sedan,Roof,Tree}.png)
           for asset in "${assets[@]}"; do test -s "$asset"; done
-          tag="v0.0.10.8-${GITHUB_SHA:0:8}"
-          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "December ’51 · 010.8" --notes "ARM64, тестовая подпись. Перед удалением старой версии сохраните данные. Кадры Vulkan Mobile и видео Compatibility сняты в Godot на Linux. FPS на телефоне не измерялся."
+          tag="v0.0.10.9-${GITHUB_SHA:0:8}"
+          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "December ’51 · 010.9" --notes "ARM64, тестовая подпись. Перед удалением старой версии сохраните данные. Кадры Vulkan Mobile и видео Compatibility сняты в Godot на Linux. FPS на телефоне не измерялся."
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" -D verify
           for asset in "${assets[@]}"; do cmp "$asset" "verify/${asset##*/}"; done

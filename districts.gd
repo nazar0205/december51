@@ -133,6 +133,9 @@ func windows(p,n,width,h,floors,kind):
 			s.detail=true
 			s.block(a+n*.115-UP*.99,Vector3(ww+.28,.14,.31),STONE,false,"box",rot)
 			s.block(a+n*.13-UP*.9,Vector3(ww+.31,.064,.32),SNOW,false,"box",rot)
+			if floor_id==floors-1 and kind in ["inn","villa","store"]:
+				s.block(a+n*.12+UP*1.03,Vector3(ww+.45,.15,.41),STONE,false,"box",rot)
+				s.block(a+n*.13+UP*1.14,Vector3(ww+.51,.09,.43),SNOW,false,"box",rot)
 			if kind=="flats" and (i+floor_id)%3==0:
 				s.block(a+n*.58-UP*1.41,Vector3(ww+.49,.18,1.24),STONE,false,"box",rot)
 				for y in [-1.12,-.54]:s.rod(a+n*1.13+UP*y-across*ww*.55,a+n*1.13+UP*y+across*ww*.55,.061,METAL)

@@ -97,6 +97,8 @@ void fragment(){
   ALBEDO=mix(ALBEDO,vec3(.39,.33,.28),spall*.42);
   float efflorescence=smoothstep(.47,.67,weather*.61+streak*.39)*damp;
   ALBEDO=mix(ALBEDO,vec3(.46,.43,.38),.27*efflorescence);
+  float lintel=1.-smoothstep(.0,.39,abs(mod(pos.y+.24,3.)-1.0));
+  ALBEDO*=1.-.12*lintel*smoothstep(3.,4.,pos.y);
   float course=abs(fract((pos.y-.12)/3.)-.5);
   float cornice=smoothstep(.382,.5,course);
   float splash=smoothstep(.35,.68,grit*.43+weather*.57);
@@ -164,7 +166,9 @@ void fragment(){
    lamp_strip*=texture(power,source/300.+.5).r;
    float district=texture(district_light,clamp(source/300.+.5,vec2(0.),vec2(1.))).r;
    float puddle=smoothstep(.59,.68,.49*weather+.28*silt+.23*detail.b);
-   ROUGHNESS=mix(ROUGHNESS,.115,puddle*(1.-slush));
+   float margin=1.-smoothstep(.0,.45,abs(puddle-.5));
+   ALBEDO*=1.-.19*margin*(1.-slush);
+   ROUGHNESS=mix(ROUGHNESS,.105,puddle*(1.-slush));
    vec2 reflected=-eye.xz/max(.38,eye.y);
    float ripple=(grain_line-.5)*.49+(grit-.5)*.33;
    float film=(1.-slush)*max(melt,puddle)*(.28+.72*grazing);
@@ -227,6 +231,8 @@ void fragment(){
    ALBEDO*=1.-.46*light_field.b;
    EMISSION=amber*(light_field.r*.19+light_field.g*.235)*(.48+detail.b*.7);
   }
+  float windpack=smoothstep(.42,.71,n*.57+weather*.43);
+  ALBEDO*=mix(vec3(.91,.935,.98),vec3(1.055,1.03,1.),windpack);
   float crystals=smoothstep(.69,.86,grit)*(.4+.6*close_detail);
   float drift=smoothstep(.48,.73,weather*.58+n*.42);
   ALBEDO=mix(ALBEDO,vec3(.69,.764,.86),.24*drift*(1.-path));

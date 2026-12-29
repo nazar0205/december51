@@ -65,7 +65,7 @@ grep -q "^BLEND matched 4590" out/blend107.log
 grep -q "^STRIDE FAILURES 0" out/stride.log
 godot --headless -s tests/profile_world.gd | tee out/profile.log
 godot --headless --export-release Android out/raw.apk
-apk=out/December51-010.8.apk
+apk=out/December51-010.9.apk
 if [[ -z "${KEYSTORE:-}" ]]; then
   KEYSTORE=$(mktemp -d)/test.jks
   keytool -genkeypair -keystore "$KEYSTORE" -alias test -storepass android -keypass android -dname CN=December51 -keyalg RSA -validity 10000
@@ -77,4 +77,4 @@ fi
 "$bt/aapt2" dump badging "$apk" >out/badging.log
 grep -Fx "native-code: 'arm64-v8a'" out/badging.log
 if grep -q android.permission.INTERNET out/badging.log; then exit 1; fi
-(cd out && sha256sum December51-010.8.apk > December51-010.8.apk.sha256)
+(cd out && sha256sum December51-010.9.apk > December51-010.9.apk.sha256)

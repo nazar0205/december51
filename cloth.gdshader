@@ -11,7 +11,10 @@ void vertex(){
  hemline=1.-smoothstep(.11,.67,p.y);
  float hem=1.-smoothstep(.88,1.27,p.y);
  float crease=sin(39.*p.x+sin(11.*p.y+4.*p.z)*.84);
+ float lapel=1.-smoothstep(.0,.017,abs(abs(p.x)-.087-.23*(p.y-1.23)));
+ float seam=lapel*smoothstep(1.12,1.21,p.y)*(1.-smoothstep(1.42,1.52,p.y))*smoothstep(.11,.16,p.z);
  ridge=(.64*crease+.36*sin(p.y*49.+p.x*18.))*(.36+.64*hem);
+ ridge+=.78*seam;
  VERTEX+=NORMAL*(.0038*ridge*(1.-leather));
  dust=smoothstep(.43,.88,NORMAL.y)*smoothstep(1.22,1.38,p.y);
 }

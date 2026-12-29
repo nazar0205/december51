@@ -76,6 +76,11 @@ void fragment(){
  ALBEDO*=1.+snowcap*(dust-.82)*.87;
  ALBEDO=mix(ALBEDO,vec3(.105,.091,.072),.43*(1.-smoothstep(.27,.57,local.y))*dust);
  ROUGHNESS+=.17*dust*(1.-smoothstep(.19,.85,local.y));
+ float road_spray=(1.-smoothstep(.32,.89,local.y))*smoothstep(.46,.69,dust);
+ ALBEDO=mix(ALBEDO,vec3(.31,.28,.24),.32*road_spray);
+ float enamel=step(.31,metal)*(1.-chrome)*(1.-road_spray)*(1.-panel_damage);
+ CLEARCOAT=.44*enamel;
+ CLEARCOAT_ROUGHNESS=.23;
  SPECULAR=.26+.27*chrome;
  EMISSION=tint*lamp+city*(.107+.33*chrome+.356*fresnel*fresnel);
 }

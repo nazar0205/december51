@@ -36,6 +36,17 @@ var tree_groups=[]
 var beads=ShaderMaterial.new()
 var contact=ShaderMaterial.new()
 var contact_planes:Dictionary[Vector2,PlaneMesh]={}
+# Constant surface types let mobile drivers remove unrelated samplers and branches.
+var variants={}
+var surface_materials=[]
+func material_shader(kind):
+	if not variants.has(kind):
+		var variant=Shader.new()
+		var source=preload("res://surface.gdshader").code
+		variant.code=source.replace("uniform int kind;","const int kind = %d;"%kind)
+		variants[kind]=variant
+	return variants[kind]
+
 var batch_meshes:Dictionary[String,PrimitiveMesh]={}
 
 func surface(color):
@@ -67,14 +78,14 @@ func surface(color):
 		mat.set_shader_parameter("rooms",preload("res://interiors.png"))
 	elif kind:
 		mat=ShaderMaterial.new()
-		mat.shader=preload("res://surface.gdshader")
+		mat.shader=material_shader(kind)
+		surface_materials.append(mat)
 		mat.set_shader_parameter("flecks",preload("res://road_grain.png"))
 		mat.set_shader_parameter("tint",Color(color))
 		mat.set_shader_parameter("grain",grain)
 		mat.set_shader_parameter("spill",preload("res://dusk.png"))
 		mat.set_shader_parameter("district_light",preload("res://spill94.png"))
 		mat.set_shader_parameter("relief",preload("res://brick.png") if kind==1 else (preload("res://aggregate.png") if kind in [2,3] else grain))
-		mat.set_shader_parameter("kind",kind)
 	else:
 		mat=StandardMaterial3D.new()
 		mat.vertex_color_use_as_albedo=true
@@ -238,9 +249,25 @@ func christmas():
 		var r=2.18*(1.-t)+.19
 		var pos=p+Vector3(cos(a)*r,1.42+6.93*t+.13*sin(5*a),sin(a)*r)
 		block(pos,Vector3.ONE*(.16 if i%4==0 else .084),BULBS[i%3],false,"oval")
-	for i in 5:
-		var a=TAU*i/5
-		rod(p+Vector3.UP*9,p+Vector3(.47*sin(a),9+.47*cos(a),0),.09,"fff0ac")
+	# Ten alternating points form a lit star. Both axes carry a matching outline.
+	for axis in [Vector3.RIGHT,Vector3.BACK]:
+		var tip=p+Vector3.UP*9.34
+		var prev=tip+Vector3.UP*.58
+		for i in range(1,11):
+			var a=TAU*i/10.
+			var r=.245 if i%2 else .58
+			var point=tip+(axis*sin(a)+Vector3.UP*cos(a))*r
+			rod(prev,point,.068,"fff0ac")
+			prev=point
+	detail=true
+	for i in 34:
+		var t=i/34.
+		var r=2.27-1.83*t
+		var a=TAU*4.6*t+.7
+		var center=p+Vector3(cos(a)*r,1.84+t*5.94,sin(a)*r)
+		block(center,Vector3.ONE*.21,"a12729" if i%2 else "cd9e54",false,"oval")
+		block(center+Vector3.UP*.11,Vector3(.06,.046,.06),"e1b870")
+	detail=false
 	for i in 8:
 		gift(p+Vector3(.94,0,0).rotated(Vector3.UP,i*TAU/8),.4+i%3*.15,i)
 
@@ -409,6 +436,7 @@ func front(side,z,j):
 	var out=Vector3(-side,0,0)
 	var base=Vector3(side*8.5,0,z)
 	facade(base,side,h,index,trim,paint)
+	roofline(base,out,h,index,trim,paint)
 	contact_patch(base+Vector3.UP*.003,2.5,10)
 	var up=Vector3.UP
 	var along=Vector3.BACK
@@ -932,6 +960,49 @@ func quality(level):
 		light.distance_fade_begin=[6,8,10,13][level]
 		light.distance_fade_length=5
 
+func roofline(base,out,h,index,trim,paint):
+	var u=Vector3.UP
+	var z=Vector3.BACK
+	var apex=base+u*h
+	if index in [1,5,7]:
+		# Stepped end gables with recessed painted panels.
+		for k in [-1,1]:
+			var pier=apex+z*k*3.23
+			for i in 3:
+				block(pier+u*(.21+.34*i),Vector3(.68,.4,2.38-i*.62),trim)
+			block(pier+out*.355+u*.36,Vector3(.055,.54,1.02),paint)
+			block(pier+u*1.14,Vector3(.78,.13,1.32),SNOW)
+		block(apex+u*.27,Vector3(.46,.51,4.62),trim)
+		block(apex+u*.55,Vector3(.56,.11,4.69),SNOW)
+	if index in [1,9]:
+		var tank=apex-out*3.35-z*1.35
+		for i in [-1,1]:
+			for j in [-1,1]:
+				var foot=tank+out*i*.83+z*j*.83
+				block(foot+u*.93,Vector3(.15,1.86,.15),IRON)
+				rod(foot+u*.2,foot+u*1.76-z*j*1.66,.08,IRON)
+		block(tank+u*1.88,Vector3(2.94,.18,2.94),IRON)
+		block(tank+u*3.22,Vector3(2.74,2.54,2.74),WOOD,false,"round")
+		for y in [2.12,3.21,4.32]:
+			block(tank+u*y,Vector3(2.8,.085,2.8),IRON,false,"round")
+		block(tank+u*4.74,Vector3(3.21,.67,3.21),SNOW,false,"cap")
+	if index in [0,3,7,9]:
+		# Projecting marquee with staggered bulbs and a snow-covered canopy.
+		var canopy=base+out*.78+u*3.08
+		block(canopy,Vector3(1.81,.22,4.02),paint)
+		block(canopy+u*.155,Vector3(1.87,.11,4.09),SNOW)
+		block(canopy+out*.92,Vector3(.075,.21,4.08),"b99860")
+		for k in [-1,1]:
+			rod(canopy+z*k*1.83+out*.78,base+z*k*1.83+u*4.16,.045,IRON)
+		for j in 17:
+			block(canopy+out*.98+z*(j-8)*.238,Vector3.ONE*.115,BULBS[2 if j%3 else 0],false,"oval")
+	detail=true
+	for i in [-1,1]:
+		var corner=base+z*i*4.2
+		for j in range(9,int(h*2)-1,2):
+			block(corner+out*.12+u*(j*.5),Vector3(.16,.41,.59),trim)
+	detail=false
+
 func facade(base,side,h,index,trim,paint):
 	var out=Vector3(-side,0,0)
 	var up=Vector3.UP
@@ -1007,7 +1078,7 @@ func illumination(night):
 		light.visible=night>.015 and not light.has_meta("broken")
 		light.light_energy=3.36*night
 	for mat in materials.values():
-		if mat is ShaderMaterial and mat.shader in [preload("res://surface.gdshader"),preload("res://apartment.gdshader"),preload("res://display92.gdshader")]:
+		if mat is ShaderMaterial and (mat in surface_materials or mat.shader in [preload("res://apartment.gdshader"),preload("res://display92.gdshader")]):
 			mat.set_shader_parameter("night",night)
 		elif mat is StandardMaterial3D and mat.emission_enabled:
 			mat.emission_energy_multiplier=night*1.28

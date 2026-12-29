@@ -150,6 +150,7 @@ func coachwork(k):
 		piece(st,Vector3(d*.89,1.09,-.77),Vector3(.15,.105,.07),1)
 	piece(st,Vector3(0,1.03,-.74),Vector3(1.42,.09,.19),3)
 	preload("res://coach105.gd").build(st,k,self)
+	st.index()
 	return st.commit()
 
 func assign():

@@ -5,6 +5,7 @@ var vertices=PackedVector3Array()
 var colors=PackedColorArray()
 var normals=PackedVector3Array()
 var full=PackedInt32Array()
+var silhouette=PackedInt32Array()
 var far_indices=PackedInt32Array()
 var rng=RandomNumberGenerator.new()
 const BARK=Color("4e403b")
@@ -59,6 +60,7 @@ func bare(a,b,r,depth):
 func build(species):
 	rng.seed=451+species
 	twig(Vector3.ZERO,Vector3.UP,.027,.003,BARK)
+	silhouette.append_array(far_indices)
 	if species==2:
 		for i in 10:
 			var a=Vector3.UP*(.27+i*.061)
@@ -82,6 +84,7 @@ func build(species):
 				var w=side*length*.46
 				var ridge=Vector3.UP*(.023+length*.16)
 				var tint=Color("bccdd5").lerp(Color.WHITE,smoothstep(.17,.88,y)).darkened(rng.randf_range(.04,.31))
+				var first=full.size()
 				for k in [-1,1]:
 					var offset=w*k-ridge
 					var far_branch=i%2==0
@@ -94,6 +97,7 @@ func build(species):
 					uv[-3]=Vector2(.5,0)
 					uv[-2]=Vector2(u,1)
 					uv[-1]=Vector2(u,0)
+				if i%2==0 and j%2==0:silhouette.append_array(full.slice(first))
 	var arrays=[]
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_TEX_UV]=uv
@@ -102,10 +106,19 @@ func build(species):
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_INDEX]=full
 	var mesh=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{.006:far_indices})
+	var lod={.006:far_indices}
+	if species!=2:lod[.028]=silhouette
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lod)
 	var m=StandardMaterial3D.new()
 	if species!=2:
+		# Keep snow readable in shaded streets without illuminating the trunks.
 		m.albedo_texture=preload("res://spruce.png")
+		m.emission_enabled=true
+		m.emission_texture=m.albedo_texture
+		m.emission=Color("acc8ec")
+		m.emission_energy_multiplier=.23
+		m.backlight_enabled=true
+		m.backlight=Color("496276")
 		m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold=.43
 	m.roughness=.91

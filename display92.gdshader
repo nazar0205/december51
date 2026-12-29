@@ -13,5 +13,9 @@ void fragment(){
  vec3 interior=texture(shelves,(cell+uv)*vec2(.25,.5)).rgb;
  vec2 edge=min(UV,1.-UV);
  float shade=.49+.51*smoothstep(.0,.11,min(edge.x,edge.y));
- ALBEDO=interior*shade*mix(.73,1.56,night);
+ // Pools of light on the back wall follow the two pendants.
+ vec2 cone=vec2(abs(UV.x-.5)-.224,UV.y-.42);
+ float pool=1./(1.+dot(cone*vec2(54.,7.),cone));
+ vec3 tungsten=mix(vec3(.86,.91,1.),vec3(1.,.86,.68),night);
+ ALBEDO=interior*shade*(vec3(.69)+night*.51+tungsten*pool*(.32+.94*night));
 }

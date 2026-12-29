@@ -18,10 +18,12 @@ static func make(side:int,section:int,along_x:bool,material:Material):
 		# Cleared kerb at the Blue Note loading bay.
 		if not along_x and side>0 and section>0:
 			drift*=.14+.86*smoothstep(1.86,3.26,absf(distance-10.97))
+		# Plough pushes accumulate on the downstream slope of each drift.
+		var crest=smoothstep(.22,.62,drift)
 		var offset=.129*sin(distance*.96)+rng.randf_range(-.034,.034)
 		for k in lanes.size():
 			var x=side*(4.67+lanes[k]*(.94+.23*sin(distance*.66))+offset)
-			var y=fade*(drift*profile[k]+rng.randf_range(-.028,.028))-.014
+			var y=fade*(drift*profile[k]+crest*.096*exp(-19.*pow(lanes[k]-.12*sin(distance*.86),2.))+rng.randf_range(-.028,.028))-.014
 			if k==0 or k==7:y=-.04
 			var z=distance*section
 			var pos=Vector3(z,y,x) if along_x else Vector3(x,y,z)

@@ -23,10 +23,12 @@ varying vec3 pos;
 varying vec3 norm;
 varying vec2 road_uv;
 varying flat float half_width;
+varying flat float course_offset;
 void vertex(){
  pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  norm=normalize(MODEL_NORMAL_MATRIX*NORMAL);
  vec2 extent=vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[2].xyz));
+ course_offset=fract(dot(MODEL_MATRIX[3].xz,vec2(.371,.793)))*1.8;
  half_width=.5*min(extent.x,extent.y);
  road_uv=extent.x>extent.y ? VERTEX.zx*extent.yx : VERTEX.xz*extent;
 }
@@ -59,6 +61,10 @@ void fragment(){
  local_field.r*=live;
  light_field.r*=live;
  light_field=min(vec3(1.),light_field+local_field);
+ if(kind==1){
+  // Offset mortar courses per block without changing their vertical pitch.
+  uv.x+=course_offset;
+ }
  float n=texture(grain,uv*.08).b;
  float weather=texture(grain,uv*.029).b;
  float sky_angle=clamp(1.-dot(NORMAL,VIEW),0.,1.);
@@ -89,6 +95,8 @@ void fragment(){
   float soot=smoothstep(.43,.75,streak*.67+weather*.33);
   float spall=smoothstep(.57,.74,weather*.51+grit*.38+detail.b*.11);
   ALBEDO=mix(ALBEDO,vec3(.39,.33,.28),spall*.42);
+  float efflorescence=smoothstep(.47,.67,weather*.61+streak*.39)*damp;
+  ALBEDO=mix(ALBEDO,vec3(.46,.43,.38),.27*efflorescence);
   float course=abs(fract((pos.y-.12)/3.)-.5);
   float cornice=smoothstep(.382,.5,course);
   float splash=smoothstep(.35,.68,grit*.43+weather*.57);
@@ -162,7 +170,11 @@ void fragment(){
    float film=(1.-slush)*max(melt,puddle)*(.28+.72*grazing);
    vec3 facade=textureLod(elevation,vec2(atan(reflected.y,reflected.x+.0001)*.15915+.5,.53-.4*inversesqrt(1.+dot(reflected,reflected)))+vec2(.017,.039)*ripple,2.1).rgb;
    vec3 cars=mirror_car(auto0,hue0,reflected,ripple)+mirror_car(auto1,hue1,reflected,ripple)+mirror_car(auto2,hue2,reflected,ripple);
-   EMISSION+=(facade*.43+cars*.87)*film;
+   float polished=1.-smoothstep(.15,.55,ROUGHNESS);
+   float fresnel=.14+.86*grazing;
+   EMISSION+=(facade*(.30+.55*fresnel)+cars*.91)*film*(.58+.58*polished);
+   SPECULAR=.34+.19*polished;
+   ALBEDO*=1.-.16*polished*film;
    ALBEDO*=1.-min(.47,length(cars))*film;
    // Reflect the broken line of warm shop lights in damp wheel tracks.
    vec2 glass=pos.xz-eye.xz*(1.68/max(.46,eye.y));
@@ -221,7 +233,10 @@ void fragment(){
   SPECULAR=.26+.21*crystals;
   ALBEDO*=.84+.32*grit;
   EMISSION+=vec3(.071,.083,.101)*crystals*grazing;
-  ROUGHNESS=.86-.32*path-.165*crystals;
+  float thaw=path*smoothstep(.45,.7,.52*n+.48*grit);
+  ROUGHNESS=.86-.32*path-.165*crystals-.19*thaw;
+  ALBEDO*=1.-.19*thaw;
+  EMISSION+=vec3(.12,.16,.22)*thaw*grazing;
   EMISSION+=vec3(.025,.038,.057)*grazing*path;
  }else if(kind==5){
   float board=fract(uv.x*5.);

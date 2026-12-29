@@ -26,8 +26,18 @@ var held_time=0.
 var holding=false
 var run_finger=-1
 var sound=preload("res://ambience.gd").new()
-var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["70%","90%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"],"Время":["Рассвет","Авто","День","Закат","Ночь"],"Погода":preload("res://almanac.gd").SKY}
+var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["70%","90%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"],"Время":["Рассвет","Авто","День","Закат","Ночь"],"Смаз":["выкл","авто"],"Погода":preload("res://almanac.gd").SKY}
 var adaptive=false
+
+var motion=ColorRect.new()
+var shutter=ShaderMaterial.new()
+var blur_enabled=false
+
+func update_motion():
+	var speed=driving.car.velocity.length() if driving.mode==driving.DRIVE else 0.
+	motion.visible=blur_enabled and speed>12. and not get_tree().paused
+	if motion.visible:
+		shutter.set_shader_parameter("shutter",.009*smoothstep(12.,29.,speed))
 
 var grid=GridContainer.new()
 
@@ -55,6 +65,13 @@ func _ready():
 	quarters.process_mode=Node.PROCESS_MODE_PAUSABLE
 	add_child(quarters)
 	quarters.setup(self)
+	# Draw after the 3D viewport but before touch controls and the menu.
+	shutter.shader=preload("res://speed108.gdshader")
+	motion.material=shutter
+	motion.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	motion.hide()
+	add_child(motion)
+	motion.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var ui=CanvasLayer.new()
 	add_child(ui)
 	ui.add_child(pad)
@@ -101,7 +118,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     010.7.2"
+	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     010.8"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -155,9 +172,14 @@ func apply():
 	get_viewport().anisotropic_filtering_level=Viewport.ANISOTROPY_8X if quality>=2 else Viewport.ANISOTROPY_4X
 	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
 	var env=winter.get_child(0).environment
-	env.glow_enabled=quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
-	env.glow_intensity=.32
-	env.glow_bloom=.035
+	blur_enabled=quality>=2 and setting("Смаз")==1
+	env.glow_enabled=quality>=2 and RenderingServer.get_current_rendering_method()=="mobile"
+	env.glow_intensity=.39 if quality==3 else .31
+	env.glow_hdr_threshold=1.12
+	env.glow_hdr_scale=1.45
+	env.set_glow_level(2,.68)
+	env.set_glow_level(4,.48 if quality==3 else 0.)
+	env.glow_bloom=.018
 	winter.sun.shadow_bias=.07
 	winter.sun.shadow_normal_bias=1.3
 	winter.sun.shadow_enabled=setting("Тени")==1
@@ -258,6 +280,7 @@ func _physics_process(dt):
 	winter.snow.position=player.position+Vector3(0,6,-1)
 
 func _process(dt):
+	update_motion()
 	foot_shadow.position=Vector3(player.position.x,.019,player.position.z)
 	if get_tree().paused:return
 	if not fps.is_visible_in_tree():return

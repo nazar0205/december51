@@ -177,13 +177,33 @@ func flush():
 		m.use_colors=true
 		m.mesh=group[0]
 		m.instance_count=group[1].size()
+		# Upload large instance arrays in one call. Keep indices stable for doors and damage.
+		var bulk=m.instance_count>=32 and DisplayServer.get_name()!="headless"
+		var packed=PackedFloat32Array()
+		if bulk:packed.resize(16*m.instance_count)
 		for i in m.instance_count:
-			m.set_instance_transform(i,group[1][i][0])
-			m.set_instance_color(i,group[1][i][1])
+			var t:Transform3D=group[1][i][0]
+			var c:Color=group[1][i][1]
+			if bulk:
+				var j=i*16
+				for axis in 3:
+					packed[j]=t.basis.x[axis]
+					packed[j+1]=t.basis.y[axis]
+					packed[j+2]=t.basis.z[axis]
+					packed[j+3]=t.origin[axis]
+					j+=4
+				packed[j]=c.r
+				packed[j+1]=c.g
+				packed[j+2]=c.b
+				packed[j+3]=c.a
+			else:
+				m.set_instance_transform(i,t)
+				m.set_instance_color(i,c)
 			if group[1][i].size()==3:
 				var owner=group[1][i][2]
 				if owner.has_method("burst") or owner.has_method("swing"):owner.pieces.append([m,i,group[1][i][0],group[1][i][1]])
 				else:owner.batch=m
+		if bulk:m.buffer=packed
 		inst.multimesh=m
 		inst.visibility_range_end=group[2]
 		if group[2]:
@@ -448,7 +468,12 @@ func front(side,z,j):
 				block(center+out*.175+up*k,Vector3(.08,.069,w),WOOD)
 			block(center-up+out*.15,Vector3(.52,.13,w+.38),trim)
 			block(center-up*.899+out*.22,Vector3(.42,.083,w+.31),SNOW)
-			if index%2:block(center+up*1.06,Vector3(.41,.19,w+.35),trim)
+			if index in [0,3,7]:
+				# Splayed lintels and a projecting keystone on the street elevation.
+				for edge in [-1,1]:
+					block(center+up*1.065+along*edge*w*.36+out*.14,Vector3(.24,.17,w*.57),trim,false,"box",Basis(Vector3.RIGHT,edge*.16))
+				block(center+up*1.1+out*.17,Vector3(.31,.31,.23),"d4bfa1")
+			elif index%2:block(center+up*1.06,Vector3(.41,.19,w+.35),trim)
 			detail=false
 		if index in [1,5,7,9]:
 			var deck=base+up*(y-.52)+out*.77+along*1.99
@@ -497,6 +522,17 @@ func front(side,z,j):
 		block(shop-out*.51+up*.29,Vector3(1.39,.58,3.14),paint,true)
 		block(shop-out*1.11+up*1.79,Vector3(3.09,2.46,1.),"shelves",false,"pane",Basis(up,-side*PI/2))
 		detail=true
+		if not cinema:
+			# Separate depth planes for a fabric valance, brass rail and pendants.
+			var rail=shop-out*.44+up*2.7
+			block(rail,Vector3(.065,.065,2.79),"be945f")
+			for end in [-1,1]:
+				var drape=rail+along*end*1.18
+				for fold in 3:
+					block(drape+along*end*(fold-1)*.134-out*(.065*(fold%2))-up*.41,Vector3(.115,.87+.12*fold,.143),paint if fold!=1 else "49312c")
+				var stem=rail+along*end*.69
+				block(stem-up*.21,Vector3(.032,.42,.032),"be945f")
+				block(stem-up*.44,Vector3(.28,.11,.28),"e6c490")
 		for edge in [-1,1]:
 			var casing=shop+along*edge*1.41
 			block(casing+out*.05+up*1.66,Vector3(.13,2.32,.052),"cb9e60")
@@ -668,9 +704,12 @@ func prop(p,i):
 func contact_patch(p,w,d):
 	var key="contact"+str(Vector2i(floor(p.x/52),floor(p.z/52)))
 	if not batches.has(key):
-		var plane=PlaneMesh.new()
-		plane.size=Vector2.ONE
-		plane.material=contact
+		var plane=batch_meshes.get("contact")
+		if plane==null:
+			plane=PlaneMesh.new()
+			plane.size=Vector2.ONE
+			plane.material=contact
+			batch_meshes["contact"]=plane
 		batches[key]=[plane,[],38,false]
 	batches[key][1].append([Transform3D(Basis.from_scale(Vector3(w,1,d)),p),Color.WHITE])
 
@@ -898,6 +937,17 @@ func facade(base,side,h,index,trim,paint):
 	var up=Vector3.UP
 	var along=Vector3.BACK
 	var brass="c19a60"
+	detail=true
+	# Pipe straps, vented basement grilles and a snow lip, in the existing paint batch.
+	for level in range(1,h,3):
+		block(base+out*.27+along*4.07+up*level,Vector3(.16,.095,.16),"987356")
+	for end in [-1,1]:
+		var vent=base+along*end*3.13+up*.285+out*.205
+		block(vent,Vector3(.06,.32,.82),"191f27")
+		for slat in 4:
+			block(vent+out*.04+up*(slat-1.5)*.068,Vector3(.064,.034,.79),"596067")
+		block(vent+up*.184,Vector3(.19,.055,.9),"d3dce2")
+	detail=false
 	if index in [0,3,6,9]:
 		# Stepped Art Deco parapets.
 		for i in 3:

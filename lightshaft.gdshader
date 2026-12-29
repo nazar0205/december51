@@ -14,5 +14,8 @@ void fragment(){
  float floor_fade=smoothstep(.02,.42,world.y);
  float soft=pow(smoothstep(.0,.84,body),1.85);
  ALBEDO=warmth;
- ALPHA=.76*strength*soft*floor_fade*falloff*smoothstep(.2,1.3,length(VERTEX));
+ // Optical thickness approximated from the visible chord of the cone.
+ float haze=.93+.07*sin(dot(world,vec3(2.1,3.8,1.6))+TIME*.63);
+ float optical=1.-exp(-1.54*strength*body*haze);
+ ALPHA=optical*soft*floor_fade*falloff*smoothstep(.2,1.3,length(VERTEX));
 }

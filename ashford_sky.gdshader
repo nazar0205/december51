@@ -7,7 +7,8 @@ uniform float drift;
 uniform bool baked=false;
 
 void sky(){
- vec3 city=texture(panorama,SKY_COORDS).rgb;
+ // Avoid the false, full-width derivative across the longitude seam.
+ vec3 city=textureLod(panorama,SKY_COORDS,0.).rgb;
  float h=max(EYEDIR.y,0.);
  float haze=exp(-h*4.);
  vec3 sky_day=mix(vec3(.115,.27,.54),vec3(.78,.85,.91),haze);

@@ -54,12 +54,12 @@ void fragment(){
   vec2 q=UV*2.-1.;
   float lid=abs(q.y+.13*q.x*q.x)-(.74-.89*eyes.z);
   vec2 v=(q-eyes.xy)*vec2(1.95,1.);
-  float d=length(v);
+  float d=length(v)*.84;
   vec3 colour=mix(iris,vec3(.009,.007,.006),1.-smoothstep(.26,.32,d));
   colour+=vec3(.77)*(1.-smoothstep(.04,.15,length(v-vec2(-.18,.21))));
-  colour=mix(colour,vec3(.87,.81,.72),smoothstep(.52,.61,d));
+  colour=mix(colour,vec3(.56,.51,.45),smoothstep(.52,.61,d));
   ALBEDO=mix(colour,skin*.86,smoothstep(-.05,.05,lid));
-  ALBEDO*=.44+.56*smoothstep(.0,.13,abs(lid));
+  ALBEDO*=(.36+.64*smoothstep(.0,.15,abs(lid)))*(.74+.26*smoothstep(-.4,.15,q.y));
  }else if(face>.5){
   vec3 tone=texture(complexion,UV).rgb;
   if(close_view){

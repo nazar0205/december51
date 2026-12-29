@@ -69,7 +69,7 @@ func _process(dt):
 		stop()
 		return
 	timer-=dt
-	if timer>0.:return
+	if timer>.00001:return
 	timer=INTERVAL
 	var size=get_viewport().get_visible_rect().size
 	var target=Vector2i(320,clampi(roundi(320.*size.y/maxf(1.,size.x)),96,320))

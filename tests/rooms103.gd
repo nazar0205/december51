@@ -75,7 +75,9 @@ func run():
 		["Market",Vector3(-6.34,1.71,21.),Vector3(-8.66,1.56,16.3)],
 		["Station",Vector3(-12.,2.15,103.),Vector3(-20.,1.61,112.)],
 		["Arcade",Vector3(6.76,1.64,17.),Vector3(8.7,2.1,25.)]]:
-		p.position=detail[1]+Vector3(0,-1.62,1.4)
+		# The station and arcade look north. Keep the player behind every lens.
+		p.position=detail[1]+(detail[1]-detail[2]).slide(Vector3.UP).normalized()*1.7
+		p.position.y=.02
 		s.crowd.refresh()
 		cam.position=detail[1]
 		cam.fov=61.
@@ -90,9 +92,9 @@ func run():
 	var mobile=RenderingServer.get_current_rendering_method()=="mobile"
 	for shot in [
 		["Wet",Vector3(-2.31,.78,21.3),Vector3(-1.6,1.51,7.),17.36,3],
-		["Wreath",Vector3(-8.17,1.69,11.38),Vector3(-10.32,1.87,10.05),17.02,3],
+		["Wreath",Vector3(-7.95,2.18,10.38),Vector3(-10.14,1.98,9.74),17.02,3],
 		["Clouds",Vector3(0,12.6,23.),Vector3(6.,16.,-9.),16.74,2],
-		["Lantern",Vector3(-3.2,1.4,22.),Vector3(-6.,2.8,14.),19.7,4],
+		["Lantern",Vector3(-1.25,2.14,21.82),Vector3(-5.4,2.4,16.9),19.7,4],
 		["Day",Vector3(-.6,2.95,19.),Vector3(0.,.1,1.),12.,0]]:
 		s.winter.calendar.lock_hour=shot[3]
 		s.winter.calendar.configure(3,shot[4])
@@ -112,6 +114,22 @@ func run():
 			print("ULTRA mirror=",capture.get_size()," frames=",s.planar.frames," snow=",s.winter.gpu.amount," integrated=",s.district_fx.atmosphere.integrated)
 			if not (s.planar.active and s.planar.frames>0 and s.winter.gpu.emitting and not s.winter.snow.visible and s.district_fx.atmosphere.integrated):
 				push_error("Inactive Ultra pass")
+			# One controlled pair, retaining the same lens, exposure, pose and weather.
+			paused=true
+			var road=s.street.surface("66788c")
+			var wet=root.get_texture().get_image()
+			road.set_shader_parameter("planar",false)
+			for j in 2:await RenderingServer.frame_post_draw
+			var dry=root.get_texture().get_image()
+			if dry.save_png("res://out/WetControl.png")!=OK:quit(1)
+			var affected=0
+			for y in range(wet.get_height()*2/3,wet.get_height(),2):
+				for x in range(wet.get_width()/4,wet.get_width()*3/4,2):
+					if absf(wet.get_pixel(x,y).get_luminance()-dry.get_pixel(x,y).get_luminance())>.025:affected+=1
+			print("PLANAR changed road samples=",affected)
+			if affected<60:push_error("Mirror has no visible contribution on the road")
+			road.set_shader_parameter("planar",true)
+			paused=false
 	if s.winter.gpu.emitting or s.winter.snow.emitting:push_error("Clear sky emission")
 	s.cfg.set_value("video","Качество",0)
 	s.apply()

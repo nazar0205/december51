@@ -15,8 +15,34 @@ func run():
 	var road=s.street.surface("66788c")
 	var sky=w.sky_mat.get_shader_parameter("radiance_map")
 	check(sky and sky.get_width()==768 and sky.get_height()==384,"linear HDR panorama available")
+	if sky:
+		var pixels=sky.get_image()
+		var peak=0.
+		var clearest=1.
+		var densest=0.
+		for x in range(0,pixels.get_width(),4):
+			for y in range(0,pixels.get_height()/2,4):
+				var c=pixels.get_pixel(x,y)
+				peak=maxf(peak,c.r)
+				clearest=minf(clearest,c.a)
+				densest=maxf(densest,c.a)
+		check(pixels.get_format()==Image.FORMAT_RGBAH and peak>1. and pixels.has_mipmaps(),"half float radiance above display white")
+		check(densest-clearest>.65,"cloud optical depth varies across sky")
 	var pores=road.get_shader_parameter("pores")
 	check(pores and pores.get_width()==256,"micro normals, cavity and roughness bound")
+	if pores:
+		var tile=pores.get_image()
+		var low=Color.WHITE
+		var high=Color.BLACK
+		high.a=0.
+		for x in range(0,256,3):
+			for y in range(0,256,3):
+				var c=tile.get_pixel(x,y)
+				for k in 4:
+					low[k]=minf(low[k],c[k])
+					high[k]=maxf(high[k],c[k])
+		check(low.r<.4 and high.r>.6 and low.g<.4 and high.g>.6,"both micro normal components vary about zero")
+		check(high.b-low.b>.25 and high.a-low.a>.18 and tile.has_mipmaps(),"cavity and roughness have contrast and mips")
 	check(s.street.fittings.count>2000,"street details merged into batches")
 	print("FITTINGS ",s.street.fittings.count)
 	var captures=0

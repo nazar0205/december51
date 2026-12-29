@@ -102,7 +102,9 @@ func tank(p,r):
 	for i in [-1,1]:
 		for j in [-1,1]:
 			var foot=p+Vector3(i*.66,0,j*.66)*r
-			s.rod(foot,foot+UP*2.83,.135,METAL)
+			# Put the structural posts in the same timber batch as the tank.
+			# The thin ironwork can cull early without leaving a floating barrel.
+			s.rod(foot,foot+UP*2.83,.243,WOOD)
 			s.rod(foot,foot+UP*2.54-R*i*1.32*r,.073,METAL)
 	s.block(p+UP*3.93,Vector3(2*r,3.1,2*r),WOOD,false,"round")
 	for h in [2.48,3.3,4.6,5.46]:s.block(p+UP*h,Vector3(2*r+.12,.09,2*r+.12),METAL,false,"round")

@@ -4,6 +4,7 @@ var district_fx=preload("res://streetlife.gd").new()
 var events=preload("res://events98.gd").new()
 var fight=preload('res://combat.gd').new()
 var life=preload("res://household.gd").new()
+var planar=preload("res://planar123.gd").new()
 var street=preload("res://street.gd").new()
 var driving=preload("res://drive.gd").new()
 var city=preload("res://living.gd").new()
@@ -43,7 +44,8 @@ func update_motion():
 	var speed=driving.car.velocity.length() if driving.mode==driving.DRIVE else 0.
 	motion.visible=blur_enabled and speed>12. and not get_tree().paused
 	if motion.visible:
-		shutter.set_shader_parameter("shutter",.009*smoothstep(12.,29.,speed))
+		shutter.set_shader_parameter("shutter",.008*smoothstep(12.,29.,speed))
+		shutter.set_shader_parameter("turn",clampf(driving.car.dynamics.yaw*.19,-.22,.22))
 
 var grid=GridContainer.new()
 
@@ -95,6 +97,8 @@ func _ready():
 	run.position-=Vector2(64,78)
 	add_child(driving)
 	driving.setup(self)
+	add_child(planar)
+	planar.setup(self)
 	sound.setup_city(self)
 	pad.add_child(hud)
 	pad.add_child(fps)
@@ -124,7 +128,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     012.2"
+	sub.text="ЭШФОРД     /     ЗИМНИЙ СВЕТ     •     012.3"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -173,6 +177,7 @@ func apply():
 	get_viewport().scaling_3d_scale=[.7,.9,1.0,1.0][scale_mode]
 	var quality=setting("Качество")
 	street.quality(quality)
+	planar.configure(quality)
 	crowd.max_people=[3,5,8,10][quality]
 	city.quality(quality)
 	winter.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality==3 else DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -180,20 +185,11 @@ func apply():
 	get_viewport().mesh_lod_threshold=[3.,2.5,2.,1.4][quality]
 	get_viewport().anisotropic_filtering_level=Viewport.ANISOTROPY_8X if quality>=2 else Viewport.ANISOTROPY_4X
 	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
-	var env=winter.get_child(0).environment
 	blur_enabled=quality>=2 and setting("Смаз")==1
-	env.glow_enabled=quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
-	env.glow_intensity=.39 if quality==3 else .31
-	env.glow_hdr_threshold=1.12
-	env.glow_hdr_scale=1.45
-	env.set_glow_level(2,.68)
-	env.set_glow_level(4,.48 if quality==3 else 0.)
-	env.glow_bloom=.018
+	winter.quality(quality,setting("Снег"),setting("Цвет"))
 	winter.sun.shadow_bias=.07
 	winter.sun.shadow_normal_bias=1.3
 	winter.sun.shadow_enabled=setting("Тени")==1
-	winter.snow.amount=[300,510,720,980][setting("Качество")] if setting("Снег")==2 else [180,300,410,510][setting("Качество")]
-	winter.flakes_enabled=setting("Снег")>0
 	winter.color_filter=[Color("b1caff"),Color("e0e6ff"),Color("ffdaa6")][setting("Цвет")]
 	winter.get_child(0).environment.tonemap_exposure=[.82,1.,1.24][setting("Экспозиция")]
 	player.sensitivity=[.65,1.,1.5][setting("Камера")]
@@ -296,8 +292,7 @@ func _physics_process(dt):
 	player.sprint=pad.running
 	winter.sync_world(self,dt)
 	sound.city_tick(dt,pad.clean or driving.mode!=driving.WALK)
-	if life.inside:winter.snow.emitting=false
-	winter.snow.position=player.position+Vector3(0,6,-1)
+	winter.follow(player.position,life.inside!=0)
 
 func _process(dt):
 	update_motion()

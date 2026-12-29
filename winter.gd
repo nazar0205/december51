@@ -1,5 +1,9 @@
 extends Node3D
 var snow=CPUParticles3D.new()
+var gpu=GPUParticles3D.new()
+var flurry=ShaderMaterial.new()
+var use_gpu=false
+var tier=1
 var sun=DirectionalLight3D.new()
 
 func _ready():
@@ -7,11 +11,14 @@ func _ready():
 	var env=Environment.new()
 	env.background_mode=Environment.BG_SKY
 	sky_mat.shader=preload("res://ashford_sky.gdshader")
-	sky_mat.set_shader_parameter("sky_noise",preload("res://aggregate.png"))
+	if ResourceLoader.exists("res://sky123.res"):
+		sky_mat.set_shader_parameter("radiance_map",load("res://sky123.res"))
+		sky_mat.set_shader_parameter("baked",true)
 	sky_mat.set_shader_parameter("panorama",preload("res://skyline.jpg"))
 	env.sky=Sky.new()
 	env.sky.radiance_size=Sky.RADIANCE_SIZE_64
 	env.sky.sky_material=sky_mat
+	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("8aa2c8")
@@ -30,6 +37,7 @@ func _ready():
 	sun.shadow_blur=2.05
 	sun.shadow_normal_bias=.72
 	sun.shadow_bias=.039
+	snow.emitting=false
 	snow.mesh=QuadMesh.new()
 	snow.mesh.size=Vector2(.021,.029)
 	snow.scale_amount_min=.38
@@ -62,6 +70,69 @@ func _ready():
 	snow.initial_velocity_min=.9
 	snow.initial_velocity_max=1.5
 	add_child(snow)
+	if DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method()=="mobile":
+		gpu.emitting=false
+		gpu.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gpu.fixed_fps=30
+		gpu.lifetime=3600.
+		gpu.explosiveness=1.
+		gpu.local_coords=false
+		gpu.visibility_aabb=AABB(Vector3(-12,-5,-13),Vector3(24,10,26))
+		var quad=snow.mesh.duplicate()
+		quad.material=mat.duplicate()
+		quad.material.vertex_color_use_as_albedo=true
+		quad.material.billboard_keep_scale=true
+		gpu.draw_pass_1=quad
+		flurry.shader=preload("res://flurry123.gdshader")
+		gpu.process_material=flurry
+	gpu.emitting=false
+	add_child(gpu)
+
+func quality(level:int,setting:int,grade:int):
+	tier=level
+	flakes_enabled=setting>0
+	use_gpu=gpu.process_material!=null and tier>0
+	var count=[300,510,720,980][tier] if setting==2 else [180,300,410,510][tier]
+	if use_gpu:
+		snow.emitting=false
+		snow.visible=false
+		if gpu.amount!=count*2:gpu.amount=count*2
+	else:
+		gpu.emitting=false
+		gpu.visible=false
+		snow.visible=true
+		if snow.amount!=count:snow.amount=count
+	var env=get_child(0).environment
+	env.fog_aerial_perspective=[.0,.07,.17,.22][tier]
+	# Per-channel toe and shoulder. Keep true blacks and preserve white signs.
+	var lut=GradientTexture1D.new()
+	lut.width=256
+	lut.gradient=Gradient.new()
+	lut.gradient.offsets=PackedFloat32Array([0.,.16,.46,.74,1.])
+	var shadows=[Color(.118,.151,.20),Color(.14,.155,.181),Color(.165,.15,.142)][grade]
+	var lights=[Color(.721,.757,.799),Color(.778,.752,.718),Color(.816,.757,.69)][grade]
+	lut.gradient.colors=PackedColorArray([Color.BLACK,shadows,Color(.46,.463,.469),lights,Color.WHITE])
+	env.adjustment_color_correction=lut if tier>=1 else null
+	env.glow_enabled=tier>=2 and RenderingServer.get_current_rendering_method()=="mobile"
+	env.glow_intensity=.36 if tier==3 else .235
+	env.glow_hdr_threshold=1.13
+	env.glow_hdr_scale=1.38
+	for index in 7:env.set_glow_level(index,0.)
+	env.set_glow_level(2,.76)
+	if tier==3:env.set_glow_level(4,.41)
+	env.glow_bloom=.022 if tier==3 else .009
+	sun.shadow_blur=[1.,1.26,1.68,2.1][tier]
+	if RenderingServer.get_current_rendering_method()=="mobile" and DisplayServer.get_name()!="headless":
+		RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD,RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,RenderingServer.SHADOW_QUALITY_SOFT_LOW,RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][tier])
+
+func follow(at:Vector3,inside:bool):
+	snow.position=at+Vector3(0,6,-1)
+	if use_gpu:gpu.position=at+Vector3(0,3.8,0)
+	if inside:
+		gpu.visible=false
+		snow.emitting=false
+		gpu.emitting=false
+
 
 var calendar=preload("res://almanac.gd").new()
 var tick=0.
@@ -99,8 +170,19 @@ func sync_world(scene,dt):
 	env.fog_sky_affect=.16+fog*.65
 	sky_mat.set_shader_parameter("phase",Vector3(day,twilight,c.weather.w))
 	sky_mat.set_shader_parameter("solar",sun.basis.z)
-	var falling=flakes_enabled and c.weather.x>.045
-	if falling!=snow.emitting:snow.emitting=falling
+	sky_mat.set_shader_parameter("drift",fposmod(c.elapsed*.00045,1.))
+	var falling=flakes_enabled and c.weather.x>.045 and not scene.life.inside
+	if use_gpu:
+		flurry.set_shader_parameter("wind",c.wind)
+		flurry.set_shader_parameter("snowfall",c.weather.x)
+		gpu.draw_pass_1.material.albedo_color=Color(.84,.9,1.,clampf(c.weather.x*1.6,0.,.91))
+		if falling!=gpu.emitting:
+			if falling:gpu.restart()
+			gpu.emitting=falling
+		gpu.visible=falling
+	else:
+		snow.visible=falling
+		if falling!=snow.emitting:snow.emitting=falling
 	snow.gravity=c.wind
 	snow.scale_amount_min=.16+.43*c.weather.x
 	snow.scale_amount_max=.45+1.18*c.weather.x

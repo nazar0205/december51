@@ -230,7 +230,8 @@ func place(dest):
 	scene.city.visible=not indoors
 	scene.driving.car.visible=not indoors
 	scene.winter.sun.visible=not indoors
-	scene.winter.snow.visible=not indoors
+	scene.winter.snow.visible=not indoors and not scene.winter.use_gpu and scene.winter.snow.emitting
+	scene.winter.gpu.visible=not indoors and scene.winter.use_gpu and scene.winter.gpu.emitting
 	scene.city.set_physics_process(not indoors)
 	for index in 3:scene.sound.get_child(index).stream_paused=indoors
 	p.steam.visible=not indoors

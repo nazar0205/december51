@@ -26,6 +26,7 @@ func mirror(i:int,value:Vector4):
 		mirrors[i]=value
 		road.set_shader_parameter(AUTOS[i],value)
 var weathering=0.
+var integrated=false
 var lantern=ShaderMaterial.new()
 var headlight=ShaderMaterial.new()
 var display=ShaderMaterial.new()
@@ -129,7 +130,20 @@ func nearest(pool,at,limit,range_sq):
 			if result.size()>limit:result.pop_back()
 	return result
 
+func volumes(enabled:bool):
+	if integrated==enabled:return
+	integrated=enabled
+	for mat in [lantern,display,headlight]:
+		mat.shader=preload("res://volume123.gdshader") if enabled else preload("res://lightshaft.gdshader")
+		if enabled:
+			mat.set_shader_parameter("eddies",preload("res://grit.png"))
+			mat.set_shader_parameter("neck",.51 if mat==display else (.08 if mat==headlight else .078))
+	for m in heads+shafts+windows:
+		m.mesh.cap_bottom=enabled
+		m.mesh.cap_top=enabled
+
 func air(at,c,tier):
+	volumes(tier>=2 and RenderingServer.get_current_rendering_method()=="mobile" and DisplayServer.get_name()!="headless")
 	var active=tier>0 and c.lamps>.075 and not world.life.inside
 	var density=.66+c.weather.y*.59+c.weather.x*.31
 	lantern.set_shader_parameter("strength",.086*c.lamps*density)

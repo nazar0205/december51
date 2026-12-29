@@ -1,5 +1,10 @@
 shader_type spatial;
 uniform bool rich=true;
+uniform bool micro_detail=false;
+uniform sampler2D pores : repeat_enable,filter_linear_mipmap;
+uniform bool planar=false;
+uniform sampler2D mirror_view : source_color,repeat_disable,filter_linear;
+uniform mat4 reflected_vp;
 uniform float night=1.;
 uniform int kind;
 uniform sampler2D power : repeat_disable,filter_linear;
@@ -91,6 +96,12 @@ void fragment(){
  float grit=kind==7 ? .5 : ((kind==2 || kind==3)?texture(flecks,uv*.51).r:texture(grain,uv*.54).b);
  vec4 detail=texture(relief,uv*(kind==1?vec2(.445,.72):vec2(.381)));
  if(kind==2) detail.a=.48+.27*detail.a;
+ vec4 micro=vec4(.5,.5,1.,.5);
+ float proximity=1.-smoothstep(4.,16.,range_m);
+ if(micro_detail && range_m<16.){
+  micro=texture(pores,uv*1.63);
+  detail.rg+=(micro.rg-.5)*proximity*(kind==1?.36:.74);
+ }
  vec3 bump=vec3(detail.rg-.5,0.);
  if(wall)bump=east?bump.zyx:bump;
  else bump=bump.xzy;
@@ -197,6 +208,19 @@ void fragment(){
    float polished=1.-smoothstep(.15,.55,ROUGHNESS);
    float fresnel=.14+.86*grazing;
    EMISSION+=(facade*(.30+.55*fresnel)+cars*.91)*film*(.58+.58*polished);
+   // Reproject to the last captured frame, including between updates.
+   if(planar && film>.01 && range_m<35.){
+    vec4 clip=reflected_vp*vec4(pos,1.);
+    vec2 sample_uv=clip.xy/max(.001,clip.w)*vec2(.5,-.5)+.5;
+    sample_uv+=vec2(ripple,grain_line-.5)*vec2(.012,.026);
+    vec2 border=min(sample_uv,1.-sample_uv);
+    float valid=smoothstep(.0,.08,min(border.x,border.y))*step(.08,clip.w);
+    valid*=1.-smoothstep(22.,35.,range_m);
+    vec3 mirrored=texture(mirror_view,sample_uv).rgb;
+    float weight=valid*film*(.33+.63*polished);
+    EMISSION=mix(EMISSION,mirrored*(.59+.46*fresnel),weight);
+    ALBEDO*=1.-.26*weight;
+   }
    SPECULAR=.34+.19*polished;
    ALBEDO*=1.-.16*polished*film;
    ALBEDO*=1.-min(.47,length(cars))*film;
@@ -267,6 +291,8 @@ void fragment(){
   ALBEDO*=1.-.19*thaw;
   EMISSION+=vec3(.12,.16,.22)*thaw*grazing;
   EMISSION+=vec3(.025,.038,.057)*grazing*path;
+  // Blue transmission at thin, backlit banks. No diffusion on asphalt.
+  BACKLIGHT=vec3(.12,.21,.31)*ridge*(1.-crust)*.65;
  }else if(kind==5){
   float board=fract(uv.x*5.);
   float joint=smoothstep(.44,.5,abs(board-.5));
@@ -282,6 +308,12 @@ void fragment(){
   ALBEDO*=.72+.29*weather-.23*smoothstep(.456,.5,joint);
   ROUGHNESS=.78+.12*n;
  }
+ float cavity=mix(1.,micro.b,proximity);
+ AO*=cavity;
+ AO_LIGHT_AFFECT=.27;
+ ROUGHNESS=clamp(ROUGHNESS+(micro.a-.5)*proximity*.32,.075,1.);
+ // Keep cavities legible on backends with little ambient contribution.
+ ALBEDO*=mix(1.,cavity,.24);
  if(kind==1 || kind==7 || kind==5){
   float base=1.-smoothstep(.0,3.8,pos.y);
   AO*=1.-.38*base*local_field.b;

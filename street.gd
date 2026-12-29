@@ -10,6 +10,8 @@ const SHOPS=["БАНК ЭШФОРДА","КВАРТИРЫ","АВТОСЕРВИС"
 const FRONT=10.5
 const PARK_X=4.02
 const DESIGN=preload("res://architecture121.gd")
+var fittings=preload("res://fittings123.gd").new()
+var micro=load("res://pores123.res") if ResourceLoader.exists("res://pores123.res") else null
 var streets=preload("res://streets122.gd").new()
 var district=preload("res://districts.gd").new()
 var batches={}
@@ -79,6 +81,7 @@ func surface(color):
 		mat=ShaderMaterial.new()
 		mat.shader=preload("res://surface.gdshader")
 		mat.set_shader_parameter("kind",kind)
+		if micro:mat.set_shader_parameter("pores",micro)
 		mat.set_shader_parameter("flecks",preload("res://road_grain.png"))
 		mat.set_shader_parameter("tint",Color(color))
 		mat.set_shader_parameter("grain",grain)
@@ -237,6 +240,10 @@ func flush():
 				else:owner.batch=m
 		if bulk:m.buffer=packed
 		inst.multimesh=m
+		# Large batches include the ground plane and roads. Keep them out
+		# of the mirror, along with fine props, foliage and transparent halos.
+		if group[2]==112 and m.mesh is PrimitiveMesh and m.mesh.material!=materials.get("halo") and m.mesh.material!=materials.get("66788c"):
+			inst.layers|=preload("res://planar123.gd").LAYER
 		inst.visibility_range_end=group[2]
 		if group[2]:
 			inst.visibility_range_end_margin=4
@@ -380,6 +387,7 @@ func _ready():
 	streets.avenue(self)
 	streets.terminal()
 	streets.finish()
+	fittings.build(self)
 	flush()
 
 func polished(shader):
@@ -980,6 +988,9 @@ func rail(a,b):
 	capturing=null
 
 func quality(level):
+	for mat in materials.values():
+		if mat is ShaderMaterial and mat.shader==preload("res://surface.gdshader"):
+			mat.set_shader_parameter("micro_detail",level>=2 and micro!=null)
 	surface("66788c").set_shader_parameter("rich",level>=2)
 	for group in street_groups:
 		group.visibility_range_end=[49,58,68,84][level]

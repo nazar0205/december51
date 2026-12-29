@@ -82,6 +82,47 @@ func run():
 		cam.look_at(detail[2])
 		for j in 5:await RenderingServer.frame_post_draw
 		if root.get_texture().get_image().save_png("res://out/%s.png"%detail[0])!=OK:quit(1)
+	# Verify the actual Mobile passes, including transitions, at runtime.
+	p.position=Vector3(1.,.02,13.)
+	s.cfg.set_value("video","Качество",3)
+	s.cfg.set_value("video","Снег",2)
+	s.apply()
+	var mobile=RenderingServer.get_current_rendering_method()=="mobile"
+	for shot in [
+		["Wet",Vector3(-2.31,.78,21.3),Vector3(-1.6,1.51,7.),17.36,3],
+		["Wreath",Vector3(-8.17,1.69,11.38),Vector3(-10.32,1.87,10.05),17.02,3],
+		["Clouds",Vector3(0,12.6,23.),Vector3(6.,16.,-9.),16.74,2],
+		["Lantern",Vector3(-3.2,1.4,22.),Vector3(-6.,2.8,14.),19.7,4],
+		["Day",Vector3(-.6,2.95,19.),Vector3(0.,.1,1.),12.,0]]:
+		s.winter.calendar.lock_hour=shot[3]
+		s.winter.calendar.configure(3,shot[4])
+		s.winter.sync_world(s,16.)
+		cam.fov=61.
+		cam.position=shot[1]
+		cam.look_at(shot[2])
+		s.planar.timer=0.
+		for j in 6:await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png("res://out/%s.png"%shot[0])!=OK:quit(1)
+		if shot[0]=="Wet" and mobile:
+			var capture=s.planar.buffer.get_texture().get_image()
+			if capture==null or capture.is_empty() or capture.save_png("res://out/Reflection.png")!=OK:
+				push_error("Missing planar buffer")
+				quit(1)
+				return
+			print("ULTRA mirror=",capture.get_size()," frames=",s.planar.frames," snow=",s.winter.gpu.amount," integrated=",s.district_fx.atmosphere.integrated)
+			if not (s.planar.active and s.planar.frames>0 and s.winter.gpu.emitting and not s.winter.snow.visible and s.district_fx.atmosphere.integrated):
+				push_error("Inactive Ultra pass")
+	if s.winter.gpu.emitting or s.winter.snow.emitting:push_error("Clear sky emission")
+	s.cfg.set_value("video","Качество",0)
+	s.apply()
+	for j in 2:await RenderingServer.frame_post_draw
+	if s.planar.buffer or s.winter.use_gpu:push_error("Low should release the mirror and use CPU flakes")
+	s.cfg.set_value("video","Качество",2)
+	s.cfg.set_value("video","Снег",1)
+	s.cfg.set_value("video","Погода",3)
+	s.winter.calendar.lock_hour=17.36
+	s.apply()
+	s.winter.sync_world(s,16.)
 	cam.environment=s.life.env
 	var kinds=["restaurant","garage","clothes","flat","bar","cafe"]
 	for i in kinds.size():

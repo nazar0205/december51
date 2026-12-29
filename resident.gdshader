@@ -62,6 +62,10 @@ void fragment(){
   ALBEDO*=.44+.56*smoothstep(.0,.13,abs(lid));
  }else if(face>.5){
   vec3 tone=texture(complexion,UV).rgb;
+  if(close_view){
+   tone=mix(tone,textureLod(complexion,UV,2.3).rgb,vec3(.34,.18,.07));
+  }
+  BACKLIGHT=tone*vec3(.37,.13,.06);
   float warmth=clamp((tone.r-tone.b)*1.6,0.,1.);
   tone*=mix(vec3(.94,.96,1.),vec3(1.08,.98,.90),warmth);
   vec3 complexion_tone=mix(tone*skin*3.,tone,.54)*.93;

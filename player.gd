@@ -176,10 +176,10 @@ func dress():
 				fabric.set_shader_parameter("leather",float(part.name=="Boots"))
 				part.set_surface_override_material(i,fabric)
 			elif source.resource_name=="Aksel":
-				var skin=source.duplicate()
-				skin.roughness=.72
-				skin.normal_scale=.82
-				skin.albedo_color=Color("f6e5dc")
+				var skin=ShaderMaterial.new()
+				skin.shader=preload("res://skin123.gdshader")
+				skin.set_shader_parameter("skin_color",source.albedo_texture)
+				skin.set_shader_parameter("skin_normal",source.normal_texture)
 				part.set_surface_override_material(i,skin)
 
 func recolor(which):

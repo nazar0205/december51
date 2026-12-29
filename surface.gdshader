@@ -27,10 +27,19 @@ varying flat float course_offset;
 void vertex(){
  pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  norm=normalize(MODEL_NORMAL_MATRIX*NORMAL);
- vec2 extent=vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[2].xyz));
- course_offset=fract(dot(MODEL_MATRIX[3].xz,vec2(.371,.793)))*1.8;
- half_width=.5*min(extent.x,extent.y);
- road_uv=extent.x>extent.y ? VERTEX.zx*extent.yx : VERTEX.xz*extent;
+ // The masonry tint is constant within each instance. Convert once
+ // per vertex, before rasterization. Road dimensions are road-only.
+ course_offset=0.;
+ half_width=0.;
+ road_uv=vec2(0.);
+ if(kind==1){
+  course_offset=fract(dot(MODEL_MATRIX[3].xz,vec2(.371,.793)))*1.8;
+  if(!OUTPUT_IS_SRGB) COLOR.rgb=pow(COLOR.rgb,vec3(2.2));
+ }else if(kind==2){
+  vec2 extent=vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[2].xyz));
+  half_width=.5*min(extent.x,extent.y);
+  road_uv=extent.x>extent.y ? VERTEX.zx*extent.yx : VERTEX.xz*extent;
+ }
 }
 float axis(float a){
  a=abs(a);
@@ -91,7 +100,7 @@ void fragment(){
  vec3 base_color=tint;
  if(kind==1){
   base_color=COLOR.rgb;
-  if(!OUTPUT_IS_SRGB)base_color=pow(base_color,vec3(2.2));
+
  }
  ALBEDO=base_color*(.38+.75*detail.b+.32*n);
  ROUGHNESS=detail.a;
@@ -165,7 +174,7 @@ void fragment(){
    // Intersect the reflected sightline with a virtual row of street lamps.
    vec3 eye=CAMERA_POSITION_WORLD-pos;
    vec2 source=pos.xz-eye.xz*(3.84/max(.58,eye.y));
-   float spread=1.+.17*length(eye);
+   float spread=1.+.17*range_m;
    float dy=abs(fract((source.y+37.)/9.+.5)-.5)*9.;
    vec2 delta=vec2(abs(source.x)-4.98,dy);
    delta.x+=(grain_line-.52)*spread;
@@ -193,7 +202,7 @@ void fragment(){
    ALBEDO*=1.-min(.47,length(cars))*film;
    // Reflect the broken line of warm shop lights in damp wheel tracks.
    vec2 glass=pos.xz-eye.xz*(1.68/max(.46,eye.y));
-   float width=1.+.096*length(eye);
+   float width=1.+.096*range_m;
    float gap=abs(abs(glass.x)-8.5+width*(detail.b-.5)*.81);
    float window_band=abs(abs(mod(glass.y+44.5,9.)-4.5)-2.45);
    float spill_band=1./(1.+gap*gap*3.1/(width*width));

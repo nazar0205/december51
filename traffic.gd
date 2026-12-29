@@ -3,16 +3,16 @@ var private_car
 var storm:=0.
 var daylight:=0.
 var predictions=0
-static func conflict_gap(diff,dir,speed,velocity):
-	var ahead=diff.dot(dir)
+static func conflict_gap(diff:Vector3,dir:Vector3,speed:float,velocity:Vector3)->float:
+	var ahead:float=diff.dot(dir)
 	if ahead<1. or ahead>26.:return INF
-	var across=dir.cross(Vector3.UP)
-	var lateral=diff.dot(across)
-	var crossing=velocity.dot(across)
+	var across:Vector3=dir.cross(Vector3.UP)
+	var lateral:float=diff.dot(across)
+	var crossing:float=velocity.dot(across)
 	if absf(crossing)<.25 or lateral*crossing>=0.:return INF
-	var arrival=-lateral/crossing
+	var arrival:float=-lateral/crossing
 	if arrival>2.6:return INF
-	var remaining=ahead+(velocity.dot(dir)-speed)*arrival
+	var remaining:float=ahead+(velocity.dot(dir)-speed)*arrival
 	if absf(remaining)>4.4:return INF
 	return maxf(0.,ahead+minf(0.,velocity.dot(dir)*arrival)-4.1)
 
@@ -202,7 +202,7 @@ func plan(c:Vehicle):
 func obstructed(lane):
 	var axis=HEADINGS[lane]
 	var right=axis.cross(Vector3.UP)
-	var along=player.position.dot(axis)
+	var along:float=player.position.dot(axis)
 	if along>0. and along<15. and absf(player.position.dot(right)-LANE)<1.31:return true
 	if private_car!=null:
 		along=private_car.position.dot(axis)
@@ -272,7 +272,7 @@ func try_pass(c:Vehicle,projected,transverse,car=null,leader=false):
 	elif c.lead.s>c.s and c.lead.s-c.s<44.:return
 	for other in cars:
 		if other==c:continue
-		var longitudinal=(other.body.position-c.body.position).dot(c.dir)
+		var longitudinal:float=(other.body.position-c.body.position).dot(c.dir)
 		if other.dir==-c.dir:longitudinal=fposmod(longitudinal+9.,LIMIT*2.)-9.
 		if longitudinal> -9. and longitudinal<90. and (other.dir==-c.dir or other.passing):return
 	c.passed_body=car
@@ -306,7 +306,7 @@ func locate(c:Vehicle):
 		c.body.position=a.lerp(b,t)
 		c.body.rotation.y=atan2(a.x-b.x,a.z-b.z)
 		return
-	var lateral=offset(c)
+	var lateral:float=offset(c)
 	var location:Vector3=c.dir*c.s+c.lateral*lateral
 	if c.body.position!=location:c.body.position=location
 	var slope:=0.
@@ -317,7 +317,7 @@ func locate(c:Vehicle):
 	if c.passing:
 		var t=clampf((c.s-(c.start_pass if c.s<c.end_pass else c.end_pass))/9.,0.,1.)
 		slope=(-1. if c.s<c.end_pass else 1.)*2.68*6.*t*(1.-t)/9.
-	var direction=c.dir+c.lateral*slope
+	var direction:Vector3=c.dir+c.lateral*slope
 	var yaw:=atan2(-direction.x,-direction.z)
 	if c.body.rotation.y!=yaw:c.body.rotation.y=yaw
 
@@ -442,7 +442,7 @@ func drive(dt:float):
 	var velocity:=player.velocity
 	var on_foot:=player.collision_layer!=0
 	var queued:=0
-	var lights=daylight<.44 or storm>.54
+	var lights:bool=daylight<.44 or storm>.54
 	if lights!=night:
 		night=lights
 		for v in cars:v.material.set_shader_parameter("lamps",float(night))
@@ -473,12 +473,12 @@ func drive(dt:float):
 		var profile:=c.index%4
 		var origin:=c.body.position
 		if on_foot and hero.distance_squared_to(origin)<784.:
-			var projected_gap=conflict_gap(hero-origin,c.dir,c.speed,velocity)
+			var projected_gap:float=conflict_gap(hero-origin,c.dir,c.speed,velocity)
 			if projected_gap<room:
 				room=projected_gap
 				predictions+=1
 		if ahead<23. and ahead>0. and c.lead!=c:
-			var closing=maxf(0.,c.speed-c.lead.speed)
+			var closing:float=maxf(0.,c.speed-c.lead.speed)
 			var buffer=closing*REACTION[profile]+.12*closing*closing
 			room=maxf(0.,ahead-buffer)
 		if c.lead!=c and c.lead.blocked and ahead>0.:room=maxf(0.,ahead-6.2)
@@ -511,11 +511,11 @@ func drive(dt:float):
 			var exit_s=hero.dot(c.dir)
 			if (danger and exit_s>STOP and (exit_s<ARC or (c.turn==0 and exit_s<14.8))) or ahead+c.s<10.95:
 				room=minf(room,STOP-c.s)
-		var person=longitudinal>0 and longitudinal<17 and danger and (private_car==null or not private_car.occupied)
-		var obstacle=person
-		var obstruction=longitudinal if person else INF
+		var person:bool=longitudinal>0 and longitudinal<17 and danger and (private_car==null or not private_car.occupied)
+		var obstacle:bool=person
+		var obstruction:float=longitudinal if person else INF
 		for pos in pedestrians:
-			var along=pos.dot(c.dir)-c.s
+			var along:float=pos.dot(c.dir)-c.s
 			if along>0. and along<20. and absf(pos.dot(c.lateral)-lane_offset)<1.56:
 				obstacle=true
 				obstruction=minf(obstruction,along)
@@ -587,7 +587,7 @@ func drive(dt:float):
 			c.retry=1.
 			reserve(c)
 			if c.stage:continue
-		var cruise=c.cruise*(1.-.33*storm)*(.94+.06*daylight)
+		var cruise:float=c.cruise*(1.-.33*storm)*(.94+.06*daylight)
 		if signal_box.outage and absf(c.s)<19.:cruise=minf(cruise,4.4)
 		if c.flee>0.:
 			c.flee=maxf(0.,c.flee-dt)
@@ -598,8 +598,8 @@ func drive(dt:float):
 		if c.turn!=0 and absf(c.s)<8.:cruise=minf(cruise,5.6)
 		var ice:=0. if storm==0. else smoothstep(.58,.88,sin(.22*origin.x+.074*origin.z)*cos(.19*origin.z-.09*origin.x))
 		var slick:=storm*(.35+.65*ice)
-		var deceleration=4.2-slick*ICE_LOSS[profile]
-		var target=minf(cruise*(1.-.14*slick),sqrt(2.*deceleration*maxf(0.,room)))
+		var deceleration:float=4.2-slick*ICE_LOSS[profile]
+		var target:float=minf(cruise*(1.-.14*slick),sqrt(2.*deceleration*maxf(0.,room)))
 		if c.incident>0.:
 			c.incident=maxf(0.,c.incident-dt)
 			target=0.

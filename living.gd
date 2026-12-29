@@ -102,8 +102,8 @@ class Walker:
 	var hits:=0
 	var style:=0 # commuter, shopper, neighbour, stroller
 	var destination="walk"
-	var hunger=0.
-	var fatigue=0.
+	var hunger:=0.
+	var fatigue:=0.
 	var goal:=41.
 	var decision:=false
 	var partner:=-1
@@ -114,7 +114,7 @@ class Walker:
 	var obstacle:=0.
 	var rig
 	var random=RandomNumberGenerator.new()
-	var probe=PhysicsRayQueryParameters3D.new()
+	var probe:=PhysicsRayQueryParameters3D.new()
 
 func setup(street,p):
 	process_mode=Node.PROCESS_MODE_PAUSABLE
@@ -258,27 +258,32 @@ func choose_route(w:Walker):
 	turns+=1
 
 # Sample both shoulders, including the near edge of a parked bumper.
-func clear_strip(w:Walker,base,direction,length):
-	var space=get_world_3d().direct_space_state
-	for offset in [0.,-.31,.31]:
-		w.probe.from=base+w.lateral*offset
-		w.probe.to=w.probe.from+direction*length
-		if not space.intersect_ray(w.probe).is_empty():return false
+const SHOULDERS=[0.,-.31,.31]
+const BYPASS_WIDTHS=[.68,1.08]
+func clear_strip(w:Walker,base:Vector3,direction:Vector3,length:float)->bool:
+	var space:=get_world_3d().direct_space_state
+	var probe:PhysicsRayQueryParameters3D=w.probe
+	var step:=direction*length
+	for offset:float in SHOULDERS:
+		var start:=base+w.lateral*offset
+		probe.from=start
+		probe.to=start+step
+		if not space.intersect_ray(probe).is_empty():return false
 	return true
 
-func avoid_obstacle(w:Walker,direction):
+func avoid_obstacle(w:Walker,direction:Vector3):
 	w.yield_car=false
 	w.obstacle=w.bypass if time<w.bypass_until else 0.
-	var base=w.visual.position+Vector3.UP*.78
-	var center=base-w.lateral*w.shift
-	var reach=clampf(.96+.52*w.speed,1.42,2.72)
-	if clear_strip(w,center,direction,reach) and clear_strip(w,base,direction,reach):return
-	# Keep one side until clear. Never sidestep into the traffic lane.
-	var first=signf(w.bypass) if time<w.bypass_until else signf(w.lane)
-	for side in [first,-first]:
-		for width in [.68,1.08]:
-			var offset=side*width
-			var edge=center+w.lateral*offset
+	var base:=w.visual.position+Vector3.UP*.78
+	var center:=base-w.lateral*w.shift
+	var reach:=clampf(.96+.52*w.speed,1.42,2.72)
+	if clear_strip(w,center,direction,reach) and (center==base or clear_strip(w,base,direction,reach)):return
+	var first:=signf(w.bypass) if time<w.bypass_until else signf(w.lane)
+	for turn in 2:
+		var side:=first if turn==0 else -first
+		for width:float in BYPASS_WIDTHS:
+			var offset:=side*width
+			var edge:=center+w.lateral*offset
 			if absf(edge.dot(w.lateral))<5.14:continue
 			if not clear_strip(w,edge,direction,reach+.35):continue
 			w.bypass=offset

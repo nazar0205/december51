@@ -129,6 +129,9 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 	if shape=="round" and s.x<.095:shape="wire"
 	var large=s.length()>80
 	var width:=52. if detail or family in ["paint","masonry",WOOD,IRON,"lit_glass"] else 76.
+	# Sparse luminous quads share a wider cluster. Wires and tree crowns
+	# stay in the smaller cells because their triangle cost dominates.
+	if family in ["beads","halo","unlit_glass"] or color in BULBS:width=96.
 	var sector:=Vector2i.ZERO if large else tile(p,width)
 	var key=family+shape+str(sector)+str(detail)+str(large)
 	if not batches.has(key):

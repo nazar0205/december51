@@ -121,12 +121,12 @@ func sample(r,dt,speed,clock,distance):
 		return
 	# Plant each ankle during stance only. Release it before swing or a large correction.
 	for side in ["R","L"]:
-		var ankle=r.sk.to_global(r.sk.get_bone_global_pose(r.bones["Foot"+side]).origin)
 		var phase=fposmod(r.phase+(.5 if side=="R" else 0.),1.)
 		if speed>.1 and phase>.44:
 			pins.erase(side)
 			continue
-		if not pins.has(side) or ankle.distance_to(pins[side])>.27:
+		var ankle=r.sk.to_global(r.sk.get_bone_global_pose(r.bones["Foot"+side]).origin)
+		if not pins.has(side) or ankle.distance_squared_to(pins[side])>.0729:
 			var ray=ground_probe
 			ray.from=ankle+Vector3.UP*.27
 			ray.to=ankle-Vector3.UP*.39

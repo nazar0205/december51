@@ -412,10 +412,6 @@ func cabin(on):
 		p.skeleton.get_node(slot).visible=not on
 
 func budget(active):
-	scene.road_budget(active)
-	for part in p.skeleton.get_children():
-		part.cast_shadow=0 if active else 1
-		part.lod_bias=.36 if active else 1.
 	if active:
 		p.arm.get_child(0).near=.62
 		p.arm.collision_mask=21

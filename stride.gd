@@ -29,10 +29,15 @@ static func pedestrian(sk:Skeleton3D,ids:PackedInt32Array,variant:int,phase:floa
 	if run>0.:
 		p=p.lerp(origins[a+32].lerp(origins[b+32],t),run)
 	sk.set_bone_pose_position(ids[0],Vector3(0,.955,0).lerp(p,amount))
+	var left:=a*17
+	var right:=b*17
+	if amount==0.:
+		for id in ids:sk.set_bone_pose_rotation(id,Quaternion.IDENTITY)
+		return
 	for j in 17:
-		var q:=rotations[a*17+j].slerp(rotations[b*17+j],t)
+		var q:=rotations[left+j].slerp(rotations[right+j],t)
 		if run>0.:
 			q=q.slerp(rotations[(a+32)*17+j].slerp(rotations[(b+32)*17+j],t),run)
-		sk.set_bone_pose_rotation(ids[j],Quaternion.IDENTITY.slerp(q,amount))
+		sk.set_bone_pose_rotation(ids[j],q if amount==1. and q.w>=0. else Quaternion.IDENTITY.slerp(q,amount))
 
 

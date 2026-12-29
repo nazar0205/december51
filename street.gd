@@ -35,6 +35,8 @@ var lights=[]
 var tree_groups=[]
 var beads=ShaderMaterial.new()
 var contact=ShaderMaterial.new()
+var contact_planes:Dictionary[Vector2,PlaneMesh]={}
+var batch_meshes:Dictionary[String,PrimitiveMesh]={}
 
 func surface(color):
 	if materials.has(color):return materials[color]
@@ -100,7 +102,7 @@ func solid_box(p,s,layer=1):
 
 func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 	# Keep all sash quads in one batch. Black marks an unlit room.
-	var dark_pane=shape=="pane" and color in GLASS.slice(3)
+	var dark_pane=shape=="pane" and GLASS.find(color)>=3
 	if dark_pane:color=GLASS[0]
 	var material=surface(color)
 	var plain=material is StandardMaterial3D
@@ -119,24 +121,13 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 	var large=s.length()>80
 	var key=family+shape+str(Vector2i(floor(p.x/52),floor(p.z/52)))+str(detail)+str(large)
 	if not batches.has(key):
-		var mesh
-		match shape:
-			"box":mesh=BoxMesh.new()
-			"pane":mesh=QuadMesh.new()
-			"oval":
-				mesh=SphereMesh.new()
-				mesh.radial_segments=6 if color in BULBS else 10
-				mesh.rings=2 if color in BULBS else 4
-			_:
-				mesh=CylinderMesh.new()
-				mesh.rings=0
-				mesh.height=1
-				mesh.top_radius=.16 if shape=="cap" else .5
-				mesh.radial_segments=5 if shape=="wire" else 10
-				if shape=="wire":
-					mesh.cap_top=false
-					mesh.cap_bottom=false
-		mesh.material=material
+		# Geometry and material are immutable after construction. Keep separate
+		# instance buffers and bounds for culling and destructible objects.
+		var mesh_key=family+shape
+		var mesh=batch_meshes.get(mesh_key)
+		if mesh==null:
+			mesh=primitive(shape,material,color)
+			batch_meshes[mesh_key]=mesh
 		batches[key]=[mesh,[],0 if large else (40 if detail else 112),family in ["masonry",STONE,WOOD,"6b5150"]]
 	var tint=Color(color) if plain or color in BRICK or color in GLASS else Color.WHITE
 	batches[key][1].append([Transform3D(rot.scaled_local(s),p),Color.BLACK if dark_pane else tint])
@@ -151,6 +142,27 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 	if capturing!=null:
 		batches[key][1].back().append(capturing)
 	elif solid:solid_box(p,s)
+
+func primitive(shape,material,color):
+	var mesh
+	match shape:
+		"box":mesh=BoxMesh.new()
+		"pane":mesh=QuadMesh.new()
+		"oval":
+			mesh=SphereMesh.new()
+			mesh.radial_segments=6 if color in BULBS else 10
+			mesh.rings=2 if color in BULBS else 4
+		_:
+			mesh=CylinderMesh.new()
+			mesh.rings=0
+			mesh.height=1
+			mesh.top_radius=.16 if shape=="cap" else .5
+			mesh.radial_segments=5 if shape=="wire" else 10
+			if shape=="wire":
+				mesh.cap_top=false
+				mesh.cap_bottom=false
+	mesh.material=material
+	return mesh
 
 func rod(a,b,r,c):
 	var y=(b-a).normalized()
@@ -185,6 +197,7 @@ func flush():
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
 	batches.clear()
+	batch_meshes.clear()
 
 func fir(p,h,type=0):
 	var key="tree%d"%type+str(Vector2i(floor(p.x/52),floor(p.z/52)))
@@ -663,10 +676,13 @@ func contact_patch(p,w,d):
 
 func shade(p,w,d):
 	var node=MeshInstance3D.new()
-	var plane=PlaneMesh.new()
-	plane.size=Vector2(w,d)
-	plane.material=contact
-	node.mesh=plane
+	var size:=Vector2(w,d)
+	if not contact_planes.has(size):
+		var plane:=PlaneMesh.new()
+		plane.size=size
+		plane.material=contact
+		contact_planes[size]=plane
+	node.mesh=contact_planes[size]
 	node.position=p
 	node.cast_shadow=0
 	node.visibility_range_end=38

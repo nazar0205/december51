@@ -735,7 +735,7 @@ func sweep(w:Walker,step:Vector3)->Vector3:
 		var tangent=hit.get_remainder().slide(hit.get_normal()).slide(Vector3.UP)
 		if tangent.length_squared()>.000001:w.body.move_and_collide(tangent)
 	var pos:=w.body.position.slide(Vector3.UP)
-	w.visual.position=pos
+	if pos!=start:w.visual.position=pos
 	w.s=pos.dot(w.axis)
 	w.shift=pos.dot(w.lateral)-w.lane-w.sign_dir*.29
 	return pos-start
@@ -770,8 +770,14 @@ func left_of(a:Walker,b:Walker):
 	return a.sort_x<b.sort_x
 
 func contacts():
-	for w in ordered:w.sort_x=w.visual.position.x
-	ordered.sort_custom(left_of)
+	# Most ticks preserve the previous sweep order.
+	var previous:=-INF
+	var dirty:=false
+	for w in ordered:
+		w.sort_x=w.visual.position.x
+		if w.sort_x<previous:dirty=true
+		previous=w.sort_x
+	if dirty:ordered.sort_custom(left_of)
 	var on_foot:=player.collision_layer!=0
 	for pass_id in 3:
 		var touched=false
@@ -779,7 +785,7 @@ func contacts():
 			var w:Walker=ordered[i]
 			var pos:=w.visual.position
 			if w.hp<=0 or w.recovery>0.:
-				w.body.position=pos
+				if w.body.position!=pos:w.body.position=pos
 				if on_foot and pos.distance_squared_to(player.position)<.31:
 					var sep=(player.position-pos).slide(Vector3.UP)
 					if sep.length_squared()>.00001:player.move_and_collide(sep.normalized()*maxf(0.,.55-sep.length()))

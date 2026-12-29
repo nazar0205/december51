@@ -52,6 +52,7 @@ var reversals=0
 var escapes=0
 var manoeuvres:Array[Vehicle]=[]
 var district_cars=[]
+var crossing_cars:Array[Vector3]=[]
 var left_cars=[]
 var pedestrians:Array[Vector3]=[]
 const RADIUS=3.8
@@ -306,7 +307,8 @@ func locate(c:Vehicle):
 		c.body.rotation.y=atan2(a.x-b.x,a.z-b.z)
 		return
 	var lateral=offset(c)
-	c.body.position=c.dir*c.s+c.lateral*lateral
+	var location:Vector3=c.dir*c.s+c.lateral*lateral
+	if c.body.position!=location:c.body.position=location
 	var slope:=0.
 	if c.dir.z!=0.:
 		var z=c.dir.z*c.s+13.
@@ -316,7 +318,9 @@ func locate(c:Vehicle):
 		var t=clampf((c.s-(c.start_pass if c.s<c.end_pass else c.end_pass))/9.,0.,1.)
 		slope=(-1. if c.s<c.end_pass else 1.)*2.68*6.*t*(1.-t)/9.
 	var direction=c.dir+c.lateral*slope
-	c.body.rotation.y=atan2(-direction.x,-direction.z)
+	var angles:=c.body.rotation
+	angles.y=atan2(-direction.x,-direction.z)
+	if c.body.rotation!=angles:c.body.rotation=angles
 
 func occupied():
 	for c in cars:
@@ -428,6 +432,12 @@ func arbitrate(dt):
 func drive(dt:float):
 	if signal_box.outage:arbitrate(dt)
 	cooldown=maxf(0.,cooldown-dt)
+	# District bodies only move outside this drive pass.
+	crossing_cars.clear()
+	for van in district_cars:
+		if absf(van.s)<5.65 and van.body.visible:
+			crossing_cars.append(van.body.position)
+			crossing_cars.append(van.dir)
 	cycle_tick+=1
 	var hero:=player.position
 	var velocity:=player.velocity
@@ -514,10 +524,10 @@ func drive(dt:float):
 		# Side streets yield until they enter the junction. Once committed,
 		# reserve the whole width until the rear bumper clears the second lane.
 		if absf(c.s)>27. and c.body.visible:
-			for v in district_cars:
-				if not v.body.visible or v.dir.dot(c.dir)!=0.:continue
-				var distance=(v.body.position-origin).dot(c.dir)
-				if distance>0. and distance<19. and absf(v.s)<5.65:
+			for i in range(0,crossing_cars.size(),2):
+				if crossing_cars[i+1].dot(c.dir)!=0.:continue
+				var distance:float=(crossing_cars[i]-origin).dot(c.dir)
+				if distance>0. and distance<19.:
 					room=minf(room,distance-5.3)
 		# A former player car may now be parked across a lane.
 		for parked in left_cars:

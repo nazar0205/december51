@@ -28,9 +28,7 @@ var run_finger=-1
 var sound=preload("res://ambience.gd").new()
 var options={"Качество":["Low","Medium","High","Ultra"],"Масштаб":["70%","90%","100%","Авто"],"Тени":["выкл","вкл"],"Снег":["выкл","средний","густой"],"Метрики":["выкл","вкл"],"Камера":["0.65","1.0","1.5"],"Кнопки":["S","M","L"],"Видимость":["35%","70%","100%"],"Интерфейс":["скрыт","виден"],"Экспозиция":["−","0","+"],"Цвет":["холодный","нейтр.","тёплый"],"Музыка":["выкл","вкл"],"Время":["Рассвет","Авто","День","Закат","Ночь"],"Погода":preload("res://almanac.gd").SKY}
 var adaptive=false
-var sample_time=0.0
-var sample_frames=0
-var fast_windows=0
+
 var grid=GridContainer.new()
 
 func button(parent,title,action):
@@ -103,7 +101,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     010.7.1"
+	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     010.7.2"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -145,11 +143,9 @@ func setting(key):
 
 func apply():
 	var scale_mode=setting("Масштаб")
+	# Keep Auto at native scale. Frame intervals include CPU stalls.
 	adaptive=scale_mode==3
 	get_viewport().scaling_3d_scale=[.7,.9,1.0,1.0][scale_mode]
-	sample_time=0.
-	sample_frames=0
-	fast_windows=0
 	var quality=setting("Качество")
 	street.quality(quality)
 	city.quality(quality)
@@ -180,7 +176,6 @@ func apply():
 		btn.scale=Vector2.ONE*pad.factor
 		btn.modulate.a=0 if pad.clean else 1
 	driving.configure(setting("Музыка")==1)
-	if driving.mode==driving.DRIVE:road_budget(true)
 	winter.calendar.configure(setting("Время"),setting("Погода"))
 	winter.sync_world(self,0.)
 	pad.queue_redraw()
@@ -262,51 +257,9 @@ func _physics_process(dt):
 	if life.inside:winter.snow.emitting=false
 	winter.snow.position=player.position+Vector3(0,6,-1)
 
-func road_budget(active):
-	var quality=setting("Качество")
-	var level=maxi(0,quality-1) if active else quality
-	street.quality(level)
-	city.quality(level)
-	winter.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if level==3 else DirectionalLight3D.SHADOW_ORTHOGONAL
-	winter.sun.directional_shadow_max_distance=[12,15,18,23][level]
-	get_viewport().mesh_lod_threshold=[3.,2.5,2.,1.4][level]+(.55 if active else 0.)
-	winter.get_child(0).environment.glow_enabled=not active and quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
-	winter.snow.amount=[300,510,720,980][level] if setting("Снег")==2 else [180,300,410,510][level]
-	if adaptive:
-		get_viewport().scaling_3d_scale=minf(.95,get_viewport().scaling_3d_scale) if active else 1.
-		sample_time=0.
-		sample_frames=0
-		fast_windows=0
-
-func adapt_resolution(dt):
-	if dt>.2:return
-	sample_time+=dt
-	sample_frames+=1
-	if sample_time<(.8 if driving.mode==driving.DRIVE or fight.active else 2.):return
-	var rate=sample_frames/sample_time
-	var current=get_viewport().scaling_3d_scale
-	sample_time=0.
-	sample_frames=0
-	fast_windows=fast_windows+1 if rate>=58.5 else 0
-	# Only trim distant geometry after repeated pressure at the automatic scale floor.
-	if driving.mode==driving.WALK:
-		var base=[3.,2.5,2.,1.4][setting("Качество")]
-		if rate<52. and current<=.81:
-			get_viewport().mesh_lod_threshold=base+1.15
-			winter.sun.directional_shadow_max_distance=[10,12,14,17][setting("Качество")]
-		elif fast_windows>=3:
-			get_viewport().mesh_lod_threshold=base
-			winter.sun.directional_shadow_max_distance=[12,15,18,23][setting("Качество")]
-	if rate<55.:
-		get_viewport().scaling_3d_scale=maxf(.8,current-(.1 if rate<45. else .05))
-	elif fast_windows>=3:
-		get_viewport().scaling_3d_scale=minf(1.,current+.05)
-		fast_windows=0
-
 func _process(dt):
 	foot_shadow.position=Vector3(player.position.x,.019,player.position.z)
 	if get_tree().paused:return
-	if adaptive:adapt_resolution(dt)
 	if not fps.is_visible_in_tree():return
 	if fps.text=="— FPS" and Engine.get_frames_per_second()>0:fps.text="%d FPS"%Engine.get_frames_per_second()
 	if hud.visible:timing.sample(Time.get_ticks_usec())

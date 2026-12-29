@@ -25,10 +25,10 @@ func run():
 	verify(not scene.fps.visible and not scene.hud.visible,"clean screen")
 	scene.cfg.set_value("video","Масштаб",3)
 	scene.apply()
-	for i in 420:scene.adapt_resolution(.04)
-	verify(is_equal_approx(root.scaling_3d_scale,.8),"adaptive lower bound")
-	for i in 3200:scene.adapt_resolution(1./60)
-	verify(is_equal_approx(root.scaling_3d_scale,1.),"adaptive recovery")
+	for i in 420:scene._process(.04)
+	verify(is_equal_approx(root.scaling_3d_scale,1.),"slow frames preserve native resolution")
+	for i in 3200:scene._process(1./60)
+	verify(is_equal_approx(root.scaling_3d_scale,1.),"native scale after recovery")
 	for x in [0,6]:
 		scene.sound.step(Vector3(x,0,10),0)
 		var clip="slush" if x else "heel"

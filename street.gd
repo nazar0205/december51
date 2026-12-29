@@ -108,8 +108,8 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 	var plain=material is StandardMaterial3D
 	var family=color
 	if plain:
-		if color in GLASS:family="unlit_glass"
-		elif not color in BULBS and color!="c0c7ca":family="paint"
+		if color in GLASS or color=="c0c7ca":family="unlit_glass"
+		elif not color in BULBS:family="paint"
 	elif color in BRICK:family="masonry"
 	elif color in GLASS:family="lit_glass"
 	var bead=shape=="oval" and color in BULBS and s.x<.19

@@ -44,7 +44,7 @@ func free_box(q,v,p,size,heading):
 func leave(q,v,reason):
 	if actor or not v.body.visible:return false
 	for d in [1.,-1.]:
-		var side=v.dir.cross(UP)*d
+		var side:Vector3=v.dir.cross(UP)*d
 		if not free_box(q,v,v.body.position+side*1.94,Vector3(1.62,1.56,2.1),v.dir):continue
 		for model in q.drivers:
 			if model.visible:continue
@@ -93,8 +93,8 @@ func outside(q,v,dt):
 
 func hazard(q,v):
 	var limit=INF
-	var pos=v.body.position
-	var side=v.dir.cross(UP)
+	var pos:Vector3=v.body.position
+	var side:Vector3=v.dir.cross(UP)
 	for group in [q.walkers,q.city.walkers]:
 		for w in group:
 			if w.hp<=0 or not w.visual.visible:continue
@@ -125,7 +125,7 @@ func hazard(q,v):
 	return limit
 
 func passing_offset(q,v):
-	var side=v.dir.cross(UP)
+	var side:Vector3=v.dir.cross(UP)
 	var offset=2.92
 	for obstacle in [q.city.player,q.city.private_car]+q.city.traffic.left_cars:
 		if obstacle==null:continue
@@ -159,8 +159,8 @@ func clear_opposite(q,v,distance):
 
 func update(q,v,dt,limit,pace):
 	var before=shift
-	var side=v.dir.cross(UP)
-	var pos=v.body.position
+	var side:Vector3=v.dir.cross(UP)
+	var pos:Vector3=v.body.position
 	var now=q.activity_clock
 	v.alert=maxf(0.,v.alert-dt)
 	if actor:
@@ -264,6 +264,9 @@ func update(q,v,dt,limit,pace):
 	v.speed=move_toward(v.speed,target,dt*(6.4 if target<v.speed else 3.5))
 	v.s+=minf(maxf(0.,limit),dt*v.speed)
 	if v.s>143. and not v.body.visible and (v.base-v.dir*143.).distance_to(q.city.player.position)>q.city.traffic.distance_limit:v.s=-143.
-	v.body.position=v.base+v.dir*v.s+side*shift
+	var next_position:Vector3=v.base+v.dir*v.s+side*shift
+	if pos!=next_position:v.body.position=next_position
 	var yaw=atan2(-v.dir.x,-v.dir.z)-clampf(atan2(shift-before,maxf(.035,dt*v.speed)),-.31,.31)
-	v.body.rotation.y=rotate_toward(v.body.rotation.y,yaw,dt*1.35)
+	var rotation:Vector3=v.body.rotation
+	rotation.y=rotate_toward(rotation.y,yaw,dt*1.35)
+	if v.body.rotation!=rotation:v.body.rotation=rotation

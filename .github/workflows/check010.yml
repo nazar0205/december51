@@ -105,3 +105,26 @@ jobs:
             out/**/*.png
             out/*.mp4
             out/*.log
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/build-010.7.2' && github.repository == 'nazar0205/december51'
+    needs: [build, render]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Verify and publish tested ARM64 package and engine captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd artifacts
+          (cd December51-010.7.2 && sha256sum -c December51-010.7.2.apk.sha256)
+          assets=(December51-010.7.2/December51-010.7.2.apk{,.sha256} Scene010.7.2-gl_compatibility/Ashford-010.7.2.mp4 Scene010.7.2-mobile/Street{0,1,2}.png)
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          tag="v0.0.10.7.2-${GITHUB_SHA:0:8}"
+          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "December ’51 · 010.7.2" --notes "ARM64, тестовая подпись. Перед удалением старой версии сохраните данные. Кадры Vulkan Mobile и видео Compatibility сняты в Godot на Linux. FPS на телефоне не измерялся."
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -D verify
+          for asset in "${assets[@]}"; do cmp "$asset" "verify/${asset##*/}"; done

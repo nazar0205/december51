@@ -5,7 +5,23 @@ var shops=[]
 var locals=[]
 var drivers=[]
 var debris=[]
-var vans=[]
+class DistrictCar:
+	const Ride=preload("res://ride105.gd")
+	var ride:Ride
+	const Driver=preload("res://motorist.gd")
+	var ai:Driver
+	var body:AnimatableBody3D
+	var mat:ShaderMaterial
+	var state
+	var base:Vector3
+	var dir:Vector3
+	var s:float
+	var speed:=0.
+	var incident:=0.
+	var alert:=0.
+
+var vans:Array[DistrictCar]=[]
+var spawn_query:=PhysicsShapeQueryParameters3D.new()
 var town
 var clock
 const City=preload("res://living.gd")
@@ -94,7 +110,16 @@ func setup(scene):
 			town.shade(UP*.021,2.95,6.12).reparent(body,false)
 			var start=fposmod(i*67.+side*49.,258.)-129.
 			body.position=base+dir*start
-			vans.append({"ride":preload("res://ride105.gd").new(k),"ai":preload("res://motorist.gd").new(vans.size()),"alert":0.,"state":state,"incident":0.,"body":body,"base":base,"dir":dir,"s":start,"speed":0.,"mat":mat})
+			var van:=DistrictCar.new()
+			van.ride=preload("res://ride105.gd").new(k)
+			van.ai=preload("res://motorist.gd").new(vans.size())
+			van.body=body
+			van.mat=mat
+			van.state=state
+			van.base=base
+			van.dir=dir
+			van.s=start
+			vans.append(van)
 
 func fit(parent,k,mat):
 	var trim=MeshInstance3D.new()
@@ -194,7 +219,7 @@ func visit(a,dt):
 		actor.fear=maxf(0.,actor.fear-dt*.42)
 		actor.animate(dt,speed,0.,city.time,actor.position.distance_to(city.player.position))
 
-func roll(v,dt):
+func roll(v:DistrictCar,dt:float):
 	var pos:Vector3=v.body.position
 	var near:bool=pos.distance_squared_to(city.player.position)<city.traffic.distance_limit**2
 	if near!=v.body.visible:
@@ -329,7 +354,9 @@ func distribute():
 			record.last_seen=w.memory_until
 			record.pos=w.visual.position
 			w.route=-1
-	if walkers.all(func(w):return w.route>=0):return
+	var free_index:=0
+	while free_index<walkers.size() and walkers[free_index].route>=0:free_index+=1
+	if free_index==walkers.size():return
 	var near=[]
 	for record in brain.population:
 		if record.active or record.hp<=0:continue
@@ -340,17 +367,12 @@ func distribute():
 		var id=n[1]
 		var record=brain.population[id]
 		var pos=record.pos
-		var q=PhysicsShapeQueryParameters3D.new()
+		var q=spawn_query
 		q.shape=walkers[0].body.get_child(0).shape
 		q.collision_mask=13
 		q.transform=Transform3D(Basis.IDENTITY,pos+UP*.9)
 		if not get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():continue
-		var w=null
-		for candidate in walkers:
-			if candidate.route<0:
-				w=candidate
-				break
-		if not w:return
+		var w:=walkers[free_index]
 		w.route=id
 		record.active=true
 		w.style=record.style
@@ -376,6 +398,9 @@ func distribute():
 		w.visual.position=pos
 		w.body.position=pos
 		w.visual.show()
+		free_index+=1
+		while free_index<walkers.size() and walkers[free_index].route>=0:free_index+=1
+		if free_index==walkers.size():return
 
 func patrol(w:City.Walker,dt:float):
 	if w.hp<=0:
@@ -509,7 +534,7 @@ func incidents(dt):
 		if not a.body.visible or a.speed<2.5:continue
 		for b in vans:
 			if not b.body.visible or b.dir.dot(a.dir)!=0.:continue
-			var gap=b.body.position-a.body.position
+			var gap:=b.body.position-a.body.position
 			if absf(gap.x)>3.31 or absf(gap.z)>3.31:continue
 			if gap.dot(a.dir*a.speed-b.dir*b.speed)<=0.:continue
 			for v in [a,b]:

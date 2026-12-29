@@ -31,6 +31,8 @@ var adaptive=false
 var sample_time=0.0
 var sample_frames=0
 var fast_windows=0
+var gpu_samples:=0
+var gpu_ms:=0.
 var grid=GridContainer.new()
 
 func button(parent,title,action):
@@ -103,7 +105,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     010.7.1"
+	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     010.7.2"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -148,6 +150,8 @@ func apply():
 	adaptive=scale_mode==3
 	get_viewport().scaling_3d_scale=[.7,.9,1.0,1.0][scale_mode]
 	sample_time=0.
+	gpu_ms=0.
+	gpu_samples=0
 	sample_frames=0
 	fast_windows=0
 	var quality=setting("Качество")
@@ -186,7 +190,7 @@ func apply():
 	pad.queue_redraw()
 	fps.visible=not pad.clean
 	hud.visible=setting("Метрики")==1 and not pad.clean
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),hud.visible)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),hud.visible or adaptive)
 	for key in options:
 		grid.get_node(key).text=key+"   ·   "+options[key][setting(key)]
 
@@ -275,29 +279,43 @@ func road_budget(active):
 	if adaptive:
 		get_viewport().scaling_3d_scale=minf(.95,get_viewport().scaling_3d_scale) if active else 1.
 		sample_time=0.
+		gpu_ms=0.
+		gpu_samples=0
 		sample_frames=0
 		fast_windows=0
+
+# Keep detail when GPU time is already below the 60 Hz frame budget.
+# Missing timestamps fall back to the existing frame-rate controller.
+static func gpu_has_headroom(total_ms:float,samples:int,frames:int)->bool:
+	return samples>=8 and samples*2>=frames and total_ms/samples<14.5
 
 func adapt_resolution(dt):
 	if dt>.2:return
 	sample_time+=dt
 	sample_frames+=1
+	var gpu:=RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	if gpu>0.:
+		gpu_ms+=gpu
+		gpu_samples+=1
 	if sample_time<(.8 if driving.mode==driving.DRIVE or fight.active else 2.):return
 	var rate=sample_frames/sample_time
+	var spare:=gpu_has_headroom(gpu_ms,gpu_samples,sample_frames)
 	var current=get_viewport().scaling_3d_scale
 	sample_time=0.
+	gpu_ms=0.
+	gpu_samples=0
 	sample_frames=0
 	fast_windows=fast_windows+1 if rate>=58.5 else 0
 	# Only trim distant geometry after repeated pressure at the automatic scale floor.
 	if driving.mode==driving.WALK:
 		var base=[3.,2.5,2.,1.4][setting("Качество")]
-		if rate<52. and current<=.81:
+		if rate<52. and current<=.81 and not spare:
 			get_viewport().mesh_lod_threshold=base+1.15
 			winter.sun.directional_shadow_max_distance=[10,12,14,17][setting("Качество")]
-		elif fast_windows>=3:
+		elif fast_windows>=3 or spare:
 			get_viewport().mesh_lod_threshold=base
 			winter.sun.directional_shadow_max_distance=[12,15,18,23][setting("Качество")]
-	if rate<55.:
+	if rate<55. and not spare:
 		get_viewport().scaling_3d_scale=maxf(.8,current-(.1 if rate<45. else .05))
 	elif fast_windows>=3:
 		get_viewport().scaling_3d_scale=minf(1.,current+.05)

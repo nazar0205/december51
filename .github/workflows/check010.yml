@@ -1,4 +1,4 @@
-name: Android 010.7.1
+name: Android 010.7.2
 on:
   push:
     branches: ['build-010*']
@@ -32,11 +32,11 @@ jobs:
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: December51-010.7.1
+          name: December51-010.7.2
           if-no-files-found: error
           path: |
-            out/December51-010.7.1.apk
-            out/December51-010.7.1.apk.sha256
+            out/December51-010.7.2.apk
+            out/December51-010.7.2.apk.sha256
             out/*.log
   render:
     strategy:
@@ -83,12 +83,12 @@ jobs:
           grep -q '^SHOW COMPLETE' out/ride.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/ride.log; then exit 1; fi
           test "$(find out -name 'road*.png' | wc -l)" -eq 210
-          ffmpeg -loglevel error -framerate 15 -i out/road%03d.png -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart out/Ashford-010.7.1.mp4
+          ffmpeg -loglevel error -framerate 15 -i out/road%03d.png -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart out/Ashford-010.7.2.mp4
           rm out/road*.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Scene010.7.1-${{ matrix.renderer }}
+          name: Scene010.7.2-${{ matrix.renderer }}
           path: |
             out/**/*.png
             out/*.mp4

@@ -79,8 +79,8 @@ void fragment(){
  float road_spray=(1.-smoothstep(.32,.89,local.y))*smoothstep(.46,.69,dust);
  ALBEDO=mix(ALBEDO,vec3(.31,.28,.24),.32*road_spray);
  float enamel=step(.31,metal)*(1.-chrome)*(1.-road_spray)*(1.-panel_damage);
- CLEARCOAT=.44*enamel;
- CLEARCOAT_ROUGHNESS=.23;
+ ROUGHNESS-=.045*enamel;
+ city*=1.+.21*enamel;
  SPECULAR=.26+.27*chrome;
  EMISSION=tint*lamp+city*(.107+.33*chrome+.356*fresnel*fresnel);
 }

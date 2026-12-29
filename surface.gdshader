@@ -17,7 +17,7 @@ uniform sampler2D spill : repeat_disable,filter_linear;
 
 uniform sampler2D relief : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D flecks : repeat_enable,filter_linear_mipmap_anisotropic;
-uniform sampler2D grain : repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform vec3 tint : source_color;
 varying vec3 pos;
 varying vec3 norm;
@@ -55,23 +55,30 @@ void fragment(){
  bool wall=abs(norm.y)<.5;
  bool east=abs(norm.x)>.5;
  if(wall)uv=vec2(east?pos.z:pos.x,pos.y);
- vec3 light_field=texture(spill,pos.xz/128.+.5).rgb;
- vec3 local_field=texture(district_light,pos.xz/300.+.5).rgb;
- float live=texture(power,pos.xz/300.+.5).r;
- local_field.r*=live;
- light_field.r*=live;
- light_field=min(vec3(1.),light_field+local_field);
+ // Metal has no local spill. Timber and stone only use the district field.
+ vec3 local_field=vec3(0.);
+ vec3 light_field=vec3(0.);
+ if(kind!=6){
+  float live=texture(power,pos.xz/300.+.5).r;
+  local_field=texture(district_light,pos.xz/300.+.5).rgb;
+  local_field.r*=live;
+  if(kind<=3){
+   light_field=texture(spill,pos.xz/128.+.5).rgb;
+   light_field.r*=live;
+   light_field=min(vec3(1.),light_field+local_field);
+  }
+ }
  if(kind==1){
   // Offset mortar courses per block without changing their vertical pitch.
   uv.x+=course_offset;
  }
  float n=texture(grain,uv*.08).b;
- float weather=texture(grain,uv*.029).b;
+ float weather=kind==6 ? .5 : texture(grain,uv*.029).b;
  float sky_angle=clamp(1.-dot(NORMAL,VIEW),0.,1.);
  float grazing=sky_angle*sky_angle*sky_angle;
  vec3 amber=night*vec3(1.,.51,.19);
 
- float grit=(kind==2 || kind==3)?texture(flecks,uv*.51).r:texture(grain,uv*.54).b;
+ float grit=kind==7 ? .5 : ((kind==2 || kind==3)?texture(flecks,uv*.51).r:texture(grain,uv*.54).b);
  vec4 detail=texture(relief,uv*(kind==1?vec2(.445,.72):vec2(.381)));
  if(kind==2) detail.a=.48+.27*detail.a;
  vec3 bump=vec3(detail.rg-.5,0.);

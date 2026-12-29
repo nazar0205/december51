@@ -36,17 +36,6 @@ var tree_groups=[]
 var beads=ShaderMaterial.new()
 var contact=ShaderMaterial.new()
 var contact_planes:Dictionary[Vector2,PlaneMesh]={}
-# Constant surface types let mobile drivers remove unrelated samplers and branches.
-var variants={}
-var surface_materials=[]
-func material_shader(kind):
-	if not variants.has(kind):
-		var variant=Shader.new()
-		var source=preload("res://surface.gdshader").code
-		variant.code=source.replace("uniform int kind;","const int kind = %d;"%kind)
-		variants[kind]=variant
-	return variants[kind]
-
 var batch_meshes:Dictionary[String,PrimitiveMesh]={}
 
 func surface(color):
@@ -78,8 +67,8 @@ func surface(color):
 		mat.set_shader_parameter("rooms",preload("res://interiors.png"))
 	elif kind:
 		mat=ShaderMaterial.new()
-		mat.shader=material_shader(kind)
-		surface_materials.append(mat)
+		mat.shader=preload("res://surface.gdshader")
+		mat.set_shader_parameter("kind",kind)
 		mat.set_shader_parameter("flecks",preload("res://road_grain.png"))
 		mat.set_shader_parameter("tint",Color(color))
 		mat.set_shader_parameter("grain",grain)
@@ -1078,7 +1067,7 @@ func illumination(night):
 		light.visible=night>.015 and not light.has_meta("broken")
 		light.light_energy=3.36*night
 	for mat in materials.values():
-		if mat is ShaderMaterial and (mat in surface_materials or mat.shader in [preload("res://apartment.gdshader"),preload("res://display92.gdshader")]):
+		if mat is ShaderMaterial and mat.shader in [preload("res://surface.gdshader"),preload("res://apartment.gdshader"),preload("res://display92.gdshader")]:
 			mat.set_shader_parameter("night",night)
 		elif mat is StandardMaterial3D and mat.emission_enabled:
 			mat.emission_energy_multiplier=night*1.28

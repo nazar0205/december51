@@ -62,7 +62,15 @@ func _ready():
 	steam.amount=14
 	steam.lifetime=1.9
 	steam.explosiveness=.72
-	steam.gravity=Vector3(.12,.33,-.57)
+	steam.gravity=Vector3(.19,.21,-.57)
+	steam.direction=Vector3(0,.05,-1)
+	steam.initial_velocity_min=.19
+	steam.initial_velocity_max=.34
+	steam.spread=14.
+	var fading=Gradient.new()
+	fading.offsets=PackedFloat32Array([0.,.16,.41,1.])
+	fading.colors=PackedColorArray([Color(1,1,1,.08),Color.WHITE,Color(1,1,1,.53),Color(1,1,1,0.)])
+	steam.color_ramp=fading
 	steam.mesh=SphereMesh.new()
 	steam.mesh.radial_segments=6
 	steam.mesh.rings=3
@@ -70,7 +78,8 @@ func _ready():
 	steam.scale_amount_max=.18
 	var mist=StandardMaterial3D.new()
 	mist.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	mist.albedo_color=Color(1,1,1,.08)
+	mist.vertex_color_use_as_albedo=true
+	mist.albedo_color=Color(.92,.96,1,.048)
 	steam.mesh.material=mist
 	model.add_child(steam)
 	add_child(pivot)

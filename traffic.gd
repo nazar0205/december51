@@ -318,9 +318,8 @@ func locate(c:Vehicle):
 		var t=clampf((c.s-(c.start_pass if c.s<c.end_pass else c.end_pass))/9.,0.,1.)
 		slope=(-1. if c.s<c.end_pass else 1.)*2.68*6.*t*(1.-t)/9.
 	var direction=c.dir+c.lateral*slope
-	var angles:=c.body.rotation
-	angles.y=atan2(-direction.x,-direction.z)
-	if c.body.rotation!=angles:c.body.rotation=angles
+	var yaw:=atan2(-direction.x,-direction.z)
+	if c.body.rotation.y!=yaw:c.body.rotation.y=yaw
 
 func occupied():
 	for c in cars:
@@ -461,7 +460,7 @@ func drive(dt:float):
 				var previous=c.material.get_shader_parameter("signal_side")
 				c.material.set_shader_parameter("signal_side",float(c.indicator) if previous==0. else 0.)
 		if c.passing:pass_step(c)
-		var ahead=fposmod(c.lead.s-c.s,2.*LIMIT)-GAP if c.lead!=c else INF
+		var ahead:=fposmod(c.lead.s-c.s,2.*LIMIT)-GAP if c.lead!=c else INF
 		if c.lead!=c and not c.passing and ahead>6. and ahead<15. and cycle_tick%5==c.index%5:
 			try_pass(c,ahead+GAP,offset(c.lead),c.lead.body,true)
 		if c.passing and c.lead.body==c.passed_body:
@@ -470,7 +469,7 @@ func drive(dt:float):
 				ahead=fposmod(c.lead.s-c.s,2.*LIMIT)-GAP
 			elif c.lead.s-c.s>7. or absf(c.shift)>2.24:
 				ahead=INF
-		var room=ahead
+		var room:float=ahead
 		var profile:=c.index%4
 		var origin:=c.body.position
 		if on_foot and hero.distance_squared_to(origin)<784.:
@@ -644,8 +643,10 @@ func drive(dt:float):
 		if cycle_tick%6==c.index%6 or not c.initial:
 			c.initial=true
 			var distance=hero.distance_to(c.body.position)
-			c.body.visible=distance<distance_limit and absf(c.s)<139.
-			c.body.collision_layer=4 if c.body.visible else 0
+			var drawn:bool=distance<distance_limit and absf(c.s)<139.
+			if c.body.visible!=drawn:c.body.visible=drawn
+			var layer:=4 if drawn else 0
+			if c.body.collision_layer!=layer:c.body.collision_layer=layer
 			c.audible=distance<motor_range and c.body.visible
 			if c.audible:
 				if audio_on and not c.motor.playing:c.motor.play(.12*c.index)

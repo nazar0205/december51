@@ -104,6 +104,7 @@ func pose(bone,x,y=0.,z=0.):
 func talk_amount(clock):
 	return speaking*(.5+.5*sin(clock*19.+variant))*(1.-fear)
 
+var next_hidden:=0.
 func animate(dt:float,speed:float,look:float,clock:float,distance:float):
 	# Damped coat response to starting, stopping and changes of direction.
 	swing+=clampf(speed-last_speed,-2.,2.)*.48
@@ -116,6 +117,12 @@ func animate(dt:float,speed:float,look:float,clock:float,distance:float):
 	weight=lerpf(weight,minf(1.,speed),1.-exp(-12.*dt))
 	gaze=lerpf(gaze,look,1.-exp(-7.*dt))
 	if not visible or clock<next_pose:return
+	# Keep locomotion phase current. Skip only off-camera cosmetic bones,
+	# outside the interaction and shadow radius, with a periodic refresh.
+	if distance>26. and is_inside_tree() and clock<next_hidden:
+		var camera:=get_viewport().get_camera_3d()
+		if camera and camera.is_position_behind(global_position):return
+	next_hidden=clock+.34
 	if distance>15.:sampled=clock
 	if (portrait and distance>5.8) or (not portrait and distance<4.7):
 		portrait=not portrait

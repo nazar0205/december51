@@ -6,6 +6,7 @@ var previous:=0.
 var heading:=0.
 var live:=false
 var hubs=[0.,0.,0.,0.]
+const HUBS=[Vector3(-.86,0,-1.52),Vector3(.86,0,-1.52),Vector3(-.86,0,1.52),Vector3(.86,0,1.52)]
 func _init(k):
 	preload("res://power105.gd").new().configure(k,d)
 func motion(mesh:Node3D,body:Node3D,speed:float,observer:Vector3,dt:float):
@@ -29,8 +30,9 @@ func motion(mesh:Node3D,body:Node3D,speed:float,observer:Vector3,dt:float):
 	var strength:=smoothstep(.5,4.,speed)
 	var frame:=body.transform
 	for i in 4:
-		var pos:=frame*Vector3(.86 if i%2 else -.86,0.,1.52 if i>1 else -1.52)
+		var pos:Vector3=frame*HUBS[i]
 		hubs[i]=.008*sin(pos.z*4.2+pos.x*2.7)*strength
 	d.suspend(dt,hubs)
-	mesh.rotation=Vector3(d.road_pitch,0.,d.road_roll)
-	mesh.position.y=d.heave
+	var tilt:=Vector3(d.road_pitch,0.,d.road_roll)
+	if not mesh.rotation.is_equal_approx(tilt):mesh.rotation=tilt
+	if mesh.position.y!=d.heave:mesh.position.y=d.heave

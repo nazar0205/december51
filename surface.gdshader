@@ -72,6 +72,7 @@ void fragment(){
   // Offset mortar courses per block without changing their vertical pitch.
   uv.x+=course_offset;
  }
+ float range_m=length(VERTEX);
  float n=texture(grain,uv*.08).b;
  float weather=kind==6 ? .5 : texture(grain,uv*.029).b;
  float sky_angle=clamp(1.-dot(NORMAL,VIEW),0.,1.);
@@ -84,8 +85,8 @@ void fragment(){
  vec3 bump=vec3(detail.rg-.5,0.);
  if(wall)bump=east?bump.zyx:bump;
  else bump=bump.xzy;
- grit=mix(grit,.5,.18+.31*smoothstep(8.,32.,length(VERTEX)));
- float close_detail=1.-smoothstep(9.,42.,length(VERTEX));
+ grit=mix(grit,.5,.18+.31*smoothstep(8.,32.,range_m));
+ float close_detail=1.-smoothstep(9.,42.,range_m);
  NORMAL=normalize(NORMAL+(mat3(VIEW_MATRIX)*bump)*(kind==1?.48:.18)*(.42+.58*close_detail));
  vec3 base_color=tint;
  if(kind==1){
@@ -124,7 +125,7 @@ void fragment(){
   float track=abs(abs(x-(alley?.02:2.03)+.13*sin(along*.23)+.14*(n-.5))-(alley?1.52:.78));
   float wet=1.-smoothstep(.04,.32,track+.15*(grit-.5));
   float tread=abs(fract(along*4.6+track*2.35)-.5);
-  float groove=(1.-smoothstep(.045,.13,tread))*wet*(1.-smoothstep(8.,22.,length(VERTEX)));
+  float groove=(1.-smoothstep(.045,.13,tread))*wet*(1.-smoothstep(8.,22.,range_m));
   float frost=smoothstep(3.13,4.59,x+.91*(n-.5)+.57*(grit-.5));
   float ice=smoothstep(.57,.72,n+.12*(detail.b-.5));
   float glaze=smoothstep(.58,.88,sin(.22*pos.x+.074*pos.z)*cos(.19*pos.z-.09*pos.x));
@@ -179,8 +180,11 @@ void fragment(){
    vec2 reflected=-eye.xz/max(.38,eye.y);
    float ripple=(grain_line-.5)*.49+(grit-.5)*.33;
    float film=(1.-slush)*max(melt,puddle)*(.28+.72*grazing);
-   vec3 facade=textureLod(elevation,vec2(atan(reflected.y,reflected.x+.0001)*.15915+.5,.53-.4*inversesqrt(1.+dot(reflected,reflected)))+vec2(.017,.039)*ripple,2.1).rgb;
-   vec3 cars=mirror_car(auto0,hue0,reflected,ripple)+mirror_car(auto1,hue1,reflected,ripple)+mirror_car(auto2,hue2,reflected,ripple);
+   vec3 facade=vec3(0.),cars=vec3(0.);
+   if(film>0.){
+    facade=textureLod(elevation,vec2(atan(reflected.y,reflected.x+.0001)*.15915+.5,.53-.4*inversesqrt(1.+dot(reflected,reflected)))+vec2(.017,.039)*ripple,2.1).rgb;
+    cars=mirror_car(auto0,hue0,reflected,ripple)+mirror_car(auto1,hue1,reflected,ripple)+mirror_car(auto2,hue2,reflected,ripple);
+   }
    float polished=1.-smoothstep(.15,.55,ROUGHNESS);
    float fresnel=.14+.86*grazing;
    EMISSION+=(facade*(.30+.55*fresnel)+cars*.91)*film*(.58+.58*polished);
@@ -228,6 +232,7 @@ void fragment(){
    ALBEDO*=1.-exposed*(.23+.46*joint);
   }
   if(norm.y>.5 && pos.y<.59){
+   if(abs(pos.x+30.)<3.3 && pos.z> -19. && pos.z< -6.){
    float square=1.-smoothstep(2.4,3.,abs(pos.x+30.)+.22*n);
    square*=smoothstep(-19.,-18.,pos.z)*(1.-smoothstep(-8.,-6.,pos.z));
    vec2 cobble=uv*vec2(2.,3.);
@@ -235,6 +240,7 @@ void fragment(){
    vec2 edge=abs(fract(cobble)-.5);
    float grout=smoothstep(.435,.49,max(edge.x,edge.y));
    ALBEDO*=1.-square*(.35+.31*grout+.13*n);
+   }
    ALBEDO*=1.-.46*light_field.b;
    EMISSION=amber*(light_field.r*.19+light_field.g*.235)*(.48+detail.b*.7);
   }

@@ -4,6 +4,7 @@ var flame=CPUParticles3D.new()
 var timer=0.
 var exploded=false
 var ignition=false
+var dirty=false
 func setup():
 	position=Vector3(0,1.02,-1.7)
 	for fx in [smoke,flame]:
@@ -39,6 +40,7 @@ func setup():
 		fx.cast_shadow=0
 		add_child(fx)
 func tick(dt,damage,nearby):
+	dirty=damage>=.7
 	if damage<.7:
 		timer=0.
 		ignition=false

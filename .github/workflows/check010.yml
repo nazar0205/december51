@@ -1,7 +1,7 @@
-name: Android 010.9
+name: Android 011.0
 on:
   push:
-    branches: ['build-010*']
+    branches: ['build-011.0']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,21 +32,27 @@ jobs:
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: December51-010.9
+          name: December51-011.0
           if-no-files-found: error
           path: |
-            out/December51-010.9.apk
-            out/December51-010.9.apk.sha256
+            out/December51-011.0.apk
+            out/December51-011.0.apk.sha256
             out/*.log
   render:
     strategy:
       fail-fast: false
       matrix:
         renderer: [gl_compatibility, mobile]
+        version: [current, original]
+        exclude:
+          - renderer: gl_compatibility
+            version: original
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.version == 'original' && '60a3a89257de074d2bb15f6e7558d34dfa443879' || github.sha }}
       - run: |
           set -eo pipefail
           if ! command -v xvfb-run || ! command -v xauth || ! ls /usr/share/vulkan/icd.d/lvp*; then
@@ -74,57 +80,10 @@ jobs:
             if [ "$renderer" = mobile ]; then grep -q 'Vulkan' "out/$renderer.log"; fi
             mkdir -p "out/$renderer"
             mv out/Dusk*.png "out/$renderer/"
-      - name: Compare original and optimized streets
-        if: matrix.renderer == 'mobile'
-        run: |
-          set -eo pipefail
-          for rev in 4899a22920b0e34a55743bfee302e256232ba88d; do
-            git fetch --depth=1 origin "$rev"
-            git worktree add --detach "/tmp/$rev" "$rev"
-            cp tests/rooms103.gd "/tmp/$rev/tests/"
-            (cd "/tmp/$rev" && mkdir -p out && godot --headless --editor --import && godot --headless -s tests/bake107.gd && timeout 300 xvfb-run -a godot --render-thread safe --disable-vsync --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method mobile -s tests/rooms103.gd) 2>&1 | tee "out/$rev.log"
-            mkdir "out/$rev"
-            cp "/tmp/$rev"/out/*.png "out/$rev/"
-          done
-      - name: Record winter streets
-        if: matrix.renderer == 'gl_compatibility'
-        run: |
-          set -eo pipefail
-          if ! command -v ffmpeg; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          timeout 590 xvfb-run -a godot --render-thread safe --disable-vsync --fixed-fps 15 --resolution 960x540 --audio-driver Dummy --rendering-method gl_compatibility -s tests/tour108.gd 2>&1 | tee out/ride.log
-          grep -q '^SHOW COMPLETE' out/ride.log
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/ride.log; then exit 1; fi
-          test "$(find out -name 'road*.png' | wc -l)" -eq 210
-          ffmpeg -loglevel error -framerate 15 -i out/road%03d.png -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart out/Ashford-010.9.mp4
-          rm out/road*.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Scene010.9-${{ matrix.renderer }}
+          name: Scene011.0-${{ matrix.renderer }}-${{ matrix.version }}
           path: |
             out/**/*.png
-            out/*.mp4
             out/*.log
-  publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/build-010.9' && github.repository == 'nazar0205/december51'
-    needs: [build, render]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-      - name: Verify and publish tested ARM64 package and engine captures
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cd artifacts
-          (cd December51-010.9 && sha256sum -c December51-010.9.apk.sha256)
-          assets=(December51-010.9/December51-010.9.apk{,.sha256} Scene010.9-gl_compatibility/Ashford-010.9.mp4 Scene010.9-mobile/Street{0,1,2}.png Scene010.9-mobile/{Arthur,Sedan,Roof,Tree}.png)
-          for asset in "${assets[@]}"; do test -s "$asset"; done
-          tag="v0.0.10.9-${GITHUB_SHA:0:8}"
-          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "December ’51 · 010.9" --notes "ARM64, тестовая подпись. Перед удалением старой версии сохраните данные. Кадры Vulkan Mobile и видео Compatibility сняты в Godot на Linux. FPS на телефоне не измерялся."
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -D verify
-          for asset in "${assets[@]}"; do cmp "$asset" "verify/${asset##*/}"; done

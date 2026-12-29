@@ -9,6 +9,12 @@ const BULBS=["ffc379","ff654c","fff0ac"]
 const SHOPS=["БАНК ЭШФОРДА","КВАРТИРЫ","АВТОСЕРВИС","РИАЛЬТО","КАФЕ","АПТЕКА","БЛЮЗ","АТЕЛЬЕ","ПЕКАРНЯ","РЕСТОРАН"]
 var district=preload("res://districts.gd").new()
 var batches={}
+# Keep a single tile over the avenue instead of cutting each crossing in four.
+# Thin static groups use a wider cell. Dense details retain fine bounds.
+func tile(p:Vector3,width:float)->Vector2i:
+	return Vector2i(floori(p.x/width+.5),floori(p.z/width+.5))
+
+var collision_shapes:Dictionary[Vector3,BoxShape3D]={}
 var materials={}
 var rng=RandomNumberGenerator.new()
 var trees=[]
@@ -93,8 +99,11 @@ func solid_box(p,s,layer=1):
 	var body=StaticBody3D.new()
 	body.collision_layer=layer
 	var col=CollisionShape3D.new()
-	col.shape=BoxShape3D.new()
-	col.shape.size=s
+	if not collision_shapes.has(s):
+		var box=BoxShape3D.new()
+		box.size=s
+		collision_shapes[s]=box
+	col.shape=collision_shapes[s]
 	body.add_child(col)
 	add_child(body)
 	body.position=p
@@ -119,7 +128,9 @@ func block(p,s,color,solid=false,shape="box",rot=Basis.IDENTITY):
 		shape="pane"
 	if shape=="round" and s.x<.095:shape="wire"
 	var large=s.length()>80
-	var key=family+shape+str(Vector2i(floor(p.x/52),floor(p.z/52)))+str(detail)+str(large)
+	var width:=52. if detail or family in ["paint","masonry",WOOD,IRON,"lit_glass"] else 76.
+	var sector:=Vector2i.ZERO if large else tile(p,width)
+	var key=family+shape+str(sector)+str(detail)+str(large)
 	if not batches.has(key):
 		# Geometry and material are immutable after construction. Keep separate
 		# instance buffers and bounds for culling and destructible objects.
@@ -169,7 +180,21 @@ func rod(a,b,r,c):
 	var x=y.cross(Vector3.FORWARD if abs(y.z)<.95 else Vector3.RIGHT).normalized()
 	block((a+b)*.5,Vector3(r,a.distance_to(b),r),c,false,"round",Basis(x,y,x.cross(y)))
 
+# Cluster LOD: keep the original decagon and switch the index buffer
+# only when the projected error fits the current viewport LOD budget.
+func distant_round(src:CylinderMesh)->Mesh:
+	var a:=src.get_mesh_arrays()
+	if src.radial_segments!=10 or src.rings!=0 or a[Mesh.ARRAY_VERTEX].size()!=46:return src
+	var indices:=PackedInt32Array()
+	for i in range(0,10,2):
+		indices.append_array(PackedInt32Array([i,i+2,i+11,i+2,i+13,i+11,22,i+25,i+23,34,i+35,i+37]))
+	var result:=ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[],{.0955:indices})
+	result.surface_set_material(0,src.material)
+	return result
+
 func flush():
+	var simplified:Dictionary[Mesh,Mesh]={}
 	for group in batches.values():
 		var inst=MultiMeshInstance3D.new()
 		var m=MultiMesh.new()
@@ -215,12 +240,17 @@ func flush():
 		if m.mesh is ArrayMesh:tree_groups.append(inst)
 		if group[2]==40 or (m.mesh is PrimitiveMesh and (not group[3] or not m.mesh is BoxMesh)):
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m.mesh is CylinderMesh and m.mesh.radial_segments==10:
+			var source:Mesh=m.mesh
+			if not simplified.has(source):simplified[source]=distant_round(source)
+			m.mesh=simplified[source]
 		add_child(inst)
 	batches.clear()
 	batch_meshes.clear()
+	collision_shapes.clear()
 
 func fir(p,h,type=0):
-	var key="tree%d"%type+str(Vector2i(floor(p.x/52),floor(p.z/52)))
+	var key="tree%d"%type+str(tile(p,52.))
 	if not batches.has(key):batches[key]=[trees[type],[],105]
 	var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*h)
 	batches[key][1].append([Transform3D(basis,p),Color.WHITE])
@@ -719,7 +749,7 @@ func prop(p,i):
 	capturing=null
 
 func contact_patch(p,w,d):
-	var key="contact"+str(Vector2i(floor(p.x/52),floor(p.z/52)))
+	var key="contact"+str(tile(p,52.))
 	if not batches.has(key):
 		var plane=batch_meshes.get("contact")
 		if plane==null:

@@ -17,6 +17,11 @@ var fps=Label.new()
 var overlay=ColorRect.new()
 var cfg=ConfigFile.new()
 var path="user://foundation.cfg"
+var samples11:=0
+var misses11:=0
+var stamp11:=0
+var draw11:=0
+var slow11:=0
 var timing=preload("res://frame_stats.gd").new()
 var elapsed=0.0
 var count=0
@@ -118,7 +123,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     010.9"
+	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     011.0"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -202,6 +207,7 @@ func apply():
 	winter.sync_world(self,0.)
 	pad.queue_redraw()
 	fps.visible=not pad.clean
+	reset_stats()
 	hud.visible=setting("Метрики")==1 and not pad.clean
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),hud.visible)
 	for key in options:
@@ -243,6 +249,7 @@ func toggle_run():
 	run.set_pressed_no_signal(pad.running)
 
 func pause_game():
+	Engine.max_fps=30
 	fight.cancel_input()
 	life.tap=-1
 	driving.reset()
@@ -252,8 +259,17 @@ func pause_game():
 	overlay.show()
 	get_tree().paused=true
 
-func resume():
+func reset_stats():
+	samples11=0
+	misses11=0
+	stamp11=0
+	draw11=0
+	slow11=0
 	timing.reset()
+
+func resume():
+	Engine.max_fps=60
+	reset_stats()
 	elapsed=0.
 	count=0
 	play.text="Продолжить"
@@ -285,7 +301,15 @@ func _process(dt):
 	if get_tree().paused:return
 	if not fps.is_visible_in_tree():return
 	if fps.text=="— FPS" and Engine.get_frames_per_second()>0:fps.text="%d FPS"%Engine.get_frames_per_second()
-	if hud.visible:timing.sample(Time.get_ticks_usec())
+	if hud.visible:
+		var now:=Time.get_ticks_usec()
+		timing.sample(now)
+		if stamp11:
+			samples11+=1
+			if now-stamp11>16667:misses11+=1
+			if now-stamp11>33333:slow11+=1
+			draw11+=int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		stamp11=now
 	elapsed+=dt
 	count+=1
 	if elapsed<.5: return
@@ -300,3 +324,5 @@ func _process(dt):
 	hud.text="%d%%   %.1f ms   P95 %s   CPU process %.2f ms   GPU %s\nStatic %.1f MiB   Objects %d   Draw %d"%[roundi(get_viewport().scaling_3d_scale*100),frame_ms,percentile,Performance.get_monitor(Performance.TIME_PROCESS)*1000,gpu_label,OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
 
 	hud.text+="\n%s   △ %d"%[winter.calendar.label(),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
+	if samples11>0:
+		hud.text+="  ·  Ø Draw %.0f  >16.67 %.1f%%  >33.33 %.1f%%  n=%d"%[float(draw11)/samples11,100.*misses11/samples11,100.*slow11/samples11,samples11]

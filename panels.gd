@@ -96,6 +96,7 @@ func wells():
 			lining(well,Vector3(-.14,.095,0),Vector3(.54,.117,.34),"643d29")
 		# Interior trim follows the same hinge as the painted skin.
 		var inset=lining(panels[i],Vector3(0,.963,z),Vector3(1.01,.026,length*.93),"263d37")
+		inset.hide()
 		inset.rotation.x=-.105 if i==0 else .13
 		for side in [-1,1]:
 			lining(inset,Vector3(.32*side,-.026,0),Vector3(.039,.038,length*.81),"374644")
@@ -202,6 +203,8 @@ func reset():
 			wells_list[i].hide()
 			panels[i].get_child(0).hide()
 
+var last_wipe:=-1.
+var last_clear:=false
 func tick(dt,flakes):
 	var speed=car.velocity.length()
 	var pull=0.
@@ -216,6 +219,7 @@ func tick(dt,flakes):
 		var panel=panels[i]
 		if i<2:
 			var angle=(1.03 if i==0 else -1.18) if opened[i] else 0.
+			if panel.rotation.x==angle and wells_list[i].visible==bool(missing & (1<<i)) and angle==0.:continue
 			panel.rotation.x=move_toward(panel.rotation.x,angle,dt*1.95)
 			panel.position=hinges[i]-panel.basis*hinges[i]
 			wells_list[i].visible=absf(panel.rotation.x)>.01 or bool(missing & (1<<i))
@@ -226,13 +230,18 @@ func tick(dt,flakes):
 	var wiping=car.occupied and (wipe_mode==1 or (wipe_mode==0 and flakes>.18)) and not (car.glazing and car.glazing.holes & 1)
 	if wiping:wipe=fposmod(wipe+dt*4.6,TAU)
 	else:wipe=0.
-	for i in 2:
-		var blade=blades[i]
-		blade.visible=not car.glazing or not (car.glazing.holes & 1)
+	var clear:bool=not car.glazing or not (car.glazing.holes & 1)
+	if wipe!=last_wipe or clear!=last_clear:
+		last_wipe=wipe
+		last_clear=clear
 		var angle=.09+.84*(1.-cos(wipe))
 		var axis=Vector3(-cos(angle),.66*sin(angle),.75*sin(angle)).normalized()
-		blade.position=Vector3(.02 if i==0 else .63,1.09,-1.012)+axis*.24
-		blade.basis=Basis.looking_at(axis)
+		var orientation=Basis.looking_at(axis)
+		for i in 2:
+			var blade=blades[i]
+			blade.visible=clear
+			blade.position=Vector3(.02 if i==0 else .63,1.09,-1.012)+axis*.24
+			blade.basis=orientation
 	timer+=dt
 	if timer<.16:return
 	grime=minf(1.,grime+speed*timer*.0022)

@@ -17,6 +17,14 @@ var fabrics=[]
 var lamp_mask=Image.create(192,192,false,Image.FORMAT_R8)
 var mask
 var road_cars=[]
+const AUTOS=[&"auto0",&"auto1",&"auto2"]
+const HUES=[&"hue0",&"hue1",&"hue2"]
+var mirrors=[Vector4.INF,Vector4.INF,Vector4.INF]
+var paints=[null,null,null]
+func mirror(i:int,value:Vector4):
+	if mirrors[i]!=value:
+		mirrors[i]=value
+		road.set_shader_parameter(AUTOS[i],value)
 var weathering=0.
 var lantern=ShaderMaterial.new()
 var headlight=ShaderMaterial.new()
@@ -169,7 +177,7 @@ func reflections(at,tier):
 			if current.size()>3:current.pop_back()
 	road_cars=current
 	for i in 3:
-		if i>=current.size():road.set_shader_parameter("auto"+str(i),Vector4.ZERO)
+		if i>=current.size():mirror(i,Vector4.ZERO)
 
 func _physics_process(dt):
 	clock+=dt
@@ -204,11 +212,14 @@ func _physics_process(dt):
 		for i in road_cars.size():
 			var state=road_cars[i][1]
 			if not is_instance_valid(state.node) or not state.node.is_visible_in_tree():
-				road.set_shader_parameter("auto"+str(i),Vector4.ZERO)
+				mirror(i,Vector4.ZERO)
 				continue
 			var x=state.node.global_transform
-			road.set_shader_parameter("auto"+str(i),Vector4(x.origin.x,x.origin.z,x.basis.z.x,x.basis.z.z))
-			road.set_shader_parameter("hue"+str(i),state.coating.get_shader_parameter("paint"))
+			mirror(i,Vector4(x.origin.x,x.origin.z,x.basis.z.x,x.basis.z.z))
+			var color=state.coating.get_shader_parameter("paint")
+			if paints[i]==null or paints[i]!=color:
+				paints[i]=color
+				road.set_shader_parameter(HUES[i],color)
 	if fade>.45:
 		var step=fade*(.033+.14*c.weather.x)
 		fade=0.

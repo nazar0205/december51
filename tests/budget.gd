@@ -44,6 +44,25 @@ func run():
 		for normal in normals:y_sum+=normal.y
 		upright=upright and y_sum>normals.size()*.5
 	verify(banks==8 and upright,"eight plough banks face upwards")
+	var shapes={}
+	var boxes=0
+	for col in scene.street.find_children("*","CollisionShape3D",true,false):
+		if col.shape is BoxShape3D:
+			boxes+=1
+			shapes[col.shape.get_rid()]=true
+	verify(boxes-shapes.size()>100,"static collisions share shape resources")
+	var lod=0
+	for node in scene.street.find_children("*","MultiMeshInstance3D",true,false):
+		var mesh=node.multimesh.mesh
+		if mesh is ArrayMesh and mesh.surface_get_array_len(0)==46:lod+=1
+	verify(lod>0,"round cluster meshes available")
+	var q=scene.quarters
+	verify(q.across_x.size()+q.across_z.size()==q.vans.size() and q.across_x.all(func(v):return v.dir.x==0.) and q.across_z.all(func(v):return v.dir.z==0.),"district transverse indices")
+	scene.pause_game()
+	verify(Engine.max_fps==30,"pause frame cap")
+	scene.resume()
+	verify(Engine.max_fps==60 and scene.samples11==0,"restore play budget")
+	scene.pause_game()
 	var stats=preload("res://frame_stats.gd").new()
 	var stamp=1000000
 	stats.sample(stamp)

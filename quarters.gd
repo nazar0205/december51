@@ -21,6 +21,8 @@ class DistrictCar:
 	var alert:=0.
 
 var vans:Array[DistrictCar]=[]
+var across_x:Array[DistrictCar]=[]
+var across_z:Array[DistrictCar]=[]
 var spawn_query:=PhysicsShapeQueryParameters3D.new()
 var town
 var clock
@@ -118,6 +120,8 @@ func setup(scene):
 			van.state=state
 			van.base=base
 			van.dir=dir
+			if dir.x==0.:across_x.append(van)
+			else:across_z.append(van)
 			van.s=start
 			vans.append(van)
 
@@ -248,9 +252,8 @@ func roll(v:DistrictCar,dt:float):
 				if approach> -5. and approach<16.:
 					limit=minf(limit,-6.8-v.s)
 		var heading:Vector3=v.dir
-		for other in vans:
+		for other in (across_x if heading.x!=0. else across_z):
 			var direction:Vector3=other.dir
-			if direction.dot(heading)!=0.:continue
 			var other_body:Node3D=other.body
 			var gap:=other_body.position-pos
 			var ahead:=gap.dot(heading)
@@ -294,6 +297,7 @@ func _physics_process(dt):
 
 func check_engines(group:Array,dt:float,observer:Vector3):
 	for state in group:
+		if not state.engine_fx or (state.wear<.7 and not state.engine_fx.dirty):continue
 		if state.engine_fx and state.engine_fx.tick(dt,state.wear,state.node.is_visible_in_tree() and state.node.global_position.distance_squared_to(observer)<900.):
 			state.coating.set_shader_parameter("paint",Color("292725"))
 			get_parent().fight.panic(state.node.global_position,14.,"fire")
@@ -533,8 +537,8 @@ func incidents(dt):
 	if cooldown99>0.:return
 	for a in vans:
 		if not a.body.visible or a.speed<2.5:continue
-		for b in vans:
-			if not b.body.visible or b.dir.dot(a.dir)!=0.:continue
+		for b in (across_x if a.dir.x!=0. else across_z):
+			if not b.body.visible:continue
 			var gap:=b.body.position-a.body.position
 			if absf(gap.x)>3.31 or absf(gap.z)>3.31:continue
 			if gap.dot(a.dir*a.speed-b.dir*b.speed)<=0.:continue

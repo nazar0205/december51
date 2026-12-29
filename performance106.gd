@@ -9,6 +9,7 @@ static func align(sk,id,child,to):
 	sk.set_bone_pose_rotation(id,(parent.inverse()*Basis(rot)*root.basis).orthonormalized().get_rotation_quaternion())
 
 static func solve(r,side,world,weight,leg=false):
+	if weight<=0.:return
 	var sk=r.sk
 	var i=r.bones[("Thigh" if leg else "Arm")+side]
 	var j=r.bones[("Shin" if leg else "Elbow")+side]

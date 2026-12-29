@@ -50,6 +50,7 @@ class Walker:
 	var next_stop=10.
 	var visit_at=null
 	var route:=-1
+	var deferred_time:=0.
 	var leisure_until=0.
 	var leisure_next=0.
 	var leisure_kind=0
@@ -530,7 +531,7 @@ func walk(w:Walker,dt:float):
 		w.visual.reading(false)
 		recover(w,dt)
 		return
-	var dist=w.visual.position.distance_to(player.position)
+	var dist:=w.visual.position.distance_to(player.position)
 	w.cooldown=maxf(0.,w.cooldown-dt)
 	w.fear=maxf(0.,w.fear-dt)
 	if w.memory_until>time and w.visual.position.distance_squared_to(player.position)<12. and not w.in_road:
@@ -834,7 +835,16 @@ func _physics_process(dt):
 		if w.route>=0 and w.hp>0 and w.in_road and minf(absf(w.visual.position.x),absf(w.visual.position.z))<5.4:
 			traffic.pedestrians.append(w.visual.position+w.axis*w.stride*.4)
 	traffic.drive(dt)
-	for w in walkers:walk(w,dt)
+	# Never decimate a crossing, a collision response, or a nearby actor.
+	var viewer:=player.position
+	for w in walkers:
+		var far:=w.visual.position.distance_squared_to(viewer)>(radius+5.)*(radius+5.)
+		if far and absf(w.s)>13. and not w.in_road and not w.engaged and w.hp==100 and w.recovery<=0. and w.fear<=0. and w.partner<0 and w.drift.length_squared()<.0001 and not w.yield_car:
+			if (frame+w.index)%3!=0 and w.deferred_time+dt<.048:
+				w.deferred_time+=dt
+				continue
+		walk(w,dt+w.deferred_time)
+		w.deferred_time=0.
 	contacts()
 	for w in walkers:
 		if w.partner>w.index and time-w.hello<1.6:handshake(w,walkers[w.partner],time-w.hello)

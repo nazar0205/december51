@@ -71,6 +71,17 @@ func run():
 	s.winter.calendar.lock_hour=17.36
 	s.winter.sync_world(s,5.)
 	cam.fov=65.
+	for detail in [
+		["Market",Vector3(-6.34,1.71,21.),Vector3(-8.66,1.56,16.3)],
+		["Station",Vector3(-12.,2.15,103.),Vector3(-20.,1.61,112.)],
+		["Arcade",Vector3(6.76,1.64,17.),Vector3(8.7,2.1,25.)]]:
+		p.position=detail[1]+Vector3(0,-1.62,1.4)
+		s.crowd.refresh()
+		cam.position=detail[1]
+		cam.fov=61.
+		cam.look_at(detail[2])
+		for j in 5:await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png("res://out/%s.png"%detail[0])!=OK:quit(1)
 	cam.environment=s.life.env
 	var kinds=["restaurant","garage","clothes","flat","bar","cafe"]
 	for i in kinds.size():

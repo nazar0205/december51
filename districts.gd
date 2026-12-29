@@ -65,6 +65,7 @@ func build(street):
 				skyline(addr+UP*(3.55+3.1*(int(spec[3])-1)),face,w,d,spec[0])
 				rear(addr,face,w,d,3.55+3.1*(int(spec[3])-1),spec[0])
 				frontage(addr,face,w,d,spec[0],title)
+				s.streets.lot(s,addr,face,w,d,3.55+3.1*(int(spec[3])-1),spec[0],id)
 			if not core:court(center,row,col)
 	# More depth around the original high street without moving its doors.
 	for side in [-1,1]:

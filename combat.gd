@@ -426,6 +426,7 @@ func cover():
 	refresh()
 
 func panic(pos,radius,kind="shot"):
+	if world:world.crowd.panic(pos,radius)
 	if world.quarters and kind!="crash":world.quarters.report(pos,kind,radius)
 	for w in city.walkers+city.extras:
 		if w.hp==0 or w.engaged or w.recovery>0. or w.visual.position.distance_squared_to(pos)>radius*radius:continue

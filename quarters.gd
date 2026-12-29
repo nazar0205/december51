@@ -56,6 +56,7 @@ func setup(scene):
 	for i in 6:trims.append(coachwork(i))
 	for slot in town.parking:
 		slot.model_type=(slot.plate-509)%6
+		if slot.model_type==0:slot.state.coating.set_shader_parameter("paint",Color("de9129"))
 		slot.custom_trim=fit(slot.state.node,slot.model_type,slot.state.coating)
 	for c in city.traffic.cars:fit(c.mesh,c.index%6,c.material)
 	for i in 3:

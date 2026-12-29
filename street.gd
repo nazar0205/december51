@@ -10,6 +10,7 @@ const SHOPS=["БАНК ЭШФОРДА","КВАРТИРЫ","АВТОСЕРВИС"
 const FRONT=10.5
 const PARK_X=4.02
 const DESIGN=preload("res://architecture121.gd")
+var streets=preload("res://streets122.gd").new()
 var district=preload("res://districts.gd").new()
 var batches={}
 # Keep a single tile over the avenue instead of cutting each crossing in four.
@@ -376,6 +377,9 @@ func _ready():
 	for z in [-35,-26,14,27,39]:
 		car(Vector3(PARK_X,0,17.4 if z==14 else z),false)
 		car(Vector3(-PARK_X,0,z-3),true)
+	streets.avenue(self)
+	streets.terminal()
+	streets.finish()
 	flush()
 
 func polished(shader):

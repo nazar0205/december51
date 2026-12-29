@@ -1,7 +1,7 @@
-name: Android 012.1
+name: Android 012.2
 on:
   push:
-    branches: ['build-012.1']
+    branches: ['build-012.2']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,11 +32,11 @@ jobs:
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: December51-012.1
+          name: December51-012.2
           if-no-files-found: error
           path: |
-            out/December51-012.1.apk
-            out/December51-012.1.apk.sha256
+            out/December51-012.2.apk
+            out/December51-012.2.apk.sha256
             out/*.log
   render:
     strategy:
@@ -52,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.version == 'original' && 'e1361de62a65e5631f95320a936913d8b91a2b97' || github.sha }}
+          ref: ${{ matrix.version == 'original' && '46fb3bc67d7e0526567c9e2d3cc915448a4d78cc' || github.sha }}
       - run: |
           set -eo pipefail
           if ! command -v xvfb-run || ! command -v xauth || ! ls /usr/share/vulkan/icd.d/lvp*; then
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Scene012.1-${{ matrix.renderer }}-${{ matrix.version }}
+          name: Scene012.2-${{ matrix.renderer }}-${{ matrix.version }}
           path: |
             out/**/*.png
             out/*.log

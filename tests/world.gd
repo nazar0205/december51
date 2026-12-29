@@ -36,6 +36,9 @@ func run():
 			if abs(z)<8:continue
 			var start=Vector3(side*6.49,1,z)
 			if space.intersect_ray(PhysicsRayQueryParameters3D.create(start,start+Vector3.RIGHT*side*5)).is_empty():entrances=false
+	var street_set=street.streets
+	verify(street_set.printed.size()==100 and street_set.orders==70,"60 ads and 40 shop plates in use")
+	verify(street_set.cast_list.size()>30 and street_set.stops.size()==1,"local street scenes and station stop")
 	var roads=preload("res://chassis.gd")
 	verify(is_equal_approx(roads.WIDTH_X[2],10.) and is_equal_approx(roads.WIDTH_Z[2],10.),"both central carriageways 10m")
 	verify(street.doors.size()==16 and street.doors.all(func(d):return is_equal_approx(absf(d.center.x),10.99)),"paired setbacks, 21 m facade separation")

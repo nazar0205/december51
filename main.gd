@@ -1,4 +1,5 @@
 extends Node3D
+var crowd=preload("res://crowd122.gd").new()
 var district_fx=preload("res://streetlife.gd").new()
 var events=preload("res://events98.gd").new()
 var fight=preload('res://combat.gd').new()
@@ -123,7 +124,7 @@ func _ready():
 	title.modulate=Color("ffdfaa")
 	menu.add_child(title)
 	var sub=Label.new()
-	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     012.1"
+	sub.text="ЭШФОРД     /     ЖИВОЙ ГОРОД     •     012.2"
 	sub.add_theme_font_size_override("font_size",20)
 	menu.add_child(sub)
 	play=button(menu,"Начать прогулку",resume)
@@ -147,6 +148,8 @@ func _ready():
 	activities.setup(self)
 	add_child(district_fx)
 	district_fx.setup(self)
+	add_child(crowd)
+	crowd.setup(self)
 	pause_game()
 
 func cycle(key):
@@ -170,6 +173,7 @@ func apply():
 	get_viewport().scaling_3d_scale=[.7,.9,1.0,1.0][scale_mode]
 	var quality=setting("Качество")
 	street.quality(quality)
+	crowd.max_people=[3,5,8,10][quality]
 	city.quality(quality)
 	winter.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality==3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	winter.sun.directional_shadow_max_distance=[12,15,18,23][quality]

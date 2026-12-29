@@ -44,6 +44,9 @@ static func build(st,k,q):
 	q.piece(st,Vector3(0,.819,-2.425),Vector3(1.02,.024,.044),1)
 	match k:
 		0:
+			q.piece(st,Vector3(0,1.687,.05),Vector3(.51,.19,.23),4)
+			for j in 7:
+				for side in [-1,1]:q.piece(st,Vector3((j-3)*.07,1.645+.076*(j%2),side*.118+.05),Vector3(.069,.074,.009),3)
 			loft(st,[[-.53,.61,1.46,1.52,0.],[-.32,.68,1.49,1.599,0.],[.82,.67,1.48,1.58,0.],[1.12,.62,1.414,1.49,0.]],4)
 			for s in [-1,1]:
 				q.piece(st,Vector3(.944*s,.49,.0),Vector3(.084,.06,2.1),1)

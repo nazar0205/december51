@@ -35,7 +35,7 @@ func run():
 	var banks=0
 	var upright=true
 	for n in scene.street.find_children("*","MeshInstance3D",true,false):
-		if not n.mesh is ArrayMesh or n.mesh==scene.street.sedan:continue
+		if n.is_in_group("print122") or not n.mesh is ArrayMesh or n.mesh==scene.street.sedan:continue
 		# Parked coachwork shares the street subtree with the eight snow banks.
 		if n.mesh in scene.quarters.trims and n.get_parent() is MeshInstance3D and n.get_parent().mesh==scene.street.sedan:continue
 		banks+=1
@@ -56,6 +56,15 @@ func run():
 		var mesh=node.multimesh.mesh
 		if mesh is ArrayMesh and mesh.surface_get_array_len(0)==46:lod+=1
 	verify(lod>0,"round cluster meshes available")
+	scene.player.position=Vector3(-7.,0.,14.)
+	scene.crowd.refresh()
+	var first=scene.crowd.hot.keys()
+	verify(first.size()>=4 and first.size()<=10,"bounded avenue cast")
+	scene.fight.panic(scene.player.position,30.)
+	verify(scene.crowd.scared.size()==first.size(),"street performers react to shots")
+	scene.player.position=Vector3(-17.,0.,111.)
+	scene.crowd.refresh()
+	verify(scene.crowd.hot.size()>=4 and first.all(func(i):return not scene.crowd.hot.has(i)),"station reuses distant cast slots")
 	var q=scene.quarters
 	verify(q.across_x.size()+q.across_z.size()==q.vans.size() and q.across_x.all(func(v):return v.dir.x==0.) and q.across_z.all(func(v):return v.dir.z==0.),"district transverse indices")
 	scene.pause_game()

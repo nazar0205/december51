@@ -41,7 +41,7 @@ func run():
 					var hit=space.intersect_ray(ray)
 					if not hit:break
 					var c=hit.collider.position
-					var parked=absf(absf(c.x)-3.58)<.01 and c.y>.59 and c.y<.63 and absf(c.z)<41.
+					var parked=absf(absf(c.x)-4.02)<.01 and c.y>.59 and c.y<.63 and absf(c.z)<41.
 					var tree=absf(c.x)<.01 and absf(c.z+13.)<.01
 					if (tree or parked) and axis==0. and dir==Vector3.BACK:
 						expected+=1

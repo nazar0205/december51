@@ -53,6 +53,23 @@ func run():
 		if root.get_texture().get_image().save_png("res://out/%s.png"%shot[0])!=OK:
 			quit(1)
 			return
+	# Street-level night pass, facing the projecting restaurant sign.
+	p.position=Vector3(-7.52,.012,21.8)
+	p.model.rotation.y=0.
+	s.winter.calendar.lock_hour=19.45
+	s.winter.sync_world(s,5.)
+	for frame in 6:await physics_frame
+	cam.fov=50.
+	cam.position=Vector3(-7.14,1.68,25.17)
+	cam.look_at(Vector3(-6.31,2.1,14.))
+	for frame in 5:await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png("res://out/Avenue.png")!=OK:quit(1)
+	cam.position=Vector3(-1.32,4.36,20.)
+	cam.look_at(Vector3(-10.5,6.42,12.))
+	for frame in 3:await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png("res://out/Frontage.png")!=OK:quit(1)
+	s.winter.calendar.lock_hour=17.36
+	s.winter.sync_world(s,5.)
 	cam.fov=65.
 	cam.environment=s.life.env
 	var kinds=["restaurant","garage","clothes","flat","bar","cafe"]

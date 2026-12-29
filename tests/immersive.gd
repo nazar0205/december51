@@ -45,7 +45,7 @@ func run():
 		if n>1 or (j.walking and n>0):conflicts+=1
 	print("OUTAGE crossings=",t.passages-before," simultaneous=",entries," conflicts=",conflicts)
 	check(t.passages-before>=6 and conflicts==0 and crossing,"traffic and pedestrians clear under all-way stop")
-	p.position=Vector3(7.21,0.,32.)
+	p.position=Vector3(9.21,0.,32.)
 	fx.search()
 	s.life.use("entry")
 	for i in 35:await physics_frame

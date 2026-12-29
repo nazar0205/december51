@@ -58,7 +58,7 @@ func run():
 				min_tree=minf(min_tree,c.body.position.distance_to(Vector3(0,0,-13)))
 				for z in [-35,-26,14,27,39]:
 					var dz=absf(c.body.position.z-(z if c.dir.z<0 else z-3))
-					if dz<4.96:min_park=minf(min_park,3.58-absf(c.body.position.x))
+					if dz<4.96:min_park=minf(min_park,4.02-absf(c.body.position.x))
 			if c.stop_light:seen_brake=true
 			if c.audible:seen_motor=true
 		for w in city.walkers:

@@ -7,6 +7,9 @@ const BRICK=["854f41","70463e","916052","67504a","826958"]
 const GLASS=["eabe83","ffce8c","ba8053","394151","263345"]
 const BULBS=["ffc379","ff654c","fff0ac"]
 const SHOPS=["БАНК ЭШФОРДА","КВАРТИРЫ","АВТОСЕРВИС","РИАЛЬТО","КАФЕ","АПТЕКА","БЛЮЗ","АТЕЛЬЕ","ПЕКАРНЯ","РЕСТОРАН"]
+const FRONT=10.5
+const PARK_X=4.02
+const DESIGN=preload("res://architecture121.gd")
 var district=preload("res://districts.gd").new()
 var batches={}
 # Keep a single tile over the avenue instead of cutting each crossing in four.
@@ -321,8 +324,8 @@ func _ready():
 			var z=j*9-40
 			if abs(z)<8:continue
 			front(side,z,j)
-			if j%2==0:fir(Vector3(side*5.23,0,z-.28),rng.randf_range(3.9,5.4),2 if j%4 else 0)
-			lamp(Vector3(side*4.98,0,z+3))
+			if j%2==0:fir(Vector3(side*5.26,0,z-.28),rng.randf_range(3.9,5.4),2 if j%4 else 0)
+			lamp(Vector3(side*5.42,0,z+3))
 			prop(Vector3(side*5.39,0,z-2.1),(j+side+1)%8)
 	for z in [-38,-20,-2,16,34]:
 		for i in 61:
@@ -359,20 +362,20 @@ func _ready():
 				add_child(preload("res://banks.gd").make(side,section,along_x,surface(SNOW)))
 	for sign_x in [-1,1]:
 		for sign_z in [-1,1]:
-			solid_box(Vector3(4.58*sign_x,.038,24.*sign_z),Vector3(.21,.14,37.),32)
-			solid_box(Vector3(24.*sign_x,.041,4.62*sign_z),Vector3(37.,.16,.28),32)
+			solid_box(Vector3(5.08*sign_x,.038,24.*sign_z),Vector3(.21,.14,37.),32)
+			solid_box(Vector3(24.*sign_x,.041,5.12*sign_z),Vector3(37.,.16,.28),32)
 	for i in range(-14,15):
 		var z=i*3
 		if abs(z)<6:continue
 		for side in [-1,1]:
-			block(Vector3(side*4.58,.038,z),Vector3(.21,.14,2.98),"858896")
+			block(Vector3(side*5.08,.038,z),Vector3(.21,.14,2.98),"858896")
 			if i%6==0:
 				var pos=Vector3(side*2.99,.013,z)
 				block(pos,Vector3(.78,.009,.78),IRON,false,"round")
 				for k in 6:block(pos+Vector3(.085*k-.21,.006,0),Vector3(.035,.007,.43),"858896")
 	for z in [-35,-26,14,27,39]:
-		car(Vector3(3.58,0,17.4 if z==14 else z),false)
-		car(Vector3(-3.58,0,z-3),true)
+		car(Vector3(PARK_X,0,17.4 if z==14 else z),false)
+		car(Vector3(-PARK_X,0,z-3),true)
 	flush()
 
 func polished(shader):
@@ -448,31 +451,32 @@ func label(p,side,title,size):
 func front(side,z,j):
 	var index=(j+(3 if side<0 else 0))%10
 	storefront="центр %d %d"%[side,j]
-	if index in [1,2,4,6,7,9] and not (side==1 and j==6):venues.append({"kind":{1:"flat",2:"garage",9:"restaurant",4:"cafe",6:"bar",7:"clothes"}[index],"at":Vector3(side*8.15,0,z)})
+	if index in [1,2,4,6,7,9] and not (side==1 and j==6):venues.append({"kind":{1:"flat",2:"garage",9:"restaurant",4:"cafe",6:"bar",7:"clothes"}[index],"at":Vector3(side*(FRONT-.35),0,z)})
 	var cinema=index==3
 	var bank=index==0
-	var h=[10,16,13,10,7,10,13,10,7,13][index]
+	var h=DESIGN.height(side,j)
 	var wall=STONE if bank else BRICK[(index+2*side+5)%5]
 	var trim=[STONE,"c4af97","948271"][index%3]
 	var paint=["1e3c36","63272b","283748","77412b"][index%4]
 	var out=Vector3(-side,0,0)
-	var base=Vector3(side*8.5,0,z)
+	var base=Vector3(side*FRONT,0,z)
 	facade(base,side,h,index,trim,paint)
 	roofline(base,out,h,index,trim,paint)
+	DESIGN.frontage(self,base,out,h,index,j,paint,trim)
 	contact_patch(base+Vector3.UP*.003,2.5,10)
 	var up=Vector3.UP
 	var along=Vector3.BACK
-	occlude(base-out*5.15+up*h*.5,Vector3(7.7,h,8.96))
+	occlude(base-out*4.15+up*h*.5,Vector3(5.7,h,8.96))
 	# A recessed shop behind a freestanding row of piers.
-	block(base-out*5.15+up*2,Vector3(7.7,4,8.96),WOOD,true)
-	block(base-out*4.5+up*(h+4)*.5,Vector3(9,h-4,8.96),wall,true)
+	block(base-out*4.15+up*2,Vector3(5.7,4,8.96),WOOD,true)
+	block(base-out*3.5+up*(h+4)*.5,Vector3(7,h-4,8.96),wall,true)
 	stacks.append(base-out*5+up*(h+1.4)+along*3)
 	detail=true
 	for i in 17:
 		var length=.12+.34*absf(sin(i*12.61+z))
 		block(base+up*(h-.5*length)+out*.245+along*(i-8)*.49,Vector3(.061,length,.061),"bdd3e1",false,"cap",Basis(Vector3.RIGHT,PI))
 	detail=false
-	block(base-out*4.5+up*(h+.08),Vector3(9.38,.22,9),SNOW)
+	block(base-out*3.5+up*(h+.08),Vector3(7.38,.22,9),SNOW)
 	for k in [-1,1]:
 		var edge=base+along*k*4.22
 		block(edge-out*.54+up*2,Vector3(1.47,4,.5),trim,true)
@@ -480,13 +484,13 @@ func front(side,z,j):
 		block(base-out*5+up*(h+.57)+along*k*3,Vector3(.91,1.31,.78),wall)
 		block(base-out*5+up*(h+1.27)+along*k*3,Vector3(1.04,.16,.94),IRON)
 		if (z==-13 and k==1) or (z==14 and k==-1) or (z==-40 and k==-1) or (z==41 and k==1):
-			var flank=base-out*4.5+along*k*4.5
+			var flank=base-out*3.5+along*k*4.5
 			for floor_y in [0.26,4,h]:
-				block(flank+up*floor_y,Vector3(9,.24,.46),trim)
+				block(flank+up*floor_y,Vector3(7,.24,.46),trim)
 			for level in range(0,h-1,3):
-				for bay in [-3,0,3]:
+				for bay in [-2.27,0,2.27]:
 					side_window(flank+out*bay+up*(level+2.01),k)
-			for bay in [-4.18,-1.53,1.53,4.18]:
+			for bay in [-3.29,-1.14,1.14,3.29]:
 				block(flank+out*bay+up*h*.5,Vector3(.32,h,.31),trim)
 	# Recessed entrance surround, transom and stone plinths.
 	for k in [-1,1]:
@@ -505,10 +509,11 @@ func front(side,z,j):
 		block(base+up*y,Vector3(.65,.24,9),trim)
 		block(base+up*(y+.15),Vector3(.73,.09,9),SNOW)
 	for y in range(5,h,3):
-		var bays=3 if index%3==0 else 4
+		var bays=DESIGN.bays(side,j)
 		for i in bays:
 			var center=base+up*(y+.65)+along*((i+.5)/bays-.5)*8.18
-			var w=1.54 if bays==3 else 1.24
+			DESIGN.sash(self,center,out,index,i,bays,y,h,trim,paint)
+			var w=1.94 if bays==2 else (1.54 if bays==3 else 1.24)
 			block(center,Vector3(.19,2.13,w+.22),trim)
 			block(center+out*.145,Vector3(w,1.92,1.),GLASS[rng.randi()%5],false,"pane",Basis(up,-side*PI/2))
 			detail=true
@@ -558,6 +563,7 @@ func front(side,z,j):
 		block(door+up*1.19+out*.08-along*k*.23,Vector3(.07,.36,.044),"cb9e60")
 		capturing=null
 		var shop=base+along*k*2.45
+		DESIGN.display(self,shop,out,index,k,paint)
 		detail=true
 		block(shop+up*1.72+out*.019,Vector3(3.01,2.29,1),"window_pane",false,"pane",Basis(up,-side*PI/2))
 		detail=false
@@ -809,7 +815,7 @@ func cross_street():
 			# The road shader paints the worn crossing and stop lines.
 			for j in 17:
 				var x=side*(8+j*2.35)
-				block(Vector3(x,.041,k*4.62),Vector3(2.33,.16,.28),"858896")
+				block(Vector3(x,.041,k*5.12),Vector3(2.33,.16,.28),"858896")
 
 
 func newsstand(p,side):
@@ -1075,7 +1081,7 @@ func facade(base,side,h,index,trim,paint):
 			rod(p,p+up,.041,IRON)
 		detail=false
 	if index in [1,3,5,6]:
-		var word={1:"ОТЕЛЬ",3:"РИАЛЬТО",5:"АПТЕКА",6:"ДЖАЗ"}[index]
+		var word={1:"СОСНЫ",3:"РИАЛЬТО",5:"АПТЕКА",6:"ДЖАЗ"}[index]
 		var mount=base+out*1.24+along*(-3.27 if index in [1,5] else -3.27*side)+up*6.66
 		var length=word.length()*.68+.51
 		for k in [-1,1]:

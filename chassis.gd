@@ -50,8 +50,8 @@ var reverse_delay=0.
 
 var road_cells={}
 const SPINES=[-106.,-52.,0.,52.,106.]
-const WIDTH_X=[10.4,8.1,9.,10.7,7.6]
-const WIDTH_Z=[8.2,10.6,9.,8.,9.9]
+const WIDTH_X=[10.4,8.1,10.,10.7,7.6]
+const WIDTH_Z=[8.2,10.6,10.,8.,9.9]
 
 # Hash short service lanes by 16 m cell. Suspension evaluates four wheels
 # and the chassis each tick, so never scan every parcel in grip().

@@ -22,7 +22,7 @@ static func make(side:int,section:int,along_x:bool,material:Material):
 		var crest=smoothstep(.22,.62,drift)
 		var offset=.129*sin(distance*.96)+rng.randf_range(-.034,.034)
 		for k in lanes.size():
-			var x=side*(4.67+lanes[k]*(.94+.23*sin(distance*.66))+offset)
+			var x=side*(5.17+lanes[k]*(.94+.23*sin(distance*.66))+offset)
 			var y=fade*(drift*profile[k]+crest*.096*exp(-19.*pow(lanes[k]-.12*sin(distance*.86),2.))+rng.randf_range(-.028,.028))-.014
 			if k==0 or k==7:y=-.04
 			var z=distance*section

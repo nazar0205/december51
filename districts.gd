@@ -71,9 +71,9 @@ func build(street):
 		for j in 10:
 			var z=j*9-40
 			if abs(z)<8:continue
-			var idx=(j+(3 if side<0 else 0))%10
-			var h=[10,16,13,10,7,10,13,10,7,13][idx]
-			var roof=Vector3(side*12,h+.2,z)
+
+			var h=s.DESIGN.height(side,j)
+			var roof=Vector3(side*14.6,h+.2,z)
 			if (j+side)%3==0:tank(roof,1.21)
 			else:
 				s.block(roof+UP*.83,Vector3(2.2,1.66,3.54),s.BRICK[j%5])
@@ -162,6 +162,7 @@ func building(p,n,w,d,floors,kind,title):
 		doors.append({"door":door,"path":[mid-side,mid,door,mid,mid+side],"guest":null,"opens":6 if kind=="diner" else 9,"closes":23 if kind in ["inn","cinema","diner"] else 19})
 	var width=minf(w*.74,13.4)
 	shell(p,w,h,d,STONE if kind=="store" else wall)
+	s.DESIGN.district(self,front,n,w,d,h,kind,id,paint)
 	s.block(roof+UP*.11,Vector3(w+.43,.23,d+.45),SNOW)
 	s.block(roof-UP*.18,Vector3(w+.46,.35,d+.46),METAL if factory else STONE)
 	s.block(p+UP*.31,Vector3(w+.19,.62,d+.19),"6b5150")

@@ -15,7 +15,7 @@ func run():
 	for i in 5:await physics_frame
 	for shop in s.street.venues+[{"at":l.ENTRIES[1],"kind":"home"},{"at":l.ENTRIES[2],"kind":"bakery"}]:
 		var side=signf(shop.at.x)
-		p.position=Vector3(7.14*side,.025,shop.at.z)
+		p.position=Vector3(9.14*side,.025,shop.at.z)
 		p.velocity=Vector3.ZERO
 		p.pivot.rotation.y=-PI/2*side
 		p.model.rotation.y=p.pivot.rotation.y

@@ -134,7 +134,7 @@ func run():
 	car.velocity=Vector3.FORWARD*14.
 	for i in 45:car.drive(1./60.,0.,1.,0.,false)
 	check(car.impacts>0 and car.dynamics.damage>.15 and car.position.z> -146.,"boundary impact and deformation")
-	car.position=Vector3(3.72,0.,6.04)
+	car.position=Vector3(4.22,0.,6.04)
 	car.suspension(1./60.)
 	print("CURB ",car.heights)
 	check(car.heights[3]>.08 and absf(car.heights[1])<.025 and absf(car.heights[2])<.025,"one rear wheel on raised curb")

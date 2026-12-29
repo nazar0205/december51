@@ -2,7 +2,7 @@ extends Node
 const HOME=1
 const BAKERY=2
 const ORIGIN=Vector3(0,320,0)
-const ENTRIES=[Vector3.ZERO,Vector3(8.42,0,14),Vector3(8.42,0,32)]
+const ENTRIES=[Vector3.ZERO,Vector3(10.42,0,14),Vector3(10.42,0,32)]
 const FOOD=["Хлеб","Булочка"]
 const PRICES=[15,10]
 var scene
@@ -123,8 +123,8 @@ func setup(world):
 	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	curtain.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	curtain.color=Color(0,0,0,0)
-	scene.street.label(Vector3(8.57,2.38,14.),1,"АРТУР    •    КВ.  3",.115).visibility_range_end=12
-	scene.street.label(Vector3(8.57,2.38,32.),1,"ОТКРЫТО",.135).visibility_range_end=12
+	scene.street.label(Vector3(10.57,2.38,14.),1,"АРТУР    •    КВ.  3",.115).visibility_range_end=12
+	scene.street.label(Vector3(10.57,2.38,32.),1,"ОТКРЫТО",.135).visibility_range_end=12
 	if enabled and restore():scene.play.text="Продолжить"
 
 func checkpoint_file():
@@ -200,7 +200,7 @@ func threshold():
 		var v=p.position-ORIGIN
 		if absf(v.x)<.94 and v.z>3.18 and p.velocity.z>.1:cross(0)
 		return
-	if absf(absf(p.position.x)-8.15)>3. or scene.district_fx.carry or scene.district_fx.seat or robbery:return
+	if absf(absf(p.position.x)-10.15)>3. or scene.district_fx.carry or scene.district_fx.seat or robbery:return
 	for i in [HOME,BAKERY]:
 		if p.position.distance_squared_to(ENTRIES[i])<10.:
 			approach(ENTRIES[i],i,null)
@@ -212,7 +212,7 @@ func threshold():
 
 func approach(at,dest,shop):
 	prepare(shop.kind if shop else ("home" if dest==HOME else "bakery"))
-	if absf(p.position.z-at.z)>.76 or absf(p.position.x)<8.12 or p.velocity.x*signf(at.x)<=0.:return
+	if absf(p.position.z-at.z)>.76 or absf(p.position.x)<10.12 or p.velocity.x*signf(at.x)<=0.:return
 	for door in scene.street.doors:
 		if door.opened and absf(door.angle)>.63 and door.center.distance_squared_to(at)<1.:
 			venue=shop
@@ -260,7 +260,7 @@ func place(dest):
 		if venue!=null:
 			p.position=venue.at-Vector3.RIGHT*signf(venue.at.x)*1.1+Vector3.UP*.035
 			venue=null
-		else:p.position=Vector3(7.23,.035,ENTRIES[checkpoint].z)
+		else:p.position=Vector3(9.23,.035,ENTRIES[checkpoint].z)
 		p.pivot.rotation=Vector3(-.14,signf(p.position.x)*PI/2,0)
 	p.model.rotation.y=p.pivot.rotation.y
 	scene.driving.refresh()

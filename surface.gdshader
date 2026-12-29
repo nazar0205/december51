@@ -176,7 +176,7 @@ void fragment(){
    vec2 source=pos.xz-eye.xz*(3.84/max(.58,eye.y));
    float spread=1.+.17*range_m;
    float dy=abs(fract((source.y+37.)/9.+.5)-.5)*9.;
-   vec2 delta=vec2(abs(source.x)-4.98,dy);
+   vec2 delta=vec2(abs(source.x)-5.42,dy);
    delta.x+=(grain_line-.52)*spread;
    float lamp_strip=1./(1.+dot(delta*vec2(12.,2.6),delta)/(spread*spread));
    lamp_strip*=smoothstep(6.,12.,abs(source.y))*(1.-smoothstep(43.,48.,abs(source.y)));
@@ -203,7 +203,7 @@ void fragment(){
    // Reflect the broken line of warm shop lights in damp wheel tracks.
    vec2 glass=pos.xz-eye.xz*(1.68/max(.46,eye.y));
    float width=1.+.096*range_m;
-   float gap=abs(abs(glass.x)-8.5+width*(detail.b-.5)*.81);
+   float gap=abs(abs(glass.x)-10.5+width*(detail.b-.5)*.81);
    float window_band=abs(abs(mod(glass.y+44.5,9.)-4.5)-2.45);
    float spill_band=1./(1.+gap*gap*3.1/(width*width));
    spill_band*=smoothstep(6.,10.,abs(glass.y))*(1.-smoothstep(42.,46.,abs(glass.y)));
@@ -222,10 +222,11 @@ void fragment(){
   }
  }else if(kind==3){
   float x=min(axis(pos.x),axis(pos.z));
+  if(min(abs(pos.x),abs(pos.z))>10.55)x+=.5;
   float path=1.-smoothstep(.35,1.44,abs(x-6.49)+grit*.39);
-  float dirt=1.-smoothstep(.02,1.11,abs(x-4.56)+n*.45);
+  float dirt=1.-smoothstep(.02,1.11,abs(x-5.06)+n*.45);
   float crust=smoothstep(.34,.72,.44*grit+.56*weather);
-  float bank=1.-smoothstep(.42,.91,abs(x-4.64));
+  float bank=1.-smoothstep(.42,.91,abs(x-5.14));
   ALBEDO*=vec3(1.)-vec3(.45,.50,.58)*dirt-.29*path;
   float ridge=smoothstep(.026,.32,pos.y)*bank;
   ALBEDO*=1.-.31*crust*bank+.21*(detail.b-.5);
@@ -233,7 +234,7 @@ void fragment(){
   ALBEDO=mix(ALBEDO,vec3(.65,.713,.78)*(.74+.44*grit),ridge);
   AO*=1.-.34*bank*(1.-ridge);
   ALBEDO=mix(ALBEDO,vec3(.22,.184,.146),bank*crust*.33);
-  if(norm.y>.8 && abs(pos.y)<.02 && x>4.65 && x<8.55){
+  if(norm.y>.8 && abs(pos.y)<.02 && x>5.15 && x<10.55){
    vec2 slabs=fract(uv/1.53);
    vec2 seams=min(slabs,1.-slabs);
    float exposed=1.-smoothstep(.41,.59,n+.15*(grit-.5));

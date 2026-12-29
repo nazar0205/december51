@@ -42,11 +42,18 @@ func setup(scene,kind):
 		piece(Vector3(k*4.75,.48,0),Vector3(.16,.96,8),"5b4235")
 		var light=OmniLight3D.new()
 		light.position=Vector3(k*2.4,2.7,0)
-		light.light_color=Color("ffcc92")
+		light.light_color=Color({"garage":"dbe8ff","clothes":"ffe4c5","restaurant":"ffd9a1","cafe":"ffe8ba","bar":"ffbb7a"}[kind])
 		light.light_energy=2.2
 		light.omni_range=7.
 		add_child(light)
-		piece(light.position+Vector3.UP*.1,Vector3(.52,.12,.52),"e2bc82")
+		var fixture=light.position+Vector3.UP*.1
+		piece(fixture+Vector3.UP*.23,Vector3(.04,.44,.04),"41322c")
+		var span=1.48 if kind=="garage" else .49
+		piece(fixture+Vector3.UP*.07,Vector3(span+.09,.07,.45),"41322c")
+		var diffuser=piece(fixture,Vector3(span,.105,.38),"e2bc82")
+		diffuser.material_override.emission_enabled=true
+		diffuser.material_override.emission=light.light_color
+		diffuser.material_override.emission_energy_multiplier=1.5
 		for h in [.98,3.04]:
 			piece(Vector3(k*4.74,h,0),Vector3(.19,.065,7.8),"c6a066")
 		if kind!="garage":
@@ -156,6 +163,32 @@ func setup(scene,kind):
 	exit.rotation.y=PI
 	exit.font_size=42
 	add_child(exit)
+	batch_furnishings()
+
+# Only batch static boxes made by piece(). Colliders, NPCs and trigger nodes remain separate.
+func batch_furnishings():
+	var groups={}
+	var palette=mats.values()
+	for child in get_children():
+		if child is MeshInstance3D and child.mesh is BoxMesh and child.material_override in palette:
+			var mat=child.material_override
+			if not groups.has(mat):groups[mat]=[]
+			groups[mat].append(child)
+	for mat in groups:
+		var pieces=groups[mat]
+		if pieces.size()<3:continue
+		var m=MultiMesh.new()
+		m.transform_format=MultiMesh.TRANSFORM_3D
+		m.mesh=BoxMesh.new()
+		m.mesh.material=mat
+		m.instance_count=pieces.size()
+		for i in pieces.size():
+			var part=pieces[i]
+			m.set_instance_transform(i,part.transform.scaled_local(part.mesh.size))
+			part.free()
+		var batch=MultiMeshInstance3D.new()
+		batch.multimesh=m
+		add_child(batch)
 func update(dt,p,_day):
 	clock+=dt
 	shadow.position=Vector3(p.x,.048,p.z)

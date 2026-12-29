@@ -12,5 +12,7 @@ void fragment(){
  float r2=dot(uv,uv);
  float lobe=max(0.,1.-r2);
  ALBEDO=vec3(1.,.559,.204);
- ALPHA=night*lobe*lobe*.59/(1.+r2*32.)*(1.-smoothstep(24.,45.,length(VERTEX)));
+ // Narrow core and broad low-intensity bloom without a full-frame blur.
+ float halo=lobe*lobe*(.62/(1.+r2*38.)+.082/(1.+r2*5.));
+ ALPHA=night*halo*(1.-smoothstep(24.,45.,length(VERTEX)));
 }

@@ -18,9 +18,9 @@ func run():
 	cam.fov=61.
 	var shots=[
 		[Vector3(-.6,2.95,23),Vector3(-.6,2.1,14),Vector3(0,1.9,0),17.36],
-		[Vector3(5.83,1.59,18),Vector3(6.3,1.69,12),Vector3(8.7,1.8,11),19.],
+		[Vector3(5.72,2.44,16.3),Vector3(5.85,2.21,12),Vector3(8.7,1.8,11),19.],
 		[Vector3(-2,1.5,4),Vector3(1,2.75,1),Vector3(-8,5,-15),15.8],
-		[Vector3(.4,.83,-26),Vector3(.4,1.8,-16),Vector3(0,2,2),18.6]]
+		[Vector3(.4,2.34,-26),Vector3(.4,2.22,-16),Vector3(0,2,2),18.6]]
 	for i in 210:
 		var shot=shots[mini(i/53,3)]
 		if i%53==0:

@@ -173,7 +173,7 @@ func apply():
 	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
 	var env=winter.get_child(0).environment
 	blur_enabled=quality>=2 and setting("Смаз")==1
-	env.glow_enabled=quality>=2 and RenderingServer.get_current_rendering_method()=="mobile"
+	env.glow_enabled=quality==3 and RenderingServer.get_current_rendering_method()=="mobile"
 	env.glow_intensity=.39 if quality==3 else .31
 	env.glow_hdr_threshold=1.12
 	env.glow_hdr_scale=1.45

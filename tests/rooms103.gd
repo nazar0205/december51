@@ -26,7 +26,7 @@ func run():
 	s.apply()
 	cam.environment=null
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
-	var views=[Vector3(-.6,2.95,19.),Vector3(-3.2,1.45,4.),Vector3(6.25,1.66,17.4)]
+	var views=[Vector3(-.6,2.95,19.),Vector3(-3.2,1.45,4.),Vector3(5.72,2.38,16.3)]
 	var targets=[Vector3(0.,.1,1.),Vector3(-8.,3.,-10.),Vector3(8.,2.,11.)]
 	for i in views.size():
 		cam.position=views[i]
@@ -53,7 +53,7 @@ func run():
 		cam.look_at(s.life.ORIGIN+Vector3(.55,1.23,-1.2))
 		for frame in (14 if i==0 else 3):await physics_frame
 		await RenderingServer.frame_post_draw
-		print("CAPTURE ",i)
+		print("CAPTURE ",i," draws=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		if root.get_texture().get_image().save_png("res://out/Dusk%d.png"%i)!=OK:quit(1)
 	RenderingServer.force_sync()
 	s.pause_game()

@@ -440,6 +440,7 @@ func drive(dt:float):
 	cycle_tick+=1
 	var hero:=player.position
 	var velocity:=player.velocity
+	var hero_moving:=velocity.length_squared()>.16
 	var on_foot:=player.collision_layer!=0
 	var queued:=0
 	var lights:bool=daylight<.44 or storm>.54
@@ -500,15 +501,16 @@ func drive(dt:float):
 		var allowed=c==priority_car if signal_box.outage else signal_box.open(c.axis)
 		if not c.entry and c.s<=STOP and (not allowed or (c.s> -22. and not exit_clear(c))):
 			room=minf(room,STOP-c.s)
-		var longitudinal:=hero.dot(c.dir)-c.s
+		var hero_axis:=hero.dot(c.dir)
+		var longitudinal:=hero_axis-c.s
 		var lane_offset:=offset(c)
 		var danger:=absf(hero.dot(c.lateral)-lane_offset)<1.31
-		if not danger and velocity.length_squared()>.16:
+		if not danger and hero_moving:
 			var predicted:=hero+velocity*clampf(longitudinal/8.,0.,.48)
 			danger=absf(predicted.dot(c.lateral)-lane_offset)<1.52
 		# Do not enter with a blocked exit. Keep the centre available to the other street.
 		if not c.entry and c.s<=STOP and c.s> -26.:
-			var exit_s=hero.dot(c.dir)
+			var exit_s=hero_axis
 			if (danger and exit_s>STOP and (exit_s<ARC or (c.turn==0 and exit_s<14.8))) or ahead+c.s<10.95:
 				room=minf(room,STOP-c.s)
 		var person:bool=longitudinal>0 and longitudinal<17 and danger and (private_car==null or not private_car.occupied)

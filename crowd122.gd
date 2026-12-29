@@ -117,12 +117,15 @@ func refresh():
 		j+=1
 	for k in range(j,mist.size()):mist[k].emitting=false
 
+const ACTIVITIES={"buy":"inspect","sell":"push","smoke":"smoke","hail":"scan","chat":"talk"}
+
 func _physics_process(dt):
 	clock+=dt
 	delay-=dt
 	if delay<=0.:
 		delay=.22
 		refresh()
+	var observer:Vector3=scene.player.position
 	for i in hot:
 		var r=hot[i][0]
 		var item=hot[i][1]
@@ -130,12 +133,12 @@ func _physics_process(dt):
 		var job=entry[2]
 		var t=clock+i*.9
 		var beat=sin(t*3.)
-		var danger=clock<scared.get(i,0.) or scene.player.position.distance_squared_to(entry[0])<.44
-		var dist=r.position.distance_to(scene.player.position)
+		var danger=clock<scared.get(i,0.) or observer.distance_squared_to(entry[0])<.44
+		var dist=r.position.distance_to(observer)
 		r.fear=1. if danger else 0.
 		r.speaking=1. if job in ["buy","sell","chat"] and sin(t*1.62)>-.2 and not danger else 0.
 		r.leisure=1 if job=="paper" and not danger else 0
-		r.activity={"buy":"inspect","sell":"push","smoke":"smoke","hail":"scan","chat":"talk"}.get(job,"hold")
+		r.activity=ACTIVITIES.get(job,"hold")
 		r.reading(r.leisure==1 and dist<16.)
 		r.animate(dt,0.,.21*sin(t),clock,dist)
 		item.visible=not danger and item.mesh!=null

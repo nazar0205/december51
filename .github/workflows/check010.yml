@@ -1,7 +1,7 @@
-name: Android 012.3
+name: Android 012.4
 on:
   push:
-    branches: ['build-012.3']
+    branches: ['build-012.4']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,11 +32,11 @@ jobs:
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: December51-012.3
+          name: December51-012.4
           if-no-files-found: error
           path: |
-            out/December51-012.3.apk
-            out/December51-012.3.apk.sha256
+            out/December51-012.4.apk
+            out/December51-012.4.apk.sha256
             out/*.log
   render:
     strategy:
@@ -44,9 +44,6 @@ jobs:
       matrix:
         renderer: [gl_compatibility, mobile]
         version: [current, original]
-        include:
-          - renderer: mobile
-            version: film
         exclude:
           - renderer: gl_compatibility
             version: original
@@ -55,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.version == 'original' && '03e927983ad71ef9db8cf94f4e9fb2802a45ff88' || github.sha }}
+          ref: ${{ matrix.version == 'original' && '15fd09934ca6948871b545c22046780a3ec455c1' || github.sha }}
       - run: |
           set -eo pipefail
           if ! command -v xvfb-run || ! command -v xauth || ! ls /usr/share/vulkan/icd.d/lvp*; then
@@ -70,7 +67,6 @@ jobs:
           godot --headless --editor --import
           godot --headless -s tests/bake107.gd
       - name: Capture winter streets, materials, weather and six interiors
-        if: matrix.version != 'film'
         env:
           LP_NUM_THREADS: "2"
           MESA_SHADER_CACHE_DISABLE: "true"
@@ -85,28 +81,55 @@ jobs:
             mkdir -p "out/$renderer"
             mv out/Dusk*.png "out/$renderer/"
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.version != 'film'
+        if: always()
         with:
-          name: Scene012.3-${{ matrix.renderer }}-${{ matrix.version }}
+          name: Scene012.4-${{ matrix.renderer }}-${{ matrix.version }}
           path: |
             out/**/*.png
             out/*.log
-      - name: Record 12 seconds in Vulkan Mobile Ultra
-        if: matrix.version == 'film'
+
+  paired-profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -eo pipefail
+          if ! command -v xvfb-run || ! command -v xauth || ! ls /usr/share/vulkan/icd.d/lvp*; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq xvfb xauth mesa-vulkan-drivers
+          fi
+          curl --retry 3 -fLsS https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/editor.zip
+          echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  /tmp/editor.zip' | sha256sum -c
+          unzip /tmp/editor.zip -d /tmp
+          sudo install /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          git worktree add --detach /tmp/december-base 15fd09934ca6948871b545c22046780a3ec455c1
+          cp tests/perf124.gd /tmp/december-base/tests/
+      - name: Paired CPU and software Vulkan profiling
         env:
-          LP_NUM_THREADS: "3"
+          LP_NUM_THREADS: "2"
+          MESA_SHADER_CACHE_DISABLE: "true"
         run: |
           set -eo pipefail
-          if ! command -v ffmpeg; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          timeout -k 8 800 xvfb-run -a godot --render-thread safe --disable-vsync --fixed-fps 12 --resolution 960x540 --audio-driver Dummy --rendering-method mobile -s tests/reel123.gd 2>&1 | tee out/film.log
-          grep -q '^REEL frames=144' out/film.log
-          grep -q 'Vulkan' out/film.log
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' out/film.log; then exit 1; fi
-          ffmpeg -loglevel error -framerate 12 -i out/road%03d.png -c:v libx264 -pix_fmt yuv420p -crf 15 -movflags +faststart out/Ashford-012.3.mp4
+          project="$PWD"
+          mkdir -p "$project/comparison"
+          for variant in baseline optimized; do
+            if [ "$variant" = baseline ]; then cd /tmp/december-base; else cd "$project"; fi
+            mkdir -p out
+            godot --headless --editor --import
+            godot --headless -s tests/bake107.gd
+            godot --headless --fixed-fps 60 -s tests/perf124.gd 2>&1 | tee "$project/comparison/$variant-cpu.log"
+            grep -q '^PERF COMPLETE' "$project/comparison/$variant-cpu.log"
+            timeout -k 8 690 xvfb-run -a godot --render-thread safe --disable-vsync --fixed-fps 60 --resolution 960x540 --audio-driver Dummy --rendering-method mobile -s tests/perf124.gd 2>&1 | tee "$project/comparison/$variant-vulkan.log"
+            grep -q '^PERF COMPLETE' "$project/comparison/$variant-vulkan.log"
+            grep -q 'Vulkan' "$project/comparison/$variant-vulkan.log"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' "$project/comparison/$variant-"*.log; then exit 1; fi
+            for tier in 2 3; do cp "out/Perf$tier.png" "$project/comparison/$variant-$tier.png"; done
+          done
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.version == 'film'
+        if: always()
         with:
-          name: Ashford-012.3
-          path: |
-            out/*.mp4
-            out/film.log
+          name: Performance012.4-comparison
+          path: comparison/

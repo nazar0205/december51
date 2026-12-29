@@ -24,7 +24,9 @@ void fragment(){
  float chord=min(1./max(abs(travel.y),.0001),2./max(length(travel.xz),.0001));
  float begin=max(0.,far_t-chord);
  float ds=max(0.,min(stop_at,far_t)-begin)/7.;
+ if(ds<=0.) discard;
  vec3 ray=(world_exit-CAMERA_POSITION_WORLD)/max(.001,far_t);
+ vec2 wind=vec2(.029,-.014)*TIME;
  float optical=0.;
  for(int i=0;i<7;i++){
   float t=begin+(float(i)+.5)*ds;
@@ -34,8 +36,11 @@ void fragment(){
   float radial=1.-smoothstep(.06,1.,dot(p.xz,p.xz)/(radius*radius));
   float axial=smoothstep(0.,.065,h)*(1.-smoothstep(.12,1.,h));
   vec3 w=CAMERA_POSITION_WORLD+ray*t;
-  float noise=textureLod(eddies,w.xz*.19+w.y*vec2(.09,.17)+vec2(.029,-.014)*TIME,1.).b;
-  optical+=radial*axial*(.59+.83*noise)*smoothstep(.02,.29,w.y)*ds;
+  float ground=smoothstep(.02,.29,w.y);
+  if(radial>0. && axial>0. && ground>0.){
+   float noise=textureLod(eddies,w.xz*.19+w.y*vec2(.09,.17)+wind,1.).b;
+   optical+=radial*axial*(.59+.83*noise)*ground*ds;
+  }
  }
  ALBEDO=warmth;
  ALPHA=(1.-exp(-strength*optical*1.35))*smoothstep(.08,.75,far_t);

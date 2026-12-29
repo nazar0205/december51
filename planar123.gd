@@ -49,6 +49,7 @@ func configure(level:int):
 	buffer.mesh_lod_threshold=5.
 	buffer.positional_shadow_atlas_size=0
 	add_child(buffer)
+	RenderingServer.viewport_set_disable_2d(buffer.get_viewport_rid(),true)
 	mirror=Camera3D.new()
 	mirror.cull_mask=LAYER|(1<<18)
 	buffer.add_child(mirror)
@@ -71,6 +72,17 @@ func _process(dt):
 	timer-=dt
 	if timer>.00001:return
 	timer=INTERVAL
+	# If all four corner rays point above the pavement no visible road
+	# fragment can sample the mirror. Resume immediately when needed.
+	var rect=get_viewport().get_visible_rect()
+	var road_visible:=false
+	for point in [rect.position,rect.position+Vector2(rect.size.x,0.),rect.end,rect.position+Vector2(0.,rect.size.y)]:
+		if camera.project_ray_normal(point).y<0.:
+			road_visible=true
+			break
+	if not road_visible:
+		stop()
+		return
 	var size=get_viewport().get_visible_rect().size
 	var target=Vector2i(320,clampi(roundi(320.*size.y/maxf(1.,size.x)),96,320))
 	if target!=buffer.size:buffer.size=target
@@ -79,7 +91,7 @@ func _process(dt):
 	mirror.set_perspective(minf(116.,camera.fov+5.),.08,58.)
 	var view_projection=mirror.get_camera_projection()*Projection(mirror.global_transform.affine_inverse())
 	road.set_shader_parameter("reflected_vp",view_projection)
-	road.set_shader_parameter("planar",true)
+	if not active:road.set_shader_parameter("planar",true)
 	buffer.render_target_update_mode=SubViewport.UPDATE_ONCE
 	active=true
 	frames+=1

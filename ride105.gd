@@ -10,21 +10,23 @@ const HUBS=[Vector3(-.86,0,-1.52),Vector3(.86,0,-1.52),Vector3(-.86,0,1.52),Vect
 func _init(k):
 	preload("res://power105.gd").new().configure(k,d)
 func motion(mesh:Node3D,body:Node3D,speed:float,observer:Vector3,dt:float):
-	if not body.visible or body.position.distance_squared_to(observer)>324.:
+	var location:=body.position
+	if not body.visible or location.distance_squared_to(observer)>324.:
 		if live:
 			mesh.rotation=Vector3.ZERO
 			mesh.position.y=0.
 			live=false
 		return
+	var yaw:=body.rotation.y
 	if not live:
 		previous=speed
-		heading=body.rotation.y
+		heading=yaw
 		live=true
 	var a:=clampf((speed-previous)/maxf(dt,.001),-8.,4.)
-	var lateral:=clampf(speed*angle_difference(heading,body.rotation.y)/maxf(dt,.001),-7.,7.)
-	heading=body.rotation.y
+	var lateral:=clampf(speed*angle_difference(heading,yaw)/maxf(dt,.001),-7.,7.)
+	heading=yaw
 	previous=speed
-	d.advance(dt,Vector3.FORWARD*speed,Basis.IDENTITY,body.position,0.,clampf(a*.3,0.,1.),float(a<-.5),false)
+	d.advance(dt,Vector3.FORWARD*speed,Basis.IDENTITY,location,0.,clampf(a*.3,0.,1.),float(a<-.5),false)
 	d.acceleration=a
 	d.side_force=lateral
 	var strength:=smoothstep(.5,4.,speed)

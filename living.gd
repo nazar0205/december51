@@ -619,15 +619,17 @@ func walk(w:Walker,dt:float):
 		elif not w.in_road and forward>0. and forward<1.22 and absf(side)<.63:
 			target=0.
 	var urgency=1.65
-	if private_car!=null and private_car.occupied and private_car.velocity.length_squared()>.16 and dist<13.:
-		var rel=w.visual.position-private_car.position
-		var forward=-private_car.basis.z
-		if private_car.velocity.dot(forward)<0:forward=-forward
+	if dist<13. and private_car!=null and private_car.occupied and private_car.velocity.length_squared()>.16:
+		var rel:Vector3=w.visual.position-private_car.position
+		var car_basis:Basis=private_car.basis
+		var velocity:Vector3=private_car.velocity
+		var forward:Vector3=-car_basis.z
+		if velocity.dot(forward)<0:forward=-forward
 		var ahead=rel.dot(forward)
-		var across=rel.dot(private_car.basis.x)
-		if ahead> -2.35 and ahead<3.6+private_car.velocity.length()*.9 and absf(across)<1.87:
+		var across=rel.dot(car_basis.x)
+		if ahead> -2.35 and ahead<3.6+velocity.length()*.9 and absf(across)<1.87:
 			evasions+=1
-			if private_car.velocity.length_squared()>4.:frighten(w,2.1)
+			if velocity.length_squared()>4.:frighten(w,2.1)
 			urgency=3.45
 			if absf(w.axis.dot(forward))>.6:
 				shift=1.35*(1. if rel.dot(w.lateral)>=0 else -1.)
@@ -842,8 +844,9 @@ func _physics_process(dt):
 	traffic.drive(dt)
 	# Never decimate a crossing, a collision response, or a nearby actor.
 	var viewer:=player.position
+	var far_sq:float=(radius+5.)*(radius+5.)
 	for w in walkers:
-		var far:=w.visual.position.distance_squared_to(viewer)>(radius+5.)*(radius+5.)
+		var far:=w.visual.position.distance_squared_to(viewer)>far_sq
 		if far and absf(w.s)>13. and not w.in_road and not w.engaged and w.hp==100 and w.recovery<=0. and w.fear<=0. and w.partner<0 and w.drift.length_squared()<.0001 and not w.yield_car:
 			if (frame+w.index)%3!=0 and w.deferred_time+dt<.048:
 				w.deferred_time+=dt

@@ -227,7 +227,9 @@ func visit(a,dt):
 
 func roll(v:DistrictCar,dt:float):
 	var pos:Vector3=v.body.position
-	var near:bool=pos.distance_squared_to(city.player.position)<city.traffic.distance_limit**2
+	var observer:Vector3=city.player.position
+	var side:Vector3=v.dir.cross(UP)
+	var near:bool=pos.distance_squared_to(observer)<city.traffic.distance_limit**2
 	if near!=v.body.visible:
 		v.body.visible=near
 		v.body.collision_layer=4 if near else 0
@@ -240,11 +242,11 @@ func roll(v:DistrictCar,dt:float):
 		for obstacle in [city.player,city.private_car]:
 			if obstacle==null:continue
 			var gap=obstacle.position-pos
-			if gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<(1.58 if obstacle==city.player else 2.19+1.4*absf(obstacle.basis.z.dot(v.dir.cross(UP)))):
+			if gap.dot(v.dir)>0. and absf(gap.dot(side))<(1.58 if obstacle==city.player else 2.19+1.4*absf(obstacle.basis.z.dot(side))):
 				limit=minf(limit,gap.dot(v.dir)-5.9)
 		for parked in city.traffic.left_cars:
 			var gap=parked.position-pos
-			if gap.dot(v.dir)>0. and absf(gap.dot(v.dir.cross(UP)))<2.19+1.4*absf(parked.basis.z.dot(v.dir.cross(UP))):
+			if gap.dot(v.dir)>0. and absf(gap.dot(side))<2.19+1.4*absf(parked.basis.z.dot(side)):
 				limit=minf(limit,gap.dot(v.dir)-5.9)
 		if v.s>=-23. and v.s<=-5.65:
 			for c in city.traffic.cars:
@@ -266,7 +268,7 @@ func roll(v:DistrictCar,dt:float):
 			v.mat.set_shader_parameter("braking",float(limit<6.))
 			v.mat.set_shader_parameter("lamps",float(city.traffic.night))
 	v.ai.update(self,v,dt,limit,pace)
-	v.ride.motion(v.state.node,v.body,v.speed,city.player.position,dt)
+	v.ride.motion(v.state.node,v.body,v.speed,observer,dt)
 
 func _physics_process(dt):
 	tick+=1

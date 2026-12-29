@@ -126,12 +126,12 @@ func quality(level:int,setting:int,grade:int):
 		RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD,RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,RenderingServer.SHADOW_QUALITY_SOFT_LOW,RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][tier])
 
 func follow(at:Vector3,inside:bool):
-	snow.position=at+Vector3(0,6,-1)
 	if use_gpu:gpu.position=at+Vector3(0,3.8,0)
+	else:snow.position=at+Vector3(0,6,-1)
 	if inside:
-		gpu.visible=false
-		snow.emitting=false
-		gpu.emitting=false
+		if gpu.visible:gpu.visible=false
+		if snow.emitting:snow.emitting=false
+		if gpu.emitting:gpu.emitting=false
 
 
 var calendar=preload("res://almanac.gd").new()
@@ -141,6 +141,9 @@ var color_filter=Color.WHITE
 var flakes_enabled=true
 var previous_auto=true
 var sky_mat=ShaderMaterial.new()
+var last_phase=Vector3(-1.,-1.,-1.)
+var last_solar=Vector3.ZERO
+var last_drift=-1.
 
 func sync_world(scene,dt):
 	tick+=dt
@@ -168,9 +171,17 @@ func sync_world(scene,dt):
 	env.fog_sun_scatter=.09+.26*twilight
 	env.fog_light_color=Color("172331").lerp(Color("899dab"),day).lerp(Color("a68477"),twilight*.42)
 	env.fog_sky_affect=.16+fog*.65
-	sky_mat.set_shader_parameter("phase",Vector3(day,twilight,c.weather.w))
-	sky_mat.set_shader_parameter("solar",sun.basis.z)
-	sky_mat.set_shader_parameter("drift",fposmod(c.elapsed*.00045,1.))
+	# Do not invalidate the sky radiance on subpixel cloud movement.
+	var phase=Vector3(day,twilight,c.weather.w)
+	var solar=sun.basis.z
+	var drift=fposmod(c.elapsed*.00045,1.)
+	if dt<=0. or dt>=1. or phase.distance_squared_to(last_phase)>.000009 or solar.distance_squared_to(last_solar)>.000025 or absf(drift-last_drift)>.0007:
+		last_phase=phase
+		last_solar=solar
+		last_drift=drift
+		sky_mat.set_shader_parameter("phase",phase)
+		sky_mat.set_shader_parameter("solar",solar)
+		sky_mat.set_shader_parameter("drift",drift)
 	var falling=flakes_enabled and c.weather.x>.045 and not scene.life.inside
 	if use_gpu:
 		flurry.set_shader_parameter("wind",c.wind)
@@ -183,10 +194,10 @@ func sync_world(scene,dt):
 	else:
 		snow.visible=falling
 		if falling!=snow.emitting:snow.emitting=falling
-	snow.gravity=c.wind
-	snow.scale_amount_min=.16+.43*c.weather.x
-	snow.scale_amount_max=.45+1.18*c.weather.x
-	snow.mesh.material.albedo_color=Color(.83,.88,.97,clampf(c.weather.x*1.6,0.,1.))
+		snow.gravity=c.wind
+		snow.scale_amount_min=.16+.43*c.weather.x
+		snow.scale_amount_max=.45+1.18*c.weather.x
+		snow.mesh.material.albedo_color=Color(.83,.88,.97,clampf(c.weather.x*1.6,0.,1.))
 	if absf(city_lit-c.lamps)>.012 or (city_lit!=c.lamps and c.lamps in [0.,1.]):
 		city_lit=c.lamps
 		scene.street.illumination(city_lit)

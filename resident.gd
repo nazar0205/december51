@@ -96,7 +96,7 @@ func reading(on):
 		title.modulate=Color("443c31")
 		title.position.z=.011
 		newspaper.add_child(title)
-	if newspaper:newspaper.visible=on
+	if newspaper and newspaper.visible!=on:newspaper.visible=on
 
 func pose(bone,x,y=0.,z=0.):
 	sk.set_bone_pose_rotation(bones[bone],Quaternion.from_euler(Vector3(x,y,z)))

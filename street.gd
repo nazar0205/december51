@@ -21,6 +21,8 @@ func tile(p:Vector3,width:float)->Vector2i:
 	return Vector2i(floori(p.x/width+.5),floori(p.z/width+.5))
 
 var collision_shapes:Dictionary[Vector3,BoxShape3D]={}
+const SURFACES={1:preload("res://surface_brick.gdshader"),2:preload("res://surface_road.gdshader"),3:preload("res://surface_snow.gdshader"),5:preload("res://surface_wood.gdshader"),6:preload("res://surface_metal.gdshader"),7:preload("res://surface_stone.gdshader")}
+var physical_materials:Array[ShaderMaterial]=[]
 var materials={}
 var rng=RandomNumberGenerator.new()
 var trees=[]
@@ -49,6 +51,7 @@ var beads=ShaderMaterial.new()
 var contact=ShaderMaterial.new()
 var contact_planes:Dictionary[Vector2,PlaneMesh]={}
 var batch_meshes:Dictionary[String,PrimitiveMesh]={}
+var shadow_meshes:Dictionary[Mesh,ArrayMesh]={}
 
 func surface(color):
 	if materials.has(color):return materials[color]
@@ -79,8 +82,8 @@ func surface(color):
 		mat.set_shader_parameter("rooms",preload("res://interiors.png"))
 	elif kind:
 		mat=ShaderMaterial.new()
-		mat.shader=preload("res://surface.gdshader")
-		mat.set_shader_parameter("kind",kind)
+		mat.shader=SURFACES[kind]
+		physical_materials.append(mat)
 		if micro:mat.set_shader_parameter("pores",micro)
 		mat.set_shader_parameter("flecks",preload("res://road_grain.png"))
 		mat.set_shader_parameter("tint",Color(color))
@@ -203,6 +206,31 @@ func distant_round(src:CylinderMesh)->Mesh:
 	result.surface_set_material(0,src.material)
 	return result
 
+# Opaque architecture casts the exact same silhouette with only unique
+# position vertices. No normals, UVs, colors or material reads in depth pass.
+func box_shadow(source:BoxMesh):
+	if shadow_meshes.has(source):return
+	var arrays:=source.get_mesh_arrays()
+	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var old:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	var unique:=PackedVector3Array()
+	var index:=PackedInt32Array()
+	var remap:Dictionary[Vector3,int]={}
+	for i in old:
+		var point:=points[i]
+		if not remap.has(point):
+			remap[point]=unique.size()
+			unique.append(point)
+		index.append(remap[point])
+	var depth_arrays=[]
+	depth_arrays.resize(Mesh.ARRAY_MAX)
+	depth_arrays[Mesh.ARRAY_VERTEX]=unique
+	depth_arrays[Mesh.ARRAY_INDEX]=index
+	var depth:=ArrayMesh.new()
+	depth.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,depth_arrays)
+	shadow_meshes[source]=depth
+	RenderingServer.mesh_set_shadow_mesh(source.get_rid(),depth.get_rid())
+
 func flush():
 	var simplified:Dictionary[Mesh,Mesh]={}
 	for group in batches.values():
@@ -254,6 +282,8 @@ func flush():
 		if m.mesh is ArrayMesh:tree_groups.append(inst)
 		if group[2]==40 or (m.mesh is PrimitiveMesh and (not group[3] or not m.mesh is BoxMesh)):
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m.mesh is BoxMesh and inst.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			box_shadow(m.mesh)
 		if m.mesh is CylinderMesh and m.mesh.radial_segments==10:
 			var source:Mesh=m.mesh
 			if not simplified.has(source):simplified[source]=distant_round(source)
@@ -988,9 +1018,8 @@ func rail(a,b):
 	capturing=null
 
 func quality(level):
-	for mat in materials.values():
-		if mat is ShaderMaterial and mat.shader==preload("res://surface.gdshader"):
-			mat.set_shader_parameter("micro_detail",level>=2 and micro!=null)
+	for mat in physical_materials:
+		mat.set_shader_parameter("micro_detail",level>=2 and micro!=null)
 	surface("66788c").set_shader_parameter("rich",level>=2)
 	for group in street_groups:
 		group.visibility_range_end=[49,58,68,84][level]
@@ -1121,7 +1150,7 @@ func illumination(night):
 		light.visible=night>.015 and not light.has_meta("broken")
 		light.light_energy=3.36*night
 	for mat in materials.values():
-		if mat is ShaderMaterial and mat.shader in [preload("res://surface.gdshader"),preload("res://apartment.gdshader"),preload("res://display92.gdshader")]:
+		if mat is ShaderMaterial and (mat in physical_materials or mat.shader in [preload("res://apartment.gdshader"),preload("res://display92.gdshader")]):
 			mat.set_shader_parameter("night",night)
 		elif mat is StandardMaterial3D and mat.emission_enabled:
 			mat.emission_energy_multiplier=night*1.28

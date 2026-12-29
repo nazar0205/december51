@@ -91,7 +91,7 @@ func sync_world(scene,dt):
 	env.adjustment_enabled=true
 	env.adjustment_contrast=1.045+.038*day
 	env.adjustment_saturation=.91+.068*twilight-.04*fog
-	env.fog_density=.0058+.048*fog
+	env.fog_density=lerpf(.0058+.048*fog,.0072+.049*fog,smoothstep(.35,.85,fog))
 	env.fog_height=1.85
 	env.fog_height_density=.012+.029*fog
 	env.fog_sun_scatter=.09+.26*twilight
